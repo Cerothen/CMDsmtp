@@ -13,7 +13,7 @@ const registry = new Map<string, ComponentType<EditorProps>>();
 /** One editor for each kind of item, registered where the kind is declared. */
 export const registerEditor = (kind: string, c: ComponentType<EditorProps>) => void registry.set(kind, c);
 
-const Stack = createContext<{ open: (kind: string, id: string | null, onSaved?: (id: string) => void) => void }>({ open: () => {} });
+const Stack = createContext<{ open: (kind: string, id: string | null, onSaved?: (id: string) => void) => void; /** Shows another item in the top window. */ replace: (kind: string, id: string) => void }>({ open: () => {}, replace: () => {} });
 /** useEditor().open('project', id), or null for a new one. */
 export const useEditor = () => useContext(Stack);
 const LevelCtx = createContext<{ depth: number; titles: string[]; close: () => void; setTitle: (title: string) => void; setGuard: (g: (() => Promise<boolean>) | null) => void } | null>(null);
@@ -31,6 +31,7 @@ export function EditorStack({ children }: { children: ReactNode }) {
     history.pushState({ editor: now.current.length + 1 }, '');
     setLevels((l) => [...l, { kind, id, title: '', onSaved }]);
   }, []);
+  const replace = useCallback((kind: string, id: string) => setLevels((l) => [...l.slice(0, -1), { kind, id, title: '' }]), []);
   // Closing goes through the history, so that the browser's back button stays in step.
   const close = useCallback(() => {
     if (history.state?.editor) { allowed.current = true; history.back(); } else setLevels((l) => l.slice(0, -1));
@@ -58,7 +59,7 @@ export function EditorStack({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('popstate', onPop);
   }, [tryClose]);
 
-  const api = useMemo(() => ({ open }), [open]);
+  const api = useMemo(() => ({ open, replace }), [open, replace]);
   const titles = levels.map((l) => l.title);
   return (
     <Stack.Provider value={api}>

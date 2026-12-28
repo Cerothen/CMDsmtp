@@ -145,19 +145,19 @@ func TestRelaySettings(t *testing.T) {
 	defer d.Close()
 	ctx := t.Context()
 	seal := func(id int64) []byte { return []byte{byte(id)} }
-	a := &Provider{Name: "a", Enabled: true, Host: "h", Port: 25, TLSMode: "none", Username: "u", MaxConnections: 1}
-	b := &Provider{Name: "b", Enabled: true, Default: true, Host: "h", Port: 25, TLSMode: "none", MaxConnections: 1}
-	if err := d.SaveProvider(ctx, a, seal); err != nil {
+	a := &Provider{Name: "a", Enabled: true, Host: "h", Port: 25, TLSMode: "none", Kind: "smtp", Auth: "password", Username: "u", MaxConnections: 1}
+	b := &Provider{Name: "b", Enabled: true, Default: true, Host: "h", Port: 25, TLSMode: "none", Kind: "smtp", Auth: "none", MaxConnections: 1}
+	if err := d.SaveProvider(ctx, a, ProviderSecrets{Password: seal}); err != nil {
 		t.Fatal(err)
 	}
-	if err := d.SaveProvider(ctx, b, nil); err != nil {
+	if err := d.SaveProvider(ctx, b, ProviderSecrets{}); err != nil {
 		t.Fatal(err)
 	}
 	ps, _ := d.Providers(ctx)
 	if ps[0].Default || !ps[1].Default || string(ps[0].PasswordSealed) != "\x01" {
 		t.Fatalf("%+v", ps)
 	}
-	if err := d.SaveProvider(ctx, &Provider{Name: "A", Host: "h", TLSMode: "none"}, nil); err == nil || err.(*Taken).Field != "name" {
+	if err := d.SaveProvider(ctx, &Provider{Name: "A", Host: "h", TLSMode: "none", Kind: "smtp", Auth: "none"}, ProviderSecrets{}); err == nil || err.(*Taken).Field != "name" {
 		t.Fatal(err)
 	}
 	if err := d.DeleteProvider(ctx, b.ID); err != nil {

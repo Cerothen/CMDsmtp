@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"regexp"
 	"slices"
 	"strconv"
@@ -37,6 +38,11 @@ func (s *Server) relayRoutes(user func(string, userHandler)) {
 	user("DELETE /api/providers/{id}", s.deleteProvider)
 	user("POST /api/provider-test", s.testProvider)
 	user("POST /api/providers/{id}/test-mail", s.testMail)
+	user("POST /api/providers/{id}/connect", s.connectProvider)
+	user("POST /api/oauth", s.finishSignIn)
+	user("GET /api/alert", s.alert)
+	user("PUT /api/alert", s.saveAlert)
+	user("POST /api/alert/test", s.testAlert)
 	user("GET /api/clients", s.clients)
 	user("POST /api/clients", s.saveClient)
 	user("PUT /api/clients/{id}", s.saveClient)
@@ -288,7 +294,11 @@ func leaf(certPEM string) *x509.Certificate {
 type providerRow struct {
 	store.Provider
 	PasswordSet bool   `json:"passwordSet"`
+	SecretSet   bool   `json:"secretSet"`
 	Problem     string `json:"problem"`
+	// Account is who signed in with OAuth, and ConnectedAt when the tokens were last renewed; 0 if nobody did.
+	Account     string `json:"account"`
+	ConnectedAt int64  `json:"connectedAt"`
 }
 
 func (s *Server) providers(w http.ResponseWriter, r *http.Request, u *User) error {
@@ -298,23 +308,59 @@ func (s *Server) providers(w http.ResponseWriter, r *http.Request, u *User) erro
 	}
 	out := make([]providerRow, len(rows))
 	for i, p := range rows {
-		out[i] = providerRow{p, len(p.PasswordSealed) > 0, s.Relay.ProviderProblem(p.ID)}
+		problem, _ := s.Relay.ProviderProblem(p.ID)
+		out[i] = providerRow{Provider: p, PasswordSet: len(p.PasswordSealed) > 0, SecretSet: len(p.SecretSealed) > 0, Problem: problem}
+		if p.Auth == "oauth" {
+			t, err := s.Core.Token(r.Context(), p.ID)
+			if err != nil {
+				return err
+			}
+			if t != nil {
+				out[i].Account, out[i].ConnectedAt = t.Account, t.RenewedAt
+				if problem == "" {
+					out[i].Problem = t.Error
+				}
+			}
+		}
 	}
 	return reply(w, http.StatusOK, map[string]any{"rows": out})
 }
 
 type providerInput struct {
 	store.Provider
-	// Password is empty if the stored one stays.
+	// Password and Secret are empty if the stored ones stay.
 	Password secret.Text `json:"password"`
+	Secret   secret.Text `json:"secret"`
+	// disconnect: the tokens don't fit any more.
+	disconnect bool
 }
 
 var (
 	hostName    = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$`)
+	tenantName  = regexp.MustCompile(`^[A-Za-z0-9.-]{0,253}$`)
 	fingerprint = regexp.MustCompile(`^[0-9a-f]{64}$`)
 )
 
-// readProvider checks the input. For a stored provider it puts the stored password in, unless there is a new one.
+// signInWays are the ways to sign in that each kind of provider knows.
+var signInWays = map[string][]string{
+	"smtp":      {"none", "password", "oauth", "oauth_app"},
+	"google":    {"oauth", "password"},
+	"microsoft": {"oauth", "oauth_app", "password"},
+	"proton":    {"password"},
+	"exchange":  {"password", "none"},
+}
+
+// serviceURL: secrets go there, so it is encrypted, except on this computer.
+func serviceURL(v string) bool {
+	u, err := url.Parse(v)
+	if err != nil || u.Hostname() == "" || u.User != nil || u.Fragment != "" {
+		return false
+	}
+	ip, _ := netip.ParseAddr(u.Hostname())
+	return u.Scheme == "https" || u.Scheme == "http" && (u.Hostname() == "localhost" || ip.IsLoopback())
+}
+
+// readProvider checks the input. For a stored provider it puts the stored credentials in, unless there are new ones.
 func (s *Server) readProvider(w http.ResponseWriter, r *http.Request, id func(*providerInput) int64) (*providerInput, error) {
 	var in providerInput
 	if err := body(w, r, &in); err != nil {
@@ -332,18 +378,76 @@ func (s *Server) readProvider(w http.ResponseWriter, r *http.Request, id func(*p
 	c.that(len(in.Username) <= 320 && printable(in.Username), "username", "not_usable")
 	in.CertSHA256 = strings.ToLower(strings.NewReplacer(":", "", " ", "").Replace(in.CertSHA256))
 	c.that(in.CertSHA256 == "" || fingerprint.MatchString(in.CertSHA256), "certSha256", "not_a_fingerprint")
-	if in.ID != 0 && in.Password == "" && in.Username != "" {
+	if in.Kind == "" {
+		in.Kind = "smtp"
+	}
+	if in.Auth == "" { // a script that only knows passwords
+		if in.Auth = "none"; in.Username != "" {
+			in.Auth = "password"
+		}
+	}
+	ways, ok := signInWays[in.Kind]
+	c.that(ok, "kind", "not_usable")
+	c.that(!ok || slices.Contains(ways, in.Auth), "auth", "not_usable")
+	in.ClientID, in.Tenant, in.Scope = strings.TrimSpace(in.ClientID), strings.TrimSpace(in.Tenant), strings.Join(strings.Fields(in.Scope), " ")
+	in.AuthURL, in.TokenURL = strings.TrimSpace(in.AuthURL), strings.TrimSpace(in.TokenURL)
+	oauth := in.Auth == "oauth" || in.Auth == "oauth_app"
+	if in.Auth == "none" {
+		in.Username = ""
+	}
+	if !oauth {
+		in.ClientID = ""
+	}
+	if !oauth || in.Kind != "microsoft" {
+		in.Tenant = ""
+	}
+	if !oauth || in.Kind != "smtp" {
+		in.AuthURL, in.TokenURL, in.Scope = "", "", ""
+	}
+	if in.Auth != "oauth" {
+		in.AuthURL = ""
+	}
+	if oauth {
+		c.that(in.ClientID != "", "clientId", "required")
+		c.that(len(in.ClientID) <= 500 && printable(in.ClientID), "clientId", "not_usable")
+		c.that(in.TLSMode != "none", "tlsMode", "needs_encryption")
+		c.that(tenantName.MatchString(in.Tenant), "tenant", "not_usable")
+		c.that(in.Auth != "oauth_app" || in.Kind != "microsoft" || in.Tenant != "", "tenant", "required")
+		c.that(in.Auth != "oauth_app" || in.Username != "", "username", "required")
+		if in.Kind == "smtp" {
+			c.that(in.Auth != "oauth" || serviceURL(in.AuthURL), "authUrl", "not_a_url")
+			c.that(serviceURL(in.TokenURL), "tokenUrl", "not_a_url")
+			c.that(len(in.Scope) <= 2000 && printable(in.Scope), "scope", "not_usable")
+		}
+	}
+	c.that(in.Auth != "password" || in.Username != "", "username", "required")
+
+	// Stored credentials never go to another server, or without encryption where they had it.
+	lost := ""
+	if in.ID != 0 {
 		rows, err := s.Core.Providers(r.Context())
 		old, err := find(rows, err, func(p *store.Provider) bool { return p.ID == in.ID })
 		if err != nil {
 			return nil, err
 		}
-		// A stored password never goes to another server, or without encryption where it had it.
-		if len(old.PasswordSealed) > 0 && strings.EqualFold(old.Host, in.Host) && (in.TLSMode != "none" || old.TLSMode == "none") {
+		sameHost := strings.EqualFold(old.Host, in.Host) && (in.TLSMode != "none" || old.TLSMode == "none")
+		if in.Password == "" && sameHost {
 			in.PasswordSealed = old.PasswordSealed
 		}
+		if in.Secret == "" && len(old.SecretSealed) > 0 {
+			if old.Kind == in.Kind && old.Tenant == in.Tenant && old.TokenURL == in.TokenURL && old.ClientID == in.ClientID {
+				in.SecretSealed = old.SecretSealed
+			} else {
+				lost = "enter_again"
+			}
+		}
+		in.disconnect = !sameHost || !store.SameSignIn(old, &in.Provider)
 	}
-	c.that(in.Username == "" || in.Password != "" || in.PasswordSealed != nil, "password", "enter_again")
+	c.that(in.Auth != "password" || in.Password != "" || in.PasswordSealed != nil, "password", "enter_again")
+	if oauth && lost == "" && in.Secret == "" && in.SecretSealed == nil && (in.Auth == "oauth_app" || in.Kind == "google") {
+		lost = "required"
+	}
+	c.that(!oauth || lost == "", "secret", lost)
 	return &in, c.err()
 }
 
@@ -352,16 +456,20 @@ func (s *Server) saveProvider(w http.ResponseWriter, r *http.Request, u *User) e
 	if err != nil {
 		return err
 	}
-	var seal func(int64) []byte
-	if in.Password != "" {
-		seal = func(id int64) []byte { return s.Box.Seal(in.Password, "providers", fmt.Sprint(id), "password") }
+	secrets := store.ProviderSecrets{Disconnect: in.disconnect}
+	seal := func(v secret.Text, column string) func(int64) []byte {
+		if v == "" {
+			return nil
+		}
+		return func(id int64) []byte { return s.Box.Seal(v, "providers", fmt.Sprint(id), column) }
 	}
-	if err := s.Core.SaveProvider(r.Context(), &in.Provider, seal); err != nil {
+	secrets.Password, secrets.Secret = seal(in.Password, "password"), seal(in.Secret, "secret")
+	if err := s.Core.SaveProvider(r.Context(), &in.Provider, secrets); err != nil {
 		return err
 	}
 	s.Relay.Resume(in.ID)
 	action, text := verb(r)
-	if err := s.saved(r, u, "providers", "provider."+action, text+" the provider "+in.Name, map[string]any{"provider": in.Provider, "newPassword": in.Password != ""}); err != nil {
+	if err := s.saved(r, u, "providers", "provider."+action, text+" the provider "+in.Name, map[string]any{"provider": in.Provider, "newPassword": in.Password != "", "newSecret": in.Secret != ""}); err != nil {
 		return err
 	}
 	return reply(w, http.StatusOK, map[string]any{"id": in.ID})
@@ -388,13 +496,27 @@ func (s *Server) testProvider(w http.ResponseWriter, r *http.Request, u *User) e
 	if err != nil {
 		return err
 	}
-	if in.Password != "" {
+	if in.Auth == "oauth" || in.Auth == "oauth_app" {
+		// Tokens belong to saved settings, so only those are tested.
+		rows, err := s.Core.Providers(r.Context())
+		old, err := find(rows, err, func(p *store.Provider) bool { return p.ID == in.ID })
+		if err != nil {
+			return err
+		}
+		in.Provider = *old
+	} else if in.Password != "" {
 		in.PasswordSealed = s.Box.Seal(in.Password, "providers", fmt.Sprint(in.ID), "password")
 	}
 	s.record(r, u.Name, "provider.tested", "Tested the connection to "+in.Host, nil)
 	tlsText, err := s.Relay.Test(r.Context(), in.Provider)
 	if err != nil {
 		return reply(w, http.StatusOK, map[string]any{"ok": false, "text": err.Error()})
+	}
+	if in.ID != 0 {
+		rows, err := s.Core.Providers(r.Context())
+		if old, err := find(rows, err, func(p *store.Provider) bool { return p.ID == in.ID }); err == nil && old.Host == in.Host && old.Port == in.Port && old.Username == in.Username && in.Password == "" {
+			s.Relay.Works(*old)
+		}
 	}
 	return reply(w, http.StatusOK, map[string]any{"ok": true, "text": tlsText})
 }

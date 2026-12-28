@@ -5,13 +5,16 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { api, useDashboard, type MailState } from '../api/client';
 import { t } from '../i18n';
+import { useEditor } from '../kit/EditorStack';
 import { Bar, Line } from '../kit/parts';
 import { bytes, exact, when } from '../lib/format';
 import { useDecide } from './Clients';
+import './Providers';
 
 export function Dashboard() {
   const { data, error } = useDashboard();
   const nav = useNavigate();
+  const editor = useEditor();
   const qc = useQueryClient();
   const decide = useDecide();
   const keyDone = useMutation({
@@ -30,6 +33,7 @@ export function Dashboard() {
         <Alert key={`${w.code} ${w.name}`} color="orange" icon={<IconAlertTriangle size={18} />} title={t(`warning.${w.code}`, { name: w.name })}>
           <Stack gap="xs" align="flex-start">
             <Text size="sm" style={{ overflowWrap: 'anywhere' }}>{t(`warning.${w.code}_text`, { file: data.masterKey, text: w.text })}</Text>
+            {w.code === 'provider_sign_in' && <Button size="compact-sm" onClick={() => editor.open('provider', String(w.id))}>{t('common.open')}</Button>}
             {w.code === 'key_not_backed_up' && <Button size="compact-sm" loading={keyDone.isPending} onClick={() => keyDone.mutate()}>{t('warning.key_done')}</Button>}
           </Stack>
         </Alert>

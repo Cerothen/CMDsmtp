@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { useSession } from '../api/client';
 import { t } from '../i18n';
 import { FirstPassword, SignIn } from './SignIn';
+import { RETURN_PATH, SignInReturn } from './SignInReturn';
 import { router } from './router';
 import { useTheme } from './theme';
 
@@ -20,6 +21,7 @@ export function Root() {
       </Center>
     );
   }
+  if (location.pathname === RETURN_PATH) return <SignInReturn signedIn={!!data && !data.mustChangePassword} />;
   if (data === null) return <SignIn />;
   if (data.mustChangePassword) return <FirstPassword />;
   return <RouterProvider router={router} />;

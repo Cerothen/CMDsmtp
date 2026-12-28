@@ -23,6 +23,9 @@ type queue struct {
 type rest struct {
 	until  time.Time
 	reason string
+	auth   bool // somebody must do something
+	times  int  // how often in a row
+	told   bool // an alert went out
 }
 
 func newQueue(r *Relay) *queue {
@@ -149,8 +152,16 @@ func (q *queue) pause(p *store.Provider, why *problem) {
 		d = 5 * time.Minute // more wrong passwords could lock the account
 	}
 	q.mu.Lock()
-	q.rests[p.ID] = rest{time.Now().Add(d), why.Error()}
+	x := q.rests[p.ID]
+	x.until, x.reason, x.auth, x.times = time.Now().Add(d), why.Error(), why.step == "auth", x.times+1
+	// A refused sign-in needs a person. A server that is away for ten minutes may need one.
+	tell := !x.told && (x.auth || x.times >= 10)
+	x.told = x.told || tell
+	q.rests[p.ID] = x
 	q.mu.Unlock()
+	if tell {
+		q.r.alert("CMDsmtp: "+p.Name+" doesn't send", x.reason+"\nMail waits in the queue.")
+	}
 	q.r.Log.Warn("provider paused", "provider", p.Name, "for", d, "reason", why.Error())
 	time.AfterFunc(d, q.wake)
 	q.r.Changed("providers")
@@ -158,23 +169,29 @@ func (q *queue) pause(p *store.Provider, why *problem) {
 
 func (q *queue) resume(p *store.Provider) {
 	q.mu.Lock()
-	_, was := q.rests[p.ID]
+	x, was := q.rests[p.ID]
 	delete(q.rests, p.ID)
 	q.mu.Unlock()
+	if x.told {
+		q.r.alert("CMDsmtp: "+p.Name+" sends again", "Waiting mail goes out now.")
+	}
 	if was {
 		q.r.Log.Info("provider works again", "provider", p.Name)
 		q.r.Changed("providers")
 	}
 }
 
-// ProviderProblem returns why a provider is paused, or "".
-func (r *Relay) ProviderProblem(id int64) string {
+// ProviderProblem returns why a provider is paused, or "", and whether its sign-in is the reason.
+func (r *Relay) ProviderProblem(id int64) (reason string, auth bool) {
 	r.queue.mu.Lock()
 	defer r.queue.mu.Unlock()
-	return r.queue.rests[id].reason
+	return r.queue.rests[id].reason, r.queue.rests[id].auth
 }
 
-// Resume ends a provider's pause, after its settings changed or a test worked.
+// Works ends a provider's pause after a test showed that it is fine.
+func (r *Relay) Works(p store.Provider) { r.queue.resume(&p); r.queue.wake() }
+
+// Resume ends a provider's pause, after its settings changed.
 func (r *Relay) Resume(id int64) {
 	r.queue.mu.Lock()
 	delete(r.queue.rests, id)

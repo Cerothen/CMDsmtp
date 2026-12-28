@@ -106,7 +106,9 @@
     "provider_down": "The provider {{name}} is paused",
     "provider_down_text": "{{text}}. Mail stays in the queue, and CMDsmtp keeps trying.",
     "default_provider_off": "The default provider is turned off",
-    "default_provider_off_text": "New mail is refused until you turn it on or choose another default."
+    "default_provider_off_text": "New mail is refused until you turn it on or choose another default.",
+    "provider_sign_in": "{{name}} refuses the sign-in",
+    "provider_sign_in_text": "{{text}}. Mail waits in the queue until this is settled."
   },
   "dashboard": {
     "system": "System",
@@ -169,7 +171,9 @@
       "client.password_deleted": "Client password deleted",
       "mail.retried": "Mail sent again",
       "mail.stopped": "Mail stopped",
-      "settings.changed": "Settings change"
+      "settings.changed": "Settings change",
+      "provider.connected": "Provider connected",
+      "alert.changed": "Alert change"
     }
   },
   "help": {
@@ -191,8 +195,9 @@
     ],
     "providers": [
       "A provider is the mail server that delivers for you: that of your mail service, your company or your own.",
+      "Google and Microsoft 365 sign in with OAuth. CMDsmtp renews the permission by itself. If somebody takes it back at the service, open the provider and connect again.",
       "Test connection signs in without sending anything. Send test email goes the same way as any other mail.",
-      "If a provider refuses the sign-in, CMDsmtp pauses it for 5 minutes, so that the account isn't locked. Mail waits in the queue."
+      "If a provider refuses the sign-in, CMDsmtp pauses it for 5 minutes, so that the account isn't locked. Mail waits in the queue. Under Settings you can choose where an alert goes."
     ],
     "clients": [
       "A client is a device or a program that may send mail here. It is recognized by its address, or by a user name and a password.",
@@ -226,21 +231,24 @@
       "host.not_an_address": "Enter a server name such as smtp.example.com.",
       "port.out_of_range": "Enter a port from 1 to 65535.",
       "bind.not_an_address": "Enter a port such as 2525, or an address with a port such as 127.0.0.1:2525.",
-      "password.enter_again": "Enter the password. The stored one is only used with the server and encryption it was saved for.",
+      "password.enter_again": "Enter the password. A stored one is only used with the server and encryption it was saved for.",
       "certSha256.not_a_fingerprint": "Enter the 64 characters of a SHA-256 fingerprint.",
       "networks.not_a_network": "Enter addresses such as 192.168.1.20 or networks such as 192.168.1.0/24.",
       "networks.taken": "One of these addresses belongs to another client.",
       "networks.address_or_name": "Enter an address or a user name. Without either, nobody could be recognized as this client.",
       "username.not_usable": "Use letters, digits and . _ @ + - only.",
       "username.taken": "Another client has this user name.",
-      "username.required": "Enter a user name and save first.",
+      "username.required": "Enter a user name.",
       "certPem.not_a_certificate": "Paste a certificate that starts with -----BEGIN CERTIFICATE-----.",
       "keyPem.wrong_key": "This key doesn't belong to the certificate.",
       "from.not_an_address": "Enter an email address such as name@example.com.",
       "to.not_an_address": "Enter an email address such as name@example.com.",
       "hostname.not_an_address": "Enter a name such as mail.example.com.",
       "logDays.shorter_than_bodies": "Keep the log at least as long as the content.",
-      "maxConnections.out_of_range": "Enter a smaller number, at least 1."
+      "maxConnections.out_of_range": "Enter a smaller number, at least 1.",
+      "secret.enter_again": "Enter the secret again. The stored one is only used with the service and app it was saved for.",
+      "tlsMode.needs_encryption": "OAuth needs an encrypted connection.",
+      "url.not_a_url": "Enter an address that starts with https:// or http://."
     },
     "changed_elsewhere": "Somebody else changed this in the meantime. Close it and open it again.",
     "in_use": "Something still uses this. Change that first.",
@@ -257,8 +265,13 @@
       "too_long": "Make this shorter.",
       "too_many": "These are too many.",
       "not_an_address": "Enter a valid address.",
-      "not_found": "This doesn't exist any more."
-    }
+      "not_found": "This doesn't exist any more.",
+      "not_a_url": "Enter an address that starts with https://."
+    },
+    "sign_in_address": "Paste the whole address of the page where the sign-in ended.",
+    "sign_in_stale": "This sign-in is too old or was used already. Start it again.",
+    "sign_in_no_refresh": "The service gave no lasting permission. Check that the app may ask for offline access.",
+    "sign_in_no_scope": "The permission to send mail is missing. Connect again and tick it."
   },
   "empty": "Nothing here yet.",
   "mail": {
@@ -348,7 +361,7 @@
     "tlsHint": "STARTTLS is usual on port 587, TLS on port 465. None sends mail and password in the open, so use it only inside your own network.",
     "plainWarning": "Without encryption, anyone on the way can read the password.",
     "user": "User name",
-    "userHint": "Leave it empty for a server that takes mail without a sign-in.",
+    "userHint": "Often your email address.",
     "password": "Password",
     "passwordKept": "Stored. Type a new one to replace it.",
     "passwordHint": "Stored encrypted. Many services want an app password here, not the one you sign in with.",
@@ -368,7 +381,80 @@
     "send": "Send",
     "deleteTitle": "Delete {{count}} provider?",
     "deleteTitle_other": "Delete {{count}} providers?",
-    "deleteText": "Their mail that is still in the queue goes to the default provider. Without any provider, new mail is refused until you add one."
+    "deleteText": "Their mail that is still in the queue goes to the default provider. Without any provider, new mail is refused until you add one.",
+    "kind": "Service",
+    "kinds": {
+      "google": "Google",
+      "microsoft": "Microsoft 365",
+      "proton": "Proton Mail",
+      "exchange": "Exchange Server",
+      "smtp": "Other mail server"
+    },
+    "notConnected": "Not connected",
+    "auth": "How to sign in",
+    "authHint": "OAuth means that the service gives CMDsmtp a permission that you can take back there at any time. CMDsmtp never sees your password.",
+    "ways": {
+      "oauth": "OAuth",
+      "oauth_app": "OAuth as an app",
+      "password": "Password",
+      "none": "No sign-in"
+    },
+    "microsoftPassword": "Microsoft turns off passwords for sending mail, step by step from the end of January 2027. Use OAuth instead.",
+    "guideTitle": "How to set it up",
+    "console": {
+      "google": "Open Google Cloud",
+      "microsoft": "Open Microsoft Entra"
+    },
+    "guide": {
+      "google_oauth": [
+        "In Google Cloud, choose or make a project and set up its consent screen. Choose Internal if you have Google Workspace.",
+        "Otherwise choose External and publish the app. While it is only in testing, Google ends the sign-in after 7 days. Your own app shows a warning that Google hasn't checked it, which is expected.",
+        "Under Clients, make a client of the type Web application and add the return address below.",
+        "Enter its client ID and secret here, save, and then connect."
+      ],
+      "google_password": [
+        "Turn on 2-Step Verification for the Google account.",
+        "Make an app password in the account's security settings and enter it here. The normal password doesn't work."
+      ],
+      "microsoft_oauth": [
+        "In Microsoft Entra, register an app and add the return address below under the platform Web.",
+        "Under API permissions, add Microsoft Graph, Delegated, SMTP.Send.",
+        "Under Certificates & secrets, make a client secret. Note when it expires.",
+        "Turn on Authenticated SMTP for the mailbox in the Microsoft 365 admin center.",
+        "Enter the client ID and secret here, save, and then connect."
+      ],
+      "microsoft_oauth_app": [
+        "In Microsoft Entra, register an app and make a client secret.",
+        "Under API permissions, add Office 365 Exchange Online, Application, SMTP.SendAsApp, and give admin consent.",
+        "In Exchange Online PowerShell, run New-ServicePrincipal with the application ID and the object ID. Take the object ID from Enterprise applications, not from App registrations.",
+        "Give that service principal access to the mailbox with Add-MailboxPermission and FullAccess.",
+        "Turn on Authenticated SMTP for the mailbox in the Microsoft 365 admin center."
+      ],
+      "proton_password": [
+        "You need a paid Proton plan with an address in your own domain.",
+        "In Proton Mail's settings, open IMAP/SMTP and make an SMTP token for that address.",
+        "Enter the address and the token here. The token is shown only once."
+      ]
+    },
+    "clientId": "Client ID",
+    "secret": "Client secret",
+    "secretHint": "Stored encrypted.",
+    "secretHintMicrosoft": "The value of the secret, not its ID. Stored encrypted.",
+    "tenant": "Tenant",
+    "tenantHint": "Your domain or directory ID. Leave it empty for any work or school account; enter consumers for a personal Outlook account.",
+    "authUrl": "Sign-in address",
+    "tokenUrl": "Token address",
+    "scope": "Permissions",
+    "scopeHint": "Separated by spaces, as the service names them.",
+    "mailbox": "Mailbox",
+    "mailboxHint": "Leave it empty to use the account that signs in.",
+    "userHints": {
+      "microsoft_oauth": "Leave it empty to use the account that signs in, or enter a shared mailbox that it may send as.",
+      "microsoft_oauth_app": "The address of the mailbox that the app may use.",
+      "smtp_oauth_app": "The user name that belongs to the app.",
+      "google_oauth": "Filled in when you connect.",
+      "proton_password": "The address that the token belongs to."
+    }
   },
   "clients": {
     "all": "Clients",
@@ -478,5 +564,54 @@
     "maxBody": "Content up to",
     "maxBodyHint": "The content of larger mail is deleted within an hour after it was sent.",
     "queueNote": "Mail that is still in the queue is never deleted."
+  },
+  "connect": {
+    "title": "Sign-in",
+    "connect": "Connect",
+    "reconnect": "Connect again",
+    "as": "Connected as {{account}}",
+    "connected": "Connected",
+    "renewed": "Permission renewed {{when}}",
+    "broken": "The service refused the permission",
+    "saveFirst": "Save first, then connect.",
+    "notYet": "Nobody has signed in yet.",
+    "return": "Return address",
+    "returnHint": "Enter exactly this address at the service.",
+    "paste": "Address after the sign-in",
+    "pasteHint": "A new window opened. If it ends on a page that doesn't load, copy its address and paste it here.",
+    "finish": "Finish",
+    "blocked": "The browser blocked the window.",
+    "openHere": "Open the sign-in",
+    "copyHere": "Copy this page's address and paste it in the window where you started the sign-in.",
+    "copyAddress": "Copy address",
+    "done": "{{name}} is connected.",
+    "doneAs": "{{name}} is connected as {{account}}.",
+    "refused": "The service refused: {{text}}",
+    "close": "You can close this window.",
+    "open": "Open CMDsmtp"
+  },
+  "alerts": {
+    "title": "Alerts",
+    "hint": "You get a message when a provider's sign-in is refused, when a provider can't be reached for about 10 minutes, and when it works again.",
+    "kind": "Send to",
+    "kinds": {
+      "none": "Nobody",
+      "ntfy": "ntfy",
+      "discord": "Discord",
+      "slack": "Slack",
+      "webhook": "Webhook"
+    },
+    "url": "Address",
+    "urlKept": "Stored. Enter a new one to replace it.",
+    "urlHints": {
+      "ntfy": "The address of your topic, such as https://ntfy.sh/a-name-nobody-guesses.",
+      "discord": "The address of a webhook, from the channel's settings.",
+      "slack": "The address of an incoming webhook.",
+      "webhook": "Gets a POST with title, text and time as JSON."
+    },
+    "test": "Send test alert",
+    "save": "Save alerts",
+    "testOk": "The alert was sent.",
+    "testFailed": "The alert didn't get through: {{text}}"
   }
 }

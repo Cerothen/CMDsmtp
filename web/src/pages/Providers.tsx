@@ -1,19 +1,34 @@
-import { Alert, Badge, Button, Center, Fieldset, Group, Input, Loader, NumberInput, PasswordInput, SegmentedControl, SimpleGrid, Stack, Switch, TextInput, Tooltip } from '@mantine/core';
+import { Alert, Anchor, Badge, Button, Center, Fieldset, Group, Input, List, Loader, NumberInput, PasswordInput, SegmentedControl, Select, SimpleGrid, Stack, Switch, TextInput, Tooltip } from '@mantine/core';
 import { IconPlus } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api, useRows, type Provider } from '../api/client';
-import { t } from '../i18n';
+import { known, list, t } from '../i18n';
 import { DataTable } from '../kit/DataTable';
 import { EditorWindow, registerEditor, useEditor, type EditorProps } from '../kit/EditorStack';
 import { Info, info } from '../kit/parts';
 import { useForm } from '../kit/useForm';
 import { useRemove } from '../kit/useRemove';
 import { exact, when } from '../lib/format';
+import { Connect, CopyField, returnAddress } from './Connect';
 import { StateBadge, useMail } from './Mail';
 
 const PORTS = { starttls: 587, implicit: 465, none: 25 };
-const blank = { id: 0, name: '', enabled: true, default: false, host: '', port: 587, tlsMode: 'starttls' as Provider['tlsMode'], certSha256: '', username: '', password: '', maxConnections: 3, version: 0 };
+const blank = {
+  id: 0, name: '', enabled: true, default: false, kind: 'smtp' as Provider['kind'], host: '', port: 587, tlsMode: 'starttls' as Provider['tlsMode'], certSha256: '',
+  auth: 'password' as Provider['auth'], username: '', password: '', clientId: '', secret: '', tenant: '', authUrl: '', tokenUrl: '', scope: '', maxConnections: 3, version: 0,
+};
+/** What each service needs, and its ways to sign in with the best one first. */
+const SERVICES: Record<Provider['kind'], { host: string; ways: Provider['auth'][]; console?: string }> = {
+  google: { host: 'smtp.gmail.com', ways: ['oauth', 'password'], console: 'https://console.cloud.google.com/auth/clients' },
+  microsoft: { host: 'smtp.office365.com', ways: ['oauth', 'oauth_app', 'password'], console: 'https://entra.microsoft.com' },
+  proton: { host: 'smtp.protonmail.ch', ways: ['password'] },
+  exchange: { host: '', ways: ['password', 'none'] },
+  smtp: { host: '', ways: ['password', 'none', 'oauth', 'oauth_app'] },
+};
+const KINDS = Object.keys(SERVICES) as Provider['kind'][];
+const status = (p: Provider) => (!p.enabled ? 'common.off' : p.auth === 'oauth' && !p.connectedAt ? 'providers.notConnected' : p.problem ? 'providers.problem' : 'common.on');
+const STATUS_COLOR: Record<string, string> = { 'common.off': 'gray', 'providers.notConnected': 'yellow', 'providers.problem': 'orange', 'common.on': 'green' };
 
 export function Providers() {
   const { data, error } = useRows<Provider>('providers');
@@ -29,10 +44,10 @@ export function Providers() {
         ]}
         columns={[
           { key: 'name', title: t('common.name'), card: 'title', filter: 'text', value: (p) => p.name, render: (p) => <Group gap="xs" wrap="nowrap">{p.name}{p.default && <Badge variant="light" color="gray" size="sm" tt="none">{t('providers.default')}</Badge>}</Group> },
+          { key: 'kind', title: t('providers.kind'), card: 'line', filter: 'select', value: (p) => t(`providers.kinds.${p.kind}`) },
           { key: 'host', title: t('providers.server'), card: 'line', filter: 'text', value: (p) => `${p.host}:${p.port}` },
           { key: 'username', title: t('providers.user'), card: 'line', value: (p) => p.username },
-          { key: 'state', title: t('common.status'), card: 'badge', filter: 'select', value: (p) => (p.enabled ? (p.problem ? t('providers.problem') : t('common.on')) : t('common.off')),
-            render: (p) => (p.enabled && p.problem ? <Tooltip label={p.problem} multiline maw={300}><Badge variant="light" color="orange">{t('providers.problem')}</Badge></Tooltip> : <Badge variant="light" color={p.enabled ? 'green' : 'gray'}>{t(p.enabled ? 'common.on' : 'common.off')}</Badge>) },
+          { key: 'state', title: t('common.status'), card: 'badge', filter: 'select', value: (p) => t(status(p)), render: (p) => <Tooltip label={p.problem} disabled={!p.problem} multiline maw={300}><Badge variant="light" color={STATUS_COLOR[status(p)]}>{t(status(p))}</Badge></Tooltip> },
           { key: 'updated', title: t('common.updated'), value: (p) => p.updatedAt, render: (p) => <span title={exact(p.updatedAt)}>{when(p.updatedAt)}</span> },
         ]} />
     </Stack>
@@ -47,55 +62,109 @@ function ProviderEditor(p: EditorProps) {
 }
 registerEditor('provider', ProviderEditor);
 
+const fromRow = (row?: Provider) => (row ? Object.fromEntries(Object.keys(blank).map((k) => [k, k === 'password' || k === 'secret' ? '' : row[k as keyof Provider]])) as typeof blank : blank);
+
 function ProviderForm({ row, onClose, onSaved }: EditorProps & { row?: Provider }) {
   const editor = useEditor();
-  const { d, set, error, refuse, save, dirty } = useForm(row ? Object.fromEntries(Object.keys(blank).map((k) => [k, k === 'password' ? '' : row[k as keyof Provider]])) as typeof blank : blank);
+  const { d, set, error, refuse, save, dirty, restart } = useForm(fromRow(row));
+  // Connecting may fill in the user name.
+  useEffect(() => { if (row && !dirty && row.version !== d.version) restart(fromRow(row)); }, [row]);
+  const oauth = d.auth === 'oauth' || d.auth === 'oauth_app';
   const test = useMutation({ mutationFn: () => api<{ ok: boolean; text: string }>('POST', '/provider-test', { ...d, name: d.name || d.host }), onError: refuse });
   const change = (x: Partial<typeof d>) => { set(x); test.reset(); };
-  const submit = () => save.mutate(() => api(row ? 'PUT' : 'POST', row ? `/providers/${row.id}` : '/providers', d), { onSuccess: (r) => { onSaved?.(String(r.id)); onClose(); } });
+  const text = (key: 'name' | 'host' | 'username' | 'clientId' | 'tenant' | 'authUrl' | 'tokenUrl' | 'scope' | 'certSha256') => ({ value: d[key], error: error(key), autoComplete: 'off', inputWrapperOrder: ORDER, onChange: (e: { currentTarget: { value: string } }) => change({ [key]: e.currentTarget.value }) });
+  const submit = () => save.mutate(() => api(row ? 'PUT' : 'POST', row ? `/providers/${row.id}` : '/providers', d), { onSuccess: (r) => {
+    onSaved?.(String(r.id));
+    // The next step is in this window, so it stays open.
+    if (d.auth === 'oauth' && !row) editor.replace('provider', String(r.id));
+    else if (d.auth === 'oauth' && !row?.connectedAt) restart({ ...d, secret: '', version: d.version + 1 });
+    else onClose();
+  } });
+  const pick = (kind: Provider['kind']) => {
+    const s = SERVICES[kind], known = Object.values(SERVICES).some((x) => x.host && x.host === d.host);
+    change({ kind, auth: s.ways[0], ...((s.host || known) && { host: s.host, port: 587, tlsMode: 'starttls' }), ...((!d.name || KINDS.some((k) => t(`providers.kinds.${k}`) === d.name)) && { name: kind === 'smtp' ? '' : t(`providers.kinds.${kind}`) }) });
+  };
+  const guide = `providers.guide.${d.kind}_${d.auth}`;
+  const testable = !!d.host && !(oauth && (dirty || !row || (d.auth === 'oauth' && !row.connectedAt)));
   return (
     <EditorWindow title={d.name || t('providers.new')} dirty={dirty} saving={save.isPending} onSave={submit} footer={(
       <Group gap="xs">
-        <Button variant="light" loading={test.isPending} disabled={!d.host} onClick={() => test.mutate()}>{t('providers.test')}</Button>
+        <Button variant="light" loading={test.isPending} disabled={!testable} title={oauth && dirty ? t('providers.testSaveFirst') : undefined} onClick={() => test.mutate()}>{t('providers.test')}</Button>
         {row && <Button variant="light" disabled={dirty || !row.enabled} title={dirty ? t('providers.testSaveFirst') : undefined} onClick={() => editor.open('test-mail', String(row.id))}>{t('providers.testMail')}</Button>}
       </Group>
     )}>
       <Stack gap="sm">
         {test.data && <Alert color={test.data.ok ? 'green' : 'red'}>{test.data.ok ? (test.data.text ? t('providers.testOkTls', { v: test.data.text }) : t('providers.testOk')) : test.data.text}</Alert>}
-        <TextInput label={t('common.name')} required data-autofocus maxLength={100} value={d.name} error={error('name')} onChange={(e) => change({ name: e.currentTarget.value })} />
+        <SimpleGrid cols={{ base: 1, sm: 2 }}>
+          <Select label={t('providers.kind')} allowDeselect={false} data={KINDS.map((value) => ({ value, label: t(`providers.kinds.${value}`) }))} value={d.kind} onChange={(v) => pick(v as Provider['kind'])} />
+          <TextInput label={t('common.name')} required data-autofocus maxLength={100} {...text('name')} />
+        </SimpleGrid>
         <SimpleGrid cols={{ base: 1, sm: 2 }}>
           <Switch label={t('providers.enabled')} description={t('providers.enabledHint')} checked={d.enabled} onChange={(e) => change({ enabled: e.currentTarget.checked })} />
           <Switch label={t('providers.isDefault')} description={t('providers.isDefaultHint')} checked={d.default} onChange={(e) => change({ default: e.currentTarget.checked })} />
         </SimpleGrid>
+        <Fieldset legend={t('providers.signInSection')}>
+          <Stack gap="sm">
+            {SERVICES[d.kind].ways.length > 1 && (
+              <Input.Wrapper label={<>{t('providers.auth')}<Info text={t('providers.authHint')} /></>} labelElement="div" error={error('auth')}>
+                <div><SegmentedControl aria-label={t('providers.auth')} data={SERVICES[d.kind].ways.map((value) => ({ value, label: t(`providers.ways.${value}`) }))} value={d.auth} onChange={(v) => change({ auth: v as Provider['auth'] })} /></div>
+              </Input.Wrapper>
+            )}
+            {d.kind === 'microsoft' && d.auth === 'password' && <Alert color="orange">{t('providers.microsoftPassword')}</Alert>}
+            {known(guide) && (
+              <Alert color="blue" title={t('providers.guideTitle')}>
+                <List type="ordered" size="sm" spacing={4}>{list(guide).map((x) => <List.Item key={x}>{x}</List.Item>)}</List>
+                {oauth && SERVICES[d.kind].console && <Anchor size="sm" href={SERVICES[d.kind].console} target="_blank" rel="noreferrer">{t(`providers.console.${d.kind}`)}</Anchor>}
+              </Alert>
+            )}
+            {d.auth === 'oauth' && <CopyField label={t('connect.return')} hint={t('connect.returnHint')} value={returnAddress()} />}
+            {oauth && d.kind === 'smtp' && (
+              <>
+                {d.auth === 'oauth' && <TextInput label={t('providers.authUrl')} required placeholder="https://" {...text('authUrl')} />}
+                <TextInput label={t('providers.tokenUrl')} required placeholder="https://" {...text('tokenUrl')} />
+                <TextInput label={t('providers.scope')} description={t('providers.scopeHint')} {...text('scope')} />
+              </>
+            )}
+            {oauth && (
+              <SimpleGrid cols={{ base: 1, sm: 2 }}>
+                <TextInput label={t('providers.clientId')} required {...text('clientId')} />
+                <PasswordInput label={t('providers.secret')} autoComplete="new-password" required={!row?.secretSet && (d.kind === 'google' || d.auth === 'oauth_app')} description={t(row?.secretSet ? 'providers.passwordKept' : d.kind === 'microsoft' ? 'providers.secretHintMicrosoft' : 'providers.secretHint')} inputWrapperOrder={ORDER} value={d.secret} error={error('secret')} onChange={(e) => change({ secret: e.currentTarget.value })} />
+                {d.kind === 'microsoft' && <TextInput label={t('providers.tenant')} required={d.auth === 'oauth_app'} description={t('providers.tenantHint')} {...text('tenant')} />}
+              </SimpleGrid>
+            )}
+            {d.auth !== 'none' && (
+              <SimpleGrid cols={{ base: 1, sm: 2 }}>
+                <TextInput label={t(oauth ? 'providers.mailbox' : 'providers.user')} required={d.auth !== 'oauth'} description={known(`providers.userHints.${d.kind}_${d.auth}`) ? t(`providers.userHints.${d.kind}_${d.auth}`) : t(oauth ? 'providers.mailboxHint' : 'providers.userHint')} {...text('username')} />
+                {d.auth === 'password' && <PasswordInput label={t('providers.password')} required={!row?.passwordSet} autoComplete="new-password" description={t(row?.passwordSet ? 'providers.passwordKept' : 'providers.passwordHint')} inputWrapperOrder={ORDER} value={d.password} error={error('password')} onChange={(e) => change({ password: e.currentTarget.value })} />}
+              </SimpleGrid>
+            )}
+            {d.auth === 'oauth' && <Connect provider={row} dirty={dirty} />}
+          </Stack>
+        </Fieldset>
         <Fieldset legend={t('providers.serverSection')}>
           <Stack gap="sm">
             <SimpleGrid cols={{ base: 1, sm: 2 }}>
-              <TextInput label={t('providers.host')} required description={t('providers.hostHint')} inputWrapperOrder={['label', 'input', 'description', 'error']} value={d.host} error={error('host')} onChange={(e) => change({ host: e.currentTarget.value })} />
+              <TextInput label={t('providers.host')} required description={t('providers.hostHint')} {...text('host')} />
               <NumberInput label={t('providers.port')} required min={1} max={65535} hideControls allowDecimal={false} value={d.port} error={error('port')} onChange={(v) => change({ port: Number(v) })} />
             </SimpleGrid>
-            <Input.Wrapper label={<>{t('providers.tls')}<Info text={t('providers.tlsHint')} /></>} labelElement="div">
-              <div><SegmentedControl aria-label={t('providers.tls')} data={(['starttls', 'implicit', 'none'] as const).map((value) => ({ value, label: t(`providers.tlsModes.${value}`) }))} value={d.tlsMode}
+            <Input.Wrapper label={<>{t('providers.tls')}<Info text={t('providers.tlsHint')} /></>} labelElement="div" error={error('tlsMode')}>
+              <div><SegmentedControl aria-label={t('providers.tls')} data={(['starttls', 'implicit', 'none'] as const).map((value) => ({ value, label: t(`providers.tlsModes.${value}`), disabled: oauth && value === 'none' }))} value={d.tlsMode}
                 onChange={(v) => { const tlsMode = v as Provider['tlsMode']; change({ tlsMode, ...(d.port === PORTS[d.tlsMode] && { port: PORTS[tlsMode] }) }); }} /></div>
             </Input.Wrapper>
-            {d.tlsMode === 'none' && d.username && <Alert color="orange">{t('providers.plainWarning')}</Alert>}
+            {d.tlsMode === 'none' && d.auth === 'password' && <Alert color="orange">{t('providers.plainWarning')}</Alert>}
           </Stack>
-        </Fieldset>
-        <Fieldset legend={t('providers.signInSection')}>
-          <SimpleGrid cols={{ base: 1, sm: 2 }}>
-            <TextInput label={t('providers.user')} autoComplete="off" description={t('providers.userHint')} inputWrapperOrder={['label', 'input', 'description', 'error']} value={d.username} error={error('username')} onChange={(e) => change({ username: e.currentTarget.value })} />
-            <PasswordInput label={t('providers.password')} autoComplete="new-password" disabled={!d.username} description={t(row?.passwordSet ? 'providers.passwordKept' : 'providers.passwordHint')} inputWrapperOrder={['label', 'input', 'description', 'error']} value={d.password} error={error('password')} onChange={(e) => change({ password: e.currentTarget.value })} />
-          </SimpleGrid>
         </Fieldset>
         <Fieldset legend={t('providers.limits')}>
           <SimpleGrid cols={{ base: 1, sm: 2 }}>
             <NumberInput {...info(t('providers.connections'), t('providers.connectionsHint'))} min={1} max={50} allowDecimal={false} value={d.maxConnections} error={error('maxConnections')} onChange={(v) => change({ maxConnections: Number(v) })} />
-            {d.tlsMode !== 'none' && <TextInput {...info(t('providers.pin'), t('providers.pinHint'))} value={d.certSha256} error={error('certSha256')} onChange={(e) => change({ certSha256: e.currentTarget.value })} />}
+            {d.tlsMode !== 'none' && <TextInput {...info(t('providers.pin'), t('providers.pinHint'))} {...text('certSha256')} />}
           </SimpleGrid>
         </Fieldset>
       </Stack>
     </EditorWindow>
   );
 }
+const ORDER = ['label', 'input', 'description', 'error'] as ('label' | 'input' | 'description' | 'error')[];
 
 function TestMail({ id }: EditorProps) {
   const p = useRows<Provider>('providers').data?.find((x) => String(x.id) === id);

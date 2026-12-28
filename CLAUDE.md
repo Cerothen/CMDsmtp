@@ -22,6 +22,7 @@ Self-hosted SMTP relay in one pure-Go binary, with an embedded React interface (
 - `internal/message`: reads a mail and adds headers. It never rewrites a message through a parser; the original bytes stay.
 - `internal/guard`: slows down password guessing, on the web interface and the listeners together.
 - `internal/relay`: listeners (`listener.go`), clients, the queue and sending. "250" goes out only after `AddMessage` committed. After saving anything it uses, call `Reload`.
+- OAuth is in `internal/relay/oauth.go`; `serviceOf` is the one place with the addresses and permissions of each service. Presets and setup steps are in `web/src/pages/Providers.tsx`.
 - `internal/api`: JSON API and web server. New routes go through `user(...)`, changes call `record(...)` for the audit log. `relay.go` holds everything about relaying.
 - `web/src/app/tree.tsx`: every page and tab. `web/src/locales/en.json`: every visible text.
 

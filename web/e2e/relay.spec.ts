@@ -1,14 +1,11 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { spawn, type ChildProcess } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { connect, createServer, type Server } from 'node:net';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { signInFirst, startProgram, type Program } from './program';
 
 /** The whole way of a mail: a device sends it, somebody approves the device, the provider gets it. */
 const PORT = 18026, SMTP = 18525, UPSTREAM = 18625;
 const base = `http://127.0.0.1:${PORT}`;
-let dir: string, relay: ChildProcess, upstream: Server;
+let program: Program, upstream: Server;
 const arrived: string[] = [];
 
 /** Takes every mail. "busy" in the recipient gets a temporary refusal. */
@@ -52,16 +49,11 @@ const send = (to: string, subject: string) => new Promise<string>((done, fail) =
 
 test.beforeAll(async () => {
   upstream = provider();
-  dir = mkdtempSync(join(tmpdir(), 'cmdsmtp-'));
-  relay = spawn(process.env.CMDSMTP ?? '../cmdsmtp', ['--data-dir', dir, '--ui-bind', `127.0.0.1:${PORT}`, '--smtp-bind', `127.0.0.1:${SMTP}`], { stdio: 'ignore' });
-  await expect.poll(() => fetch(`${base}/healthz`).then((r) => r.status, () => 0), { timeout: 15_000 }).toBe(200);
+  program = await startProgram(PORT, SMTP);
 });
 test.afterAll(async () => {
-  const ended = new Promise((r) => relay.once('exit', r));
-  relay.kill();
-  await ended;
+  await program.stop();
   upstream.close();
-  rmSync(dir, { recursive: true, force: true });
 });
 
 const shot = async (page: Page, name: string) => { await page.waitForTimeout(400); await page.screenshot({ scale: 'device', path: `test-results/shots/${name}.png`, style: '.mantine-Notifications-root { display: none }' }); };
@@ -73,22 +65,16 @@ test('from an empty relay to a delivered mail', async ({ page }) => {
   const problems: string[] = [];
   page.on('console', (m) => { if (m.type() === 'error' && !/status of 4\d\d/.test(m.text())) problems.push(m.text()); });
   page.on('pageerror', (e) => problems.push(String(e)));
-  const first = readFileSync(join(dir, 'initial-password.txt'), 'utf8').trim();
-  await page.goto(base);
-  await page.getByLabel('Name').fill('admin');
-  await page.getByRole('textbox', { name: 'Password' }).fill(first);
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.getByLabel('Current password').fill(first);
-  await page.getByLabel('New password', { exact: true }).fill('correct horse battery');
-  await page.getByLabel('New password again').fill('correct horse battery');
-  await page.getByRole('button', { name: 'Change password' }).click();
+  await signInFirst(page, base, program);
   await expect(page.getByText('First steps')).toBeVisible();
 
   await test.step('provider', async () => {
     await open(page, 'Providers');
     await page.getByRole('button', { name: 'New provider' }).click();
     const win = page.getByRole('dialog');
+    await expect(win.getByRole('combobox', { name: 'Service' })).toHaveValue('Other mail server');
     await field(win, 'Name').fill('Mail service');
+    await win.getByText('No sign-in', { exact: true }).click();
     await win.getByText('None', { exact: true }).click();
     await expect(field(win, 'Port')).toHaveValue('25');
     await field(win, 'Port').fill(String(UPSTREAM));
@@ -175,7 +161,7 @@ test('from an empty relay to a delivered mail', async ({ page }) => {
     await expect(page.getByRole('cell', { name: 'Self-signed' })).toBeVisible();
     await open(page, 'Settings');
     await page.getByRole('textbox', { name: 'Content', exact: true }).fill('400');
-    await page.getByRole('button', { name: 'Save' }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByText('Keep the log at least as long as the content.').first()).toBeVisible();
     await shot(page, 'settings');
     await open(page, 'Dashboard');

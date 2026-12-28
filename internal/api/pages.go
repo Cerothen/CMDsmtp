@@ -15,6 +15,7 @@ type warning struct {
 	Code string `json:"code"`
 	Name string `json:"name,omitempty"`
 	Text string `json:"text,omitempty"`
+	ID   int64  `json:"id,omitempty"`
 }
 
 const keyBackupSetting = "master_key_backed_up"
@@ -41,7 +42,7 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request, u *User) erro
 	}
 	for _, l := range listeners {
 		if p := s.Relay.ListenerProblem(l.ID); p != "" {
-			warnings = append(warnings, warning{"listener_down", l.Name, p})
+			warnings = append(warnings, warning{"listener_down", l.Name, p, l.ID})
 		}
 	}
 	providers, err := s.Core.Providers(r.Context())
@@ -49,8 +50,13 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request, u *User) erro
 		return err
 	}
 	for _, p := range providers {
-		if t := s.Relay.ProviderProblem(p.ID); t != "" && p.Enabled {
-			warnings = append(warnings, warning{"provider_down", p.Name, t})
+		t, auth := s.Relay.ProviderProblem(p.ID)
+		code := "provider_down"
+		if auth {
+			code = "provider_sign_in"
+		}
+		if t != "" && p.Enabled {
+			warnings = append(warnings, warning{code, p.Name, t, p.ID})
 		}
 	}
 	if len(providers) > 0 && !s.Relay.Ready() {

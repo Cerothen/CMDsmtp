@@ -76,6 +76,15 @@ type Provider struct {
 	CertSHA256     string `json:"certSha256"`
 	Username       string `json:"username"`
 	PasswordSealed []byte `json:"-"`
+	// Kind is the service, which settles where to sign in with OAuth. Auth: none, password, oauth (as a person) or oauth_app.
+	Kind           string `json:"kind"`
+	Auth           string `json:"auth"`
+	ClientID       string `json:"clientId"`
+	SecretSealed   []byte `json:"-"`
+	Tenant         string `json:"tenant"`
+	AuthURL        string `json:"authUrl"`
+	TokenURL       string `json:"tokenUrl"`
+	Scope          string `json:"scope"`
 	MaxConnections int    `json:"maxConnections"`
 	UpdatedAt      int64  `json:"updatedAt"`
 	Version        int64  `json:"version"`
@@ -213,15 +222,22 @@ func (d *DB) DeleteCertificate(ctx context.Context, id int64) error {
 }
 
 func (d *DB) Providers(ctx context.Context) ([]Provider, error) {
-	return all(ctx, d, "SELECT id, name, enabled, is_default, host, port, tls_mode, cert_sha256, username, password_sealed, max_connections, updated_at, version FROM providers ORDER BY name",
+	return all(ctx, d, "SELECT id, name, enabled, is_default, host, port, tls_mode, cert_sha256, username, password_sealed, kind, auth, client_id, secret_sealed, tenant, auth_url, token_url, scope, max_connections, updated_at, version FROM providers ORDER BY name",
 		func(scan func(...any) error, p *Provider) error {
-			return scan(&p.ID, &p.Name, &p.Enabled, &p.Default, &p.Host, &p.Port, &p.TLSMode, &p.CertSHA256, &p.Username, &p.PasswordSealed, &p.MaxConnections, &p.UpdatedAt, &p.Version)
+			return scan(&p.ID, &p.Name, &p.Enabled, &p.Default, &p.Host, &p.Port, &p.TLSMode, &p.CertSHA256, &p.Username, &p.PasswordSealed, &p.Kind, &p.Auth, &p.ClientID, &p.SecretSealed, &p.Tenant, &p.AuthURL, &p.TokenURL, &p.Scope, &p.MaxConnections, &p.UpdatedAt, &p.Version)
 		})
 }
 
-// SaveProvider keeps exactly one default as long as there are providers. seal works as in SaveCertificate;
-// without a user name, a stored password is removed.
-func (d *DB) SaveProvider(ctx context.Context, p *Provider, seal func(id int64) []byte) error {
+// ProviderSecrets work as seal in SaveCertificate: nil keeps what is stored.
+type ProviderSecrets struct {
+	Password, Secret func(id int64) []byte
+	// Disconnect forgets the tokens, since they belong to other settings.
+	Disconnect bool
+}
+
+// SaveProvider keeps exactly one default as long as there are providers. Credentials that its way to sign in
+// doesn't use are removed.
+func (d *DB) SaveProvider(ctx context.Context, p *Provider, new ProviderSecrets) error {
 	return d.Tx(ctx, func(tx *sql.Tx) error {
 		if p.Default {
 			if _, err := tx.ExecContext(ctx, "UPDATE providers SET is_default = 0 WHERE id <> ?", p.ID); err != nil {
@@ -229,16 +245,29 @@ func (d *DB) SaveProvider(ctx context.Context, p *Provider, seal func(id int64) 
 			}
 		}
 		if err := save(ctx, tx, "providers", &p.ID, p.Version,
-			[]string{"name", "enabled", "is_default", "host", "port", "tls_mode", "cert_sha256", "username", "max_connections"},
-			[]any{p.Name, p.Enabled, p.Default, p.Host, p.Port, p.TLSMode, p.CertSHA256, p.Username, p.MaxConnections}); err != nil {
+			[]string{"name", "enabled", "is_default", "host", "port", "tls_mode", "cert_sha256", "username", "kind", "auth", "client_id", "tenant", "auth_url", "token_url", "scope", "max_connections"},
+			[]any{p.Name, p.Enabled, p.Default, p.Host, p.Port, p.TLSMode, p.CertSHA256, p.Username, p.Kind, p.Auth, p.ClientID, p.Tenant, p.AuthURL, p.TokenURL, p.Scope, p.MaxConnections}); err != nil {
 			return err
 		}
-		if seal != nil || p.Username == "" {
-			var v any
-			if seal != nil && p.Username != "" {
-				v = seal(p.ID)
+		oauth := p.Auth == "oauth" || p.Auth == "oauth_app"
+		for _, x := range []struct {
+			column string
+			used   bool
+			seal   func(int64) []byte
+		}{{"password_sealed", p.Auth == "password", new.Password}, {"secret_sealed", oauth, new.Secret}} {
+			if x.used && x.seal == nil {
+				continue
 			}
-			if _, err := tx.ExecContext(ctx, "UPDATE providers SET password_sealed = ? WHERE id = ?", v, p.ID); err != nil {
+			var v any
+			if x.used {
+				v = x.seal(p.ID)
+			}
+			if _, err := tx.ExecContext(ctx, "UPDATE providers SET "+x.column+" = ? WHERE id = ?", v, p.ID); err != nil {
+				return err
+			}
+		}
+		if new.Disconnect || !oauth {
+			if _, err := tx.ExecContext(ctx, "DELETE FROM oauth_tokens WHERE provider_id = ?", p.ID); err != nil {
 				return err
 			}
 		}

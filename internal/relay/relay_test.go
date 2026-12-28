@@ -178,12 +178,15 @@ func (w *world) ok(err error) {
 func (w *world) provider(f func(*store.Provider)) store.Provider {
 	w.Helper()
 	ps, _ := w.Core.Providers(w.Context())
-	p := store.Provider{Name: "Up", Enabled: true, Default: true, Host: "127.0.0.1", Port: w.up.port, TLSMode: "none", MaxConnections: 5}
+	p := store.Provider{Name: "Up", Enabled: true, Default: true, Host: "127.0.0.1", Port: w.up.port, TLSMode: "none", Kind: "smtp", Auth: "none", MaxConnections: 5}
 	if len(ps) > 0 {
 		p = ps[0]
 	}
 	f(&p)
-	w.ok(w.Core.SaveProvider(w.Context(), &p, func(id int64) []byte { return w.Box.Seal("right", "providers", fmt.Sprint(id), "password") }))
+	w.ok(w.Core.SaveProvider(w.Context(), &p, store.ProviderSecrets{
+		Password: func(id int64) []byte { return w.Box.Seal("right", "providers", fmt.Sprint(id), "password") },
+		Secret:   func(id int64) []byte { return w.Box.Seal("s3cret", "providers", fmt.Sprint(id), "secret") },
+	}))
 	w.Resume(p.ID)
 	w.ok(w.Reload(w.Context()))
 	return p
@@ -281,7 +284,7 @@ func (w *world) state(want string) *store.Detail {
 func TestRelaysAndCleansUp(t *testing.T) {
 	w := newWorld(t)
 	w.client("")
-	w.provider(func(p *store.Provider) { p.Username = "me" })
+	w.provider(func(p *store.Provider) { p.Username, p.Auth = "me", "password" })
 	w.up.user = "me"
 	c := w.dial(w.listener(func(*store.Listener) {}))
 	w.ok(send(c, text, "b@example.com", "hidden@example.com"))
@@ -463,18 +466,18 @@ func TestProviderRests(t *testing.T) {
 	w := newWorld(t)
 	w.client("")
 	w.up.user = "somebody else"
-	p := w.provider(func(p *store.Provider) { p.Username = "me" })
+	p := w.provider(func(p *store.Provider) { p.Username, p.Auth = "me", "password" })
 	c := w.dial(w.listener(func(*store.Listener) {}))
 	for range 3 {
 		w.ok(send(c, text, "b@example.com"))
 	}
 	for range 100 {
-		if w.ProviderProblem(p.ID) != "" {
+		if pausedFor(w, p.ID) != "" {
 			break
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-	if s := w.ProviderProblem(p.ID); !strings.Contains(s, "Sign-in refused: 535") {
+	if s := pausedFor(w, p.ID); !strings.Contains(s, "Sign-in refused: 535") {
 		t.Fatal(s)
 	}
 	time.Sleep(200 * time.Millisecond)
@@ -580,3 +583,5 @@ func TestNoSmuggling(t *testing.T) {
 		}
 	}
 }
+
+func pausedFor(w *world, id int64) string { s, _ := w.ProviderProblem(id); return s }

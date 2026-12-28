@@ -59,6 +59,7 @@ type Relay struct {
 	statusMu sync.Mutex
 	status   map[int64]string // listener: what is wrong, "" if it works
 	queue    *queue
+	tokens   *tokens
 }
 
 // state is everything that sessions and workers read. A change makes a new one.
@@ -87,6 +88,7 @@ func New(ctx context.Context, o Options) (*Relay, error) {
 		return nil, err
 	}
 	r.queue = newQueue(r)
+	r.tokens = newTokens(r)
 	if err := r.load(ctx); err != nil {
 		return nil, err
 	}
@@ -197,6 +199,7 @@ func (r *Relay) housekeeping(ctx context.Context) {
 			return
 		case <-t.C:
 		}
+		r.renewOld(ctx)
 		if err := r.Tidy(ctx); err != nil && ctx.Err() == nil {
 			r.Log.Error("old mail was not deleted", "error", err)
 		}

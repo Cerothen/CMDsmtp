@@ -42,8 +42,52 @@ func reply(err error) string {
 	return err.Error()
 }
 
-// open connects to a provider and signs in.
-func (r *Relay) open(ctx context.Context, p *store.Provider) (c *smtp.Client, tlsText string, err error) {
+// open connects to a provider and signs in. If a token is refused before its time, it tries a new one.
+func (r *Relay) open(ctx context.Context, p *store.Provider) (*smtp.Client, string, error) {
+	if p.Auth != "oauth" && p.Auth != "oauth_app" {
+		return r.connect(ctx, p, "")
+	}
+	for renew := false; ; renew = true {
+		token, err := r.tokens.access(ctx, p, renew)
+		if err != nil {
+			return nil, "", err
+		}
+		c, tlsText, err := r.connect(ctx, p, token)
+		var e *smtp.SMTPError
+		if !renew && errors.As(err, &e) && e.Code == 535 {
+			continue
+		}
+		return c, tlsText, err
+	}
+}
+
+func (r *Relay) signIn(c *smtp.Client, p *store.Provider, token string) error {
+	switch p.Auth {
+	case "oauth", "oauth_app":
+		if _, encrypted := c.TLSConnectionState(); !encrypted {
+			return errors.New("a token is only sent over an encrypted connection")
+		}
+		if !c.SupportsAuth("XOAUTH2") {
+			return errors.New("the server offers no sign-in with OAuth (XOAUTH2)")
+		}
+		return c.Auth(&xoauth2{p.Username, token})
+	case "password":
+		password, err := r.Box.Open(p.PasswordSealed, "providers", fmt.Sprint(p.ID), "password")
+		if err != nil {
+			return err
+		}
+		switch {
+		case c.SupportsAuth(sasl.Plain):
+			return c.Auth(sasl.NewPlainClient("", p.Username, password.Reveal()))
+		case c.SupportsAuth(sasl.Login):
+			return c.Auth(sasl.NewLoginClient(p.Username, password.Reveal()))
+		}
+		return errors.New("the server offers no sign-in with a password")
+	}
+	return nil
+}
+
+func (r *Relay) connect(ctx context.Context, p *store.Provider, token string) (c *smtp.Client, tlsText string, err error) {
 	conn, err := (&net.Dialer{Timeout: 30 * time.Second}).DialContext(ctx, "tcp", net.JoinHostPort(p.Host, strconv.Itoa(p.Port)))
 	if err != nil {
 		return nil, "", &problem{"connect", err}
@@ -84,23 +128,8 @@ func (r *Relay) open(ctx context.Context, p *store.Provider) (c *smtp.Client, tl
 	if s, ok := c.TLSConnectionState(); ok {
 		tlsText = tls.VersionName(s.Version)
 	}
-	if p.Username != "" {
-		password, err := r.Box.Open(p.PasswordSealed, "providers", fmt.Sprint(p.ID), "password")
-		if err != nil {
-			return nil, "", &problem{"auth", err}
-		}
-		var a sasl.Client
-		switch {
-		case c.SupportsAuth(sasl.Plain):
-			a = sasl.NewPlainClient("", p.Username, password.Reveal())
-		case c.SupportsAuth(sasl.Login):
-			a = sasl.NewLoginClient(p.Username, password.Reveal())
-		default:
-			return nil, "", &problem{"auth", errors.New("the server offers no sign-in with a password")}
-		}
-		if err := c.Auth(a); err != nil {
-			return nil, "", &problem{"auth", err}
-		}
+	if err := r.signIn(c, p, token); err != nil {
+		return nil, "", &problem{"auth", err}
 	}
 	return c, tlsText, nil
 }
