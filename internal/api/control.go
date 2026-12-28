@@ -31,7 +31,6 @@ func (s *Server) saveGroup(w http.ResponseWriter, r *http.Request, u *User) erro
 	var c checks
 	c.name(&g.Name)
 	c.that(between(g.SwitchAfter, 1, 20), "switchAfter", "out_of_range")
-	c.that(slices.Contains([]string{"fallback", "same", "never"}, g.Uncertain), "uncertain", "not_usable")
 	c.that(len(g.Providers) > 0, "providers", "required")
 	c.that(len(g.Providers) <= 20, "providers", "too_many")
 	known, err := s.Core.Providers(r.Context())

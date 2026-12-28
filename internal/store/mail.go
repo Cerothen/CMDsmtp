@@ -5,6 +5,7 @@ import (
 	"compress/gzip"
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"io"
 	"slices"
@@ -63,6 +64,8 @@ type Recipient struct {
 	// Policy: refused for a reason that says nothing about the address. Dead: there is no such mailbox.
 	Policy bool `json:"-"`
 	Dead   bool `json:"-"`
+	// Delivery is only set in a Detail.
+	Delivery int64 `json:"delivery"`
 }
 
 type Attempt struct {
@@ -72,13 +75,29 @@ type Attempt struct {
 	Outcome    string `json:"outcome"`
 	Reply      string `json:"reply"`
 	TLS        string `json:"tls"`
+	Delivery   int64  `json:"delivery"`
+}
+
+// Delivery is a part of the recipients with the same way and content.
+type Delivery struct {
+	ID       int64  `json:"id"`
+	State    string `json:"state"`
+	Provider string `json:"provider"`
+	Reply    string `json:"reply"`
+	NextAt   int64  `json:"nextAt"`
+	Route    string `json:"route"`
+	MailFrom string `json:"mailFrom"`
+	Changed  bool   `json:"changed"`
+	// Edits is JSON: what the transform rules did.
+	Edits json.RawMessage `json:"edits"`
 }
 
 type Detail struct {
 	Row
-	To       []Recipient `json:"to"`
-	Attempts []Attempt   `json:"attempts"`
-	HasBody  bool        `json:"hasBody"`
+	Deliveries []Delivery  `json:"deliveries"`
+	To         []Recipient `json:"to"`
+	Attempts   []Attempt   `json:"attempts"`
+	HasBody    bool        `json:"hasBody"`
 }
 
 // Job is a delivery that a worker has taken.
@@ -95,6 +114,8 @@ type Job struct {
 	TriesHere       int
 	Uncertain       int
 	Stay            bool
+	// OnUncertain is what the routing rule says: fallback, same or never.
+	OnUncertain string
 }
 
 // Plan says who gets a delivery next: Provider only, or whoever's turn it is when that is 0.
@@ -137,13 +158,20 @@ func unpack(b []byte) ([]byte, error) {
 	return io.ReadAll(z)
 }
 
-// Way is where a new mail goes. Without a provider and a group, the default provider sends it.
+// Way says where a new mail goes for some of its recipients. Without a provider and a group, the default
+// provider sends it.
 type Way struct {
+	To              []string
 	State           string
 	Provider, Group int64
 	GiveUp          time.Duration
 	// Refused are recipients who get nothing, with the reason.
 	Refused map[string]string
+	// MailFrom and Content are empty if rules left them as they were.
+	MailFrom string
+	Content  []byte
+	// Route is the name of the routing rule, Edits what the others did, as JSON.
+	Route, Edits, Uncertain string
 }
 
 func orNull(id int64) any {
@@ -154,14 +182,18 @@ func orNull(id int64) any {
 }
 
 // AddMessage stores a mail and its place in the queue in one step. Only after it returns may the sender hear "250".
-func (d *DB) AddMessage(ctx context.Context, m *Message, original []byte, to []string, way Way) error {
+func (d *DB) AddMessage(ctx context.Context, m *Message, original []byte, ways ...Way) error {
 	body, err := pack(original)
 	if err != nil {
 		return err
 	}
+	n := 0
+	for _, w := range ways {
+		n += len(w.To)
+	}
 	return d.Tx(ctx, func(tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx, `INSERT INTO messages (received_at, listener_name, client_id, client_name, client_ip, auth, helo, mail_from, header_from, subject, message_id, size, utf8, added, has_secrets, recipients)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, m.ReceivedAt, m.ListenerName, orNull(m.ClientID), m.ClientName, m.ClientIP, m.Auth, m.Helo, m.MailFrom, m.HeaderFrom, m.Subject, m.MessageID, m.Size, m.UTF8, m.Added, m.HasSecrets, len(to))
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, m.ReceivedAt, m.ListenerName, orNull(m.ClientID), m.ClientName, m.ClientIP, m.Auth, m.Helo, m.MailFrom, m.HeaderFrom, m.Subject, m.MessageID, m.Size, m.UTF8, m.Added, m.HasSecrets, n)
 		if err != nil {
 			return err
 		}
@@ -171,26 +203,56 @@ func (d *DB) AddMessage(ctx context.Context, m *Message, original []byte, to []s
 		if _, err = tx.ExecContext(ctx, "INSERT INTO bodies (message_id, original) VALUES (?, ?)", m.ID, body); err != nil {
 			return err
 		}
-		state, reply := way.State, ""
-		if !slices.ContainsFunc(to, func(a string) bool { return way.Refused[a] == "" }) {
-			state, reply = Failed, way.Refused[to[0]]
-		}
-		res, err = tx.ExecContext(ctx, "INSERT INTO deliveries (message_id, provider_id, group_id, provider_name, state, reply, give_up_at, next_at, updated_at) VALUES (?, ?, ?, '', ?, ?, ?, ?, ?)",
-			m.ID, orNull(way.Provider), orNull(way.Group), state, reply, m.ReceivedAt+way.GiveUp.Milliseconds(), m.ReceivedAt, m.ReceivedAt)
-		if err != nil {
-			return err
-		}
-		delivery, err := res.LastInsertId()
-		if err != nil {
-			return err
-		}
-		for _, a := range to {
-			if _, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO delivery_recipients (delivery_id, address, state, reply) VALUES (?, ?, iif(?3 = '', 'open', 'failed'), ?3)", delivery, a, way.Refused[a]); err != nil {
+		for _, w := range ways {
+			if err := addDelivery(ctx, tx, m, w); err != nil {
 				return err
 			}
 		}
 		return nil
 	})
+}
+
+func addDelivery(ctx context.Context, tx *sql.Tx, m *Message, w Way) error {
+	state, reply := w.State, ""
+	if !slices.ContainsFunc(w.To, func(a string) bool { return w.Refused[a] == "" }) {
+		state, reply = Failed, w.Refused[w.To[0]]
+	}
+	var version, from any
+	if w.MailFrom != "" && w.MailFrom != m.MailFrom {
+		from = w.MailFrom
+	}
+	if w.Content != nil {
+		z, err := pack(w.Content)
+		if err != nil {
+			return err
+		}
+		res, err := tx.ExecContext(ctx, "INSERT INTO versions (message_id, content) VALUES (?, ?)", m.ID, z)
+		if err != nil {
+			return err
+		}
+		if version, err = res.LastInsertId(); err != nil {
+			return err
+		}
+	}
+	if w.Uncertain == "" {
+		w.Uncertain = "same"
+	}
+	res, err := tx.ExecContext(ctx, `INSERT INTO deliveries (message_id, provider_id, group_id, provider_name, state, reply, give_up_at, next_at, updated_at, version_id, mail_from, route, edits, on_uncertain)
+		VALUES (?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		m.ID, orNull(w.Provider), orNull(w.Group), state, reply, m.ReceivedAt+w.GiveUp.Milliseconds(), m.ReceivedAt, m.ReceivedAt, version, from, w.Route, w.Edits, w.Uncertain)
+	if err != nil {
+		return err
+	}
+	delivery, err := res.LastInsertId()
+	if err != nil {
+		return err
+	}
+	for _, a := range w.To {
+		if _, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO delivery_recipients (delivery_id, address, state, reply) VALUES (?, ?, iif(?3 = '', 'open', 'failed'), ?3)", delivery, a, w.Refused[a]); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // HeldBy counts what waits for the approval of a client.
@@ -217,18 +279,15 @@ func (d *DB) Release(ctx context.Context, client int64, to string, giveUp time.D
 }
 
 // Recover puts back what was being sent when the program ended. Whether the provider got it can't be known,
-// so mail of the groups in never is not sent again, and that of the groups in same only by the same provider.
-func (d *DB) Recover(ctx context.Context, never, same []int64) (n int64, err error) {
+// so the routing rule decides whether it is sent again, and by whom.
+func (d *DB) Recover(ctx context.Context) (n int64, err error) {
 	t := now()
 	err = d.Tx(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO attempts (delivery_id, at, duration_ms, provider_name, outcome, reply, tls)
 			SELECT id, updated_at, 0, provider_name, 'uncertain', 'CMDsmtp stopped during this attempt.', '' FROM deliveries WHERE state = 'sending'`); err != nil {
 			return err
 		}
-		args := []any{t, t}
-		isNever := oneOf("group_id", never, &args)
-		isSame := oneOf("group_id", same, &args)
-		res, err := tx.ExecContext(ctx, "UPDATE deliveries SET next_at = ?, updated_at = ?, uncertain = uncertain + 1, state = iif("+isNever+", 'dead-letter', 'queued'), stay = "+isSame+" WHERE state = 'sending'", args...)
+		res, err := tx.ExecContext(ctx, "UPDATE deliveries SET next_at = ?, updated_at = ?, uncertain = uncertain + 1, state = iif(on_uncertain = 'never', 'dead-letter', 'queued'), stay = on_uncertain = 'same' AND group_id IS NOT NULL WHERE state = 'sending'", t, t)
 		if err != nil {
 			return err
 		}
@@ -295,9 +354,9 @@ func (d *DB) NextDue(ctx context.Context) (at int64, err error) {
 func (d *DB) LoadJob(ctx context.Context, id int64) (*Job, error) {
 	j := &Job{ID: id}
 	var body []byte
-	err := d.R.QueryRowContext(ctx, `SELECT d.message_id, d.tries, d.give_up_at, coalesce(d.provider_id, 0), coalesce(d.group_id, 0), d.tries_here, d.uncertain, d.stay, m.mail_from, m.added, m.utf8, b.original
-		FROM deliveries d JOIN messages m ON m.id = d.message_id JOIN bodies b ON b.message_id = m.id WHERE d.id = ?`, id).
-		Scan(&j.MessageID, &j.Tries, &j.GiveUpAt, &j.Provider, &j.Group, &j.TriesHere, &j.Uncertain, &j.Stay, &j.MailFrom, &j.Added, &j.UTF8, &body)
+	err := d.R.QueryRowContext(ctx, `SELECT d.message_id, d.tries, d.give_up_at, coalesce(d.provider_id, 0), coalesce(d.group_id, 0), d.tries_here, d.uncertain, d.stay, d.on_uncertain, coalesce(d.mail_from, m.mail_from), m.added, m.utf8, coalesce(v.content, b.original)
+		FROM deliveries d JOIN messages m ON m.id = d.message_id JOIN bodies b ON b.message_id = m.id LEFT JOIN versions v ON v.id = d.version_id WHERE d.id = ?`, id).
+		Scan(&j.MessageID, &j.Tries, &j.GiveUpAt, &j.Provider, &j.Group, &j.TriesHere, &j.Uncertain, &j.Stay, &j.OnUncertain, &j.MailFrom, &j.Added, &j.UTF8, &body)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -344,38 +403,59 @@ func (d *DB) Finish(ctx context.Context, j *Job, r Result, redact func([]byte) [
 			state, next, t, r.Reply, orNull(r.Next.Provider), r.Next.TriesHere, r.Next.Uncertain, r.Next.Stay, j.ID); err != nil {
 			return err
 		}
-		if state == Sent {
-			var secrets bool
-			if err := tx.QueryRowContext(ctx, "SELECT has_secrets FROM messages WHERE id = ?", j.MessageID).Scan(&secrets); err != nil {
-				return err
-			}
-			if secrets {
-				return replaceBody(ctx, tx, j.MessageID, redact(j.Original))
-			}
-		}
-		return nil
+		return redactEnded(ctx, tx, j.MessageID, redact)
 	})
 	return
 }
 
-func replaceBody(ctx context.Context, tx *sql.Tx, message int64, b []byte) error {
-	z, err := pack(b)
-	if err != nil {
+// redactEnded takes the credentials out of a mail once nothing is left to send, or it was given up.
+func redactEnded(ctx context.Context, tx *sql.Tx, message int64, redact func([]byte) []byte) error {
+	var due bool
+	if err := tx.QueryRowContext(ctx, "SELECT has_secrets AND "+finished+" FROM messages WHERE id = ?", message).Scan(&due); err != nil || !due {
 		return err
 	}
-	if _, err = tx.ExecContext(ctx, "UPDATE bodies SET original = ? WHERE message_id = ?", z, message); err != nil {
-		return err
+	for _, x := range [][2]string{{"SELECT message_id, original FROM bodies WHERE message_id = ?", "UPDATE bodies SET original = ? WHERE message_id = ?"},
+		{"SELECT id, content FROM versions WHERE message_id = ?", "UPDATE versions SET content = ? WHERE id = ?"}} {
+		rows, err := tx.QueryContext(ctx, x[0], message)
+		if err != nil {
+			return err
+		}
+		content := map[int64][]byte{}
+		for rows.Next() {
+			var id int64
+			var b []byte
+			if err := rows.Scan(&id, &b); err != nil {
+				rows.Close()
+				return err
+			}
+			content[id] = b
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		for id, b := range content {
+			if b, err = unpack(b); err != nil {
+				return err
+			}
+			if b, err = pack(redact(b)); err != nil {
+				return err
+			}
+			if _, err := tx.ExecContext(ctx, x[1], b, id); err != nil {
+				return err
+			}
+		}
 	}
-	_, err = tx.ExecContext(ctx, "UPDATE messages SET has_secrets = 0 WHERE id = ?", message)
+	_, err := tx.ExecContext(ctx, "UPDATE messages SET has_secrets = 0 WHERE id = ?", message)
 	return err
 }
 
-// Retry sends what isn't delivered yet once more, now.
-func (d *DB) Retry(ctx context.Context, message int64, giveUp time.Duration) error {
+// Retry sends what isn't delivered yet once more, now. A provider other than 0 takes the place of the old way.
+func (d *DB) Retry(ctx context.Context, message, provider int64, giveUp time.Duration) error {
 	t := now()
 	return d.Tx(ctx, func(tx *sql.Tx) error {
-		res, err := tx.ExecContext(ctx, `UPDATE deliveries SET state = 'queued', tries = 0, tries_here = 0, uncertain = 0, stay = 0, provider_id = iif(group_id IS NULL, provider_id, NULL), next_at = ?, give_up_at = ?, updated_at = ?
-			WHERE message_id = ? AND state IN ('deferred', 'failed', 'dead-letter', 'captured') AND EXISTS (SELECT 1 FROM bodies WHERE message_id = deliveries.message_id)`, t, t+giveUp.Milliseconds(), t, message)
+		res, err := tx.ExecContext(ctx, `UPDATE deliveries SET state = 'queued', tries = 0, tries_here = 0, uncertain = 0, stay = 0, provider_id = CASE WHEN ?1 > 0 THEN ?1 WHEN group_id IS NULL THEN provider_id END, group_id = iif(?1 > 0, NULL, group_id), next_at = ?, give_up_at = ?, updated_at = ?
+			WHERE message_id = ? AND state IN ('deferred', 'failed', 'dead-letter', 'captured') AND EXISTS (SELECT 1 FROM bodies WHERE message_id = deliveries.message_id)`, provider, t, t+giveUp.Milliseconds(), t, message)
 		if err != nil {
 			return err
 		}
@@ -410,22 +490,27 @@ type MailQuery struct {
 	Limit, Offset int
 }
 
+// shown picks the delivery that stands for a mail in lists: the one that needs attention most.
+func shown(only string) string {
+	return "d.id = (SELECT id FROM deliveries WHERE message_id = m.id" + only + " ORDER BY instr('sending queued deferred held dead-letter failed captured sent', state), id LIMIT 1)"
+}
+
 const rowColumns = `m.id, m.received_at, m.listener_name, coalesce(m.client_id, 0), m.client_name, m.client_ip, m.auth, m.helo, m.mail_from, m.header_from, m.subject, m.message_id, m.size,
-	d.state, d.provider_name, d.reply, d.next_at, (SELECT group_concat(address, ', ') FROM delivery_recipients WHERE delivery_id = d.id)`
+	d.state, d.provider_name, d.reply, d.next_at, (SELECT group_concat(DISTINCT address) FROM delivery_recipients r JOIN deliveries x ON x.id = r.delivery_id WHERE x.message_id = m.id)`
 
 func scanRow(scan func(...any) error, r *Row) error {
 	var to *string
 	err := scan(&r.ID, &r.ReceivedAt, &r.ListenerName, &r.ClientID, &r.ClientName, &r.ClientIP, &r.Auth, &r.Helo, &r.MailFrom, &r.HeaderFrom, &r.Subject, &r.MessageID, &r.Size, &r.State, &r.Provider, &r.Reply, &r.NextAt, &to)
 	if to != nil {
-		r.Recipients = *to
+		r.Recipients = strings.ReplaceAll(*to, ",", ", ")
 	}
 	return err
 }
 
 func (d *DB) Mail(ctx context.Context, q MailQuery) (rows []Row, total int, err error) {
-	where, args := []string{"1"}, []any{}
+	where, args, only := []string{"1"}, []any{}, ""
 	if len(q.States) > 0 {
-		where = append(where, "d.state IN (?"+strings.Repeat(", ?", len(q.States)-1)+")")
+		only = " AND state IN (?" + strings.Repeat(", ?", len(q.States)-1) + ")"
 		for _, s := range q.States {
 			args = append(args, s)
 		}
@@ -433,10 +518,10 @@ func (d *DB) Mail(ctx context.Context, q MailQuery) (rows []Row, total int, err 
 	if q.Text != "" {
 		l := like(q.Text)
 		where = append(where, `(m.subject LIKE ? ESCAPE '\' OR m.mail_from LIKE ? ESCAPE '\' OR m.header_from LIKE ? ESCAPE '\' OR m.client_name LIKE ? ESCAPE '\'
-			OR EXISTS (SELECT 1 FROM delivery_recipients WHERE delivery_id = d.id AND address LIKE ? ESCAPE '\'))`)
+			OR EXISTS (SELECT 1 FROM delivery_recipients r JOIN deliveries x ON x.id = r.delivery_id WHERE x.message_id = m.id AND address LIKE ? ESCAPE '\'))`)
 		args = append(args, l, l, l, l, l)
 	}
-	from := " FROM messages m JOIN deliveries d ON d.message_id = m.id WHERE " + strings.Join(where, " AND ")
+	from := " FROM messages m JOIN deliveries d ON " + shown(only) + " WHERE " + strings.Join(where, " AND ")
 	if err := d.R.QueryRowContext(ctx, "SELECT count(*)"+from, args...).Scan(&total); err != nil {
 		return nil, 0, err
 	}
@@ -449,7 +534,7 @@ func (d *DB) Mail(ctx context.Context, q MailQuery) (rows []Row, total int, err 
 }
 
 func (d *DB) MailDetail(ctx context.Context, id int64) (*Detail, error) {
-	rows, err := all(ctx, d, "SELECT "+rowColumns+" FROM messages m JOIN deliveries d ON d.message_id = m.id WHERE m.id = ?", scanRow, id)
+	rows, err := all(ctx, d, "SELECT "+rowColumns+" FROM messages m JOIN deliveries d ON "+shown("")+" WHERE m.id = ?", scanRow, id)
 	if err != nil {
 		return nil, err
 	}
@@ -457,13 +542,24 @@ func (d *DB) MailDetail(ctx context.Context, id int64) (*Detail, error) {
 		return nil, ErrNotFound
 	}
 	out := &Detail{Row: rows[0]}
-	if out.To, err = all(ctx, d, "SELECT address, r.state, r.reply FROM delivery_recipients r JOIN deliveries d ON d.id = r.delivery_id WHERE d.message_id = ?",
-		func(scan func(...any) error, r *Recipient) error { return scan(&r.Address, &r.State, &r.Reply) }, id); err != nil {
+	if out.Deliveries, err = all(ctx, d, `SELECT id, state, provider_name, reply, next_at, route, coalesce(mail_from, ''), version_id IS NOT NULL, iif(edits = '', 'null', edits) FROM deliveries WHERE message_id = ? ORDER BY id`,
+		func(scan func(...any) error, x *Delivery) error {
+			var edits string
+			err := scan(&x.ID, &x.State, &x.Provider, &x.Reply, &x.NextAt, &x.Route, &x.MailFrom, &x.Changed, &edits)
+			x.Edits = json.RawMessage(edits)
+			return err
+		}, id); err != nil {
 		return nil, err
 	}
-	if out.Attempts, err = all(ctx, d, "SELECT a.at, a.duration_ms, a.provider_name, a.outcome, a.reply, a.tls FROM attempts a JOIN deliveries d ON d.id = a.delivery_id WHERE d.message_id = ? ORDER BY a.id DESC LIMIT 100",
+	if out.To, err = all(ctx, d, "SELECT address, r.state, r.reply, r.delivery_id FROM delivery_recipients r JOIN deliveries d ON d.id = r.delivery_id WHERE d.message_id = ? ORDER BY r.delivery_id, address",
+		func(scan func(...any) error, r *Recipient) error {
+			return scan(&r.Address, &r.State, &r.Reply, &r.Delivery)
+		}, id); err != nil {
+		return nil, err
+	}
+	if out.Attempts, err = all(ctx, d, "SELECT a.at, a.duration_ms, a.provider_name, a.outcome, a.reply, a.tls, a.delivery_id FROM attempts a JOIN deliveries d ON d.id = a.delivery_id WHERE d.message_id = ? ORDER BY a.id DESC LIMIT 100",
 		func(scan func(...any) error, a *Attempt) error {
-			return scan(&a.At, &a.DurationMS, &a.Provider, &a.Outcome, &a.Reply, &a.TLS)
+			return scan(&a.At, &a.DurationMS, &a.Provider, &a.Outcome, &a.Reply, &a.TLS, &a.Delivery)
 		}, id); err != nil {
 		return nil, err
 	}
@@ -510,6 +606,9 @@ func (d *DB) Prune(ctx context.Context, bodiesBefore, messagesBefore int64, maxB
 		}
 	}
 	if err = step("DELETE FROM messages WHERE id IN (SELECT id FROM messages WHERE received_at < ? AND "+finished+" LIMIT 200)", messagesBefore); err != nil {
+		return
+	}
+	if err = step("DELETE FROM versions WHERE id IN (SELECT v.id FROM versions v JOIN messages ON messages.id = v.message_id WHERE received_at < ? AND "+finished+" LIMIT 200)", bodiesBefore); err != nil {
 		return
 	}
 	if err = step("DELETE FROM bodies WHERE message_id IN (SELECT messages.id FROM messages JOIN bodies ON bodies.message_id = messages.id WHERE (received_at < ? OR size > ? AND EXISTS (SELECT 1 FROM deliveries WHERE message_id = messages.id AND state = 'sent')) AND "+finished+" LIMIT 200)", bodiesBefore, maxBody); err != nil {

@@ -102,9 +102,6 @@ func (w *world) group(g store.Group) store.Group {
 	if g.SwitchAfter == 0 {
 		g.SwitchAfter = 1
 	}
-	if g.Uncertain == "" {
-		g.Uncertain = "fallback"
-	}
 	w.ok(w.Core.SaveGroup(w.Context(), &g))
 	w.ok(w.Reload(w.Context()))
 	return g
@@ -187,6 +184,7 @@ func TestSettle(t *testing.T) {
 		name    string
 		j       store.Job
 		g       store.Group
+		on      string
 		p       int64
 		resting []int64
 		outcome string
@@ -202,17 +200,17 @@ func TestSettle(t *testing.T) {
 		{name: "nobody else", g: store.Group{SwitchAfter: 1}, p: a, resting: []int64{b, c}, outcome: store.Deferred, next: store.Plan{Provider: a, TriesHere: 1}, wait: soon},
 		{name: "broken", g: store.Group{SwitchAfter: 9}, p: b, outcome: store.Deferred, broken: true},
 		{name: "all broken", g: store.Group{SwitchAfter: 9}, p: b, resting: []int64{a, c}, outcome: store.Deferred, broken: true, wait: soon},
-		{name: "uncertain once", g: store.Group{Uncertain: "fallback"}, p: a, outcome: store.Uncertain, next: store.Plan{Provider: a, Uncertain: 1}, wait: uncertainWait},
-		{name: "uncertain twice", j: store.Job{Uncertain: 1}, g: store.Group{Uncertain: "fallback"}, p: a, outcome: store.Uncertain, next: store.Plan{Provider: b, Uncertain: 2}, wait: uncertainWait},
-		{name: "uncertain, same only", g: store.Group{Uncertain: "same"}, p: a, outcome: store.Uncertain, next: store.Plan{Provider: a, Uncertain: 1, Stay: true}, wait: uncertainWait},
-		{name: "then broken", j: store.Job{Uncertain: 1, Stay: true}, g: store.Group{Uncertain: "same", SwitchAfter: 1}, p: a, outcome: store.Deferred, broken: true, next: store.Plan{Provider: a, Uncertain: 1, Stay: true}, wait: soon},
-		{name: "never again", g: store.Group{Uncertain: "never"}, p: a, outcome: store.Uncertain, next: store.Plan{Provider: a, Uncertain: 1}, wait: uncertainWait, giveUp: true},
+		{name: "uncertain once", on: "fallback", g: store.Group{}, p: a, outcome: store.Uncertain, next: store.Plan{Provider: a, Uncertain: 1}, wait: uncertainWait},
+		{name: "uncertain twice", j: store.Job{Uncertain: 1}, on: "fallback", g: store.Group{}, p: a, outcome: store.Uncertain, next: store.Plan{Provider: b, Uncertain: 2}, wait: uncertainWait},
+		{name: "uncertain, same only", on: "same", g: store.Group{}, p: a, outcome: store.Uncertain, next: store.Plan{Provider: a, Uncertain: 1, Stay: true}, wait: uncertainWait},
+		{name: "then broken", j: store.Job{Uncertain: 1, Stay: true}, on: "same", g: store.Group{SwitchAfter: 1}, p: a, outcome: store.Deferred, broken: true, next: store.Plan{Provider: a, Uncertain: 1, Stay: true}, wait: soon},
+		{name: "never again", on: "never", g: store.Group{}, p: a, outcome: store.Uncertain, next: store.Plan{Provider: a, Uncertain: 1}, wait: uncertainWait, giveUp: true},
 		{name: "policy", g: store.Group{OnPolicy: true}, p: a, outcome: store.Failed, next: store.Plan{Provider: b}},
 		{name: "policy, the next one rests", g: store.Group{OnPolicy: true}, p: b, resting: []int64{c}, outcome: store.Failed, wait: soon},
 		{name: "policy at the last", g: store.Group{OnPolicy: true}, p: c, outcome: store.Failed, next: store.Plan{Provider: c}, wait: soon},
 	} {
 		x.g.Providers = all
-		x.j.Tries = 1
+		x.j.Tries, x.j.OnUncertain = 1, x.on
 		res := store.Result{Outcome: x.outcome}
 		if x.outcome == store.Failed {
 			res.Recipients = policy()
@@ -233,7 +231,8 @@ func TestProviderSwitchedOff(t *testing.T) {
 		w := newWorld(t)
 		w.client("")
 		bad := w.add("Bad", failing(t, "END", ""), nil)
-		w.group(store.Group{Providers: []int64{bad, w.state0().provider(0).ID}, Uncertain: policy})
+		w.group(store.Group{Providers: []int64{bad, w.state0().provider(0).ID}})
+		w.route(store.Route{Uncertain: policy})
 		w.ok(send(w.dial(w.listener(func(*store.Listener) {})), text, "b@example.com"))
 		w.state(store.Deferred)
 		ps, _ := w.Core.Providers(t.Context())
@@ -246,6 +245,22 @@ func TestProviderSwitchedOff(t *testing.T) {
 			t.Error("sent before the wait was over")
 		}
 	}
+}
+
+func (w *world) route(r store.Route) {
+	w.Helper()
+	if r.Name == "" {
+		r.Name = "All"
+	}
+	if r.Uncertain == "" {
+		r.Uncertain = "same"
+	}
+	if r.Destination == "" {
+		r.Destination = "default"
+	}
+	r.Enabled = true
+	w.ok(w.Core.SaveRoute(w.Context(), &r))
+	w.ok(w.Reload(w.Context()))
 }
 
 func (w *world) edit(f func(*store.Client)) {
@@ -275,7 +290,7 @@ func TestLimitsAndCapture(t *testing.T) {
 	if len(w.up.got()) != 0 {
 		t.Fatal("captured mail was sent")
 	}
-	w.ok(w.Mail.Retry(t.Context(), d.ID, GiveUp))
+	w.ok(w.Mail.Retry(t.Context(), d.ID, 0, GiveUp))
 	w.Wake()
 	for range 200 {
 		if len(w.up.got()) == 1 {

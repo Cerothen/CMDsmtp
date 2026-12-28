@@ -5,6 +5,9 @@ import (
 	"os"
 )
 
+// Restrict leaves a file to its owner (on Windows also to the system and administrators).
+func Restrict(path string) error { return restrict(path) }
+
 // WritePrivateFile writes a new file that only its owner can read. It never replaces one.
 func WritePrivateFile(path, text string) error {
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)

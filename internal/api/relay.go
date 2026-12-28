@@ -174,6 +174,8 @@ func (s *Server) saveListener(w http.ResponseWriter, r *http.Request, u *User) e
 	if l.TLSMode == "none" {
 		l.CertificateID, l.ClientCerts = nil, "none"
 	}
+	l.Tag = strings.TrimSpace(l.Tag)
+	c.that(len(l.Tag) <= 100 && printable(l.Tag), "tag", "not_usable")
 	c.that(l.ClientCerts != "required" || l.TLSMode != "starttls", "clientCerts", "needs_encryption")
 	proxies := c.networks("trustedProxies", strings.Fields(l.TrustedProxies))
 	l.TrustedProxies = strings.Join(proxies, " ")
@@ -406,6 +408,14 @@ func (s *Server) readProvider(w http.ResponseWriter, r *http.Request, id func(*p
 	if err := s.certificateExists(r, &c, in.CertificateID); err != nil {
 		return nil, err
 	}
+	in.Senders = strings.Join(strings.Fields(strings.ToLower(in.Senders)), " ")
+	for _, a := range strings.Fields(in.Senders) {
+		if !message.ValidAddress(strings.Replace(a, "*@", "x@", 1)) {
+			c.that(false, "senders", "not_an_address")
+			break
+		}
+	}
+	c.that(len(in.Senders) <= 10_000, "senders", "too_many")
 	c.that(len(in.Username) <= 320 && printable(in.Username), "username", "not_usable")
 	in.CertSHA256 = cleanPrint(in.CertSHA256)
 	c.that(in.CertSHA256 == "" || fingerprint.MatchString(in.CertSHA256), "certSha256", "not_a_fingerprint")
@@ -823,7 +833,27 @@ func (s *Server) mailDetail(w http.ResponseWriter, r *http.Request, u *User) err
 }
 
 func (s *Server) retryMail(w http.ResponseWriter, r *http.Request, u *User) error {
-	return s.changeMail(w, r, u, "mail.retried", "Sent mail %d once more", func(ctx context.Context, id int64) error { return s.Mail.Retry(ctx, id, relay.GiveUp) })
+	var in struct {
+		Provider int64 `json:"provider"` // 0: the usual way
+	}
+	if err := body(w, r, &in); err != nil {
+		return err
+	}
+	text := "Sent mail %d once more"
+	if in.Provider != 0 {
+		rows, err := s.Core.Providers(r.Context())
+		p, err := find(rows, err, func(p *store.Provider) bool { return p.ID == in.Provider })
+		if err != nil {
+			return err
+		}
+		if !p.Enabled {
+			return &Error{Status: http.StatusConflict, Code: "provider_off", Message: "This provider is turned off."}
+		}
+		text += " with the provider " + strings.ReplaceAll(p.Name, "%", "%%")
+	}
+	return s.changeMail(w, r, u, "mail.retried", text, func(ctx context.Context, id int64) error {
+		return s.Mail.Retry(ctx, id, in.Provider, relay.GiveUp)
+	})
 }
 
 func (s *Server) stopMail(w http.ResponseWriter, r *http.Request, u *User) error {

@@ -58,8 +58,10 @@ type Listener struct {
 	ClientCerts string `json:"clientCerts"`
 	// TrustedProxies are networks, separated by spaces, that must start each connection with a PROXY header.
 	TrustedProxies string `json:"trustedProxies"`
-	UpdatedAt      int64  `json:"updatedAt"`
-	Version        int64  `json:"version"`
+	// Tag is a word that rules can ask for.
+	Tag       string `json:"tag"`
+	UpdatedAt int64  `json:"updatedAt"`
+	Version   int64  `json:"version"`
 }
 
 type Certificate struct {
@@ -93,9 +95,11 @@ type Provider struct {
 	TokenURL     string `json:"tokenUrl"`
 	Scope        string `json:"scope"`
 	// CertificateID is what CMDsmtp shows to a server that asks for a certificate.
-	CertificateID  *int64 `json:"certificateId"`
-	PerMinute      int    `json:"perMinute"`
-	PerDay         int    `json:"perDay"`
+	CertificateID *int64 `json:"certificateId"`
+	PerMinute     int    `json:"perMinute"`
+	PerDay        int    `json:"perDay"`
+	// Senders are the addresses that the provider accepts, separated by spaces; only the test of a mail uses them.
+	Senders        string `json:"senders"`
 	MaxConnections int    `json:"maxConnections"`
 	UpdatedAt      int64  `json:"updatedAt"`
 	Version        int64  `json:"version"`
@@ -190,9 +194,9 @@ func all[T any](ctx context.Context, d *DB, query string, scan func(func(...any)
 }
 
 func (d *DB) Listeners(ctx context.Context) ([]Listener, error) {
-	return all(ctx, d, "SELECT id, name, enabled, bind, tls_mode, auth_mode, unknown_clients, certificate_id, max_size_mb, max_recipients, max_connections, timeout_seconds, client_certs, trusted_proxies, updated_at, version FROM listeners ORDER BY name",
+	return all(ctx, d, "SELECT id, name, enabled, bind, tls_mode, auth_mode, unknown_clients, certificate_id, max_size_mb, max_recipients, max_connections, timeout_seconds, client_certs, trusted_proxies, tag, updated_at, version FROM listeners ORDER BY name",
 		func(scan func(...any) error, l *Listener) error {
-			return scan(&l.ID, &l.Name, &l.Enabled, &l.Bind, &l.TLSMode, &l.AuthMode, &l.UnknownClients, &l.CertificateID, &l.MaxSizeMB, &l.MaxRecipients, &l.MaxConnections, &l.TimeoutSeconds, &l.ClientCerts, &l.TrustedProxies, &l.UpdatedAt, &l.Version)
+			return scan(&l.ID, &l.Name, &l.Enabled, &l.Bind, &l.TLSMode, &l.AuthMode, &l.UnknownClients, &l.CertificateID, &l.MaxSizeMB, &l.MaxRecipients, &l.MaxConnections, &l.TimeoutSeconds, &l.ClientCerts, &l.TrustedProxies, &l.Tag, &l.UpdatedAt, &l.Version)
 		})
 }
 
@@ -202,8 +206,8 @@ func (d *DB) SaveListener(ctx context.Context, l *Listener) error {
 	}
 	return d.Tx(ctx, func(tx *sql.Tx) error {
 		return save(ctx, tx, "listeners", &l.ID, l.Version,
-			[]string{"name", "enabled", "bind", "tls_mode", "auth_mode", "unknown_clients", "certificate_id", "max_size_mb", "max_recipients", "max_connections", "timeout_seconds", "client_certs", "trusted_proxies"},
-			[]any{l.Name, l.Enabled, l.Bind, l.TLSMode, l.AuthMode, l.UnknownClients, l.CertificateID, l.MaxSizeMB, l.MaxRecipients, l.MaxConnections, l.TimeoutSeconds, l.ClientCerts, l.TrustedProxies})
+			[]string{"name", "enabled", "bind", "tls_mode", "auth_mode", "unknown_clients", "certificate_id", "max_size_mb", "max_recipients", "max_connections", "timeout_seconds", "client_certs", "trusted_proxies", "tag"},
+			[]any{l.Name, l.Enabled, l.Bind, l.TLSMode, l.AuthMode, l.UnknownClients, l.CertificateID, l.MaxSizeMB, l.MaxRecipients, l.MaxConnections, l.TimeoutSeconds, l.ClientCerts, l.TrustedProxies, l.Tag})
 	})
 }
 
@@ -243,9 +247,9 @@ func (d *DB) DeleteCertificate(ctx context.Context, id int64) error {
 }
 
 func (d *DB) Providers(ctx context.Context) ([]Provider, error) {
-	return all(ctx, d, "SELECT id, name, enabled, is_default, host, port, tls_mode, cert_sha256, username, password_sealed, kind, auth, client_id, secret_sealed, tenant, auth_url, token_url, scope, certificate_id, per_minute, per_day, max_connections, updated_at, version FROM providers ORDER BY name",
+	return all(ctx, d, "SELECT id, name, enabled, is_default, host, port, tls_mode, cert_sha256, username, password_sealed, kind, auth, client_id, secret_sealed, tenant, auth_url, token_url, scope, certificate_id, per_minute, per_day, senders, max_connections, updated_at, version FROM providers ORDER BY name",
 		func(scan func(...any) error, p *Provider) error {
-			return scan(&p.ID, &p.Name, &p.Enabled, &p.Default, &p.Host, &p.Port, &p.TLSMode, &p.CertSHA256, &p.Username, &p.PasswordSealed, &p.Kind, &p.Auth, &p.ClientID, &p.SecretSealed, &p.Tenant, &p.AuthURL, &p.TokenURL, &p.Scope, &p.CertificateID, &p.PerMinute, &p.PerDay, &p.MaxConnections, &p.UpdatedAt, &p.Version)
+			return scan(&p.ID, &p.Name, &p.Enabled, &p.Default, &p.Host, &p.Port, &p.TLSMode, &p.CertSHA256, &p.Username, &p.PasswordSealed, &p.Kind, &p.Auth, &p.ClientID, &p.SecretSealed, &p.Tenant, &p.AuthURL, &p.TokenURL, &p.Scope, &p.CertificateID, &p.PerMinute, &p.PerDay, &p.Senders, &p.MaxConnections, &p.UpdatedAt, &p.Version)
 		})
 }
 
@@ -266,8 +270,8 @@ func (d *DB) SaveProvider(ctx context.Context, p *Provider, new ProviderSecrets)
 			}
 		}
 		if err := save(ctx, tx, "providers", &p.ID, p.Version,
-			[]string{"name", "enabled", "is_default", "host", "port", "tls_mode", "cert_sha256", "username", "kind", "auth", "client_id", "tenant", "auth_url", "token_url", "scope", "certificate_id", "per_minute", "per_day", "max_connections"},
-			[]any{p.Name, p.Enabled, p.Default, p.Host, p.Port, p.TLSMode, p.CertSHA256, p.Username, p.Kind, p.Auth, p.ClientID, p.Tenant, p.AuthURL, p.TokenURL, p.Scope, p.CertificateID, p.PerMinute, p.PerDay, p.MaxConnections}); err != nil {
+			[]string{"name", "enabled", "is_default", "host", "port", "tls_mode", "cert_sha256", "username", "kind", "auth", "client_id", "tenant", "auth_url", "token_url", "scope", "certificate_id", "per_minute", "per_day", "senders", "max_connections"},
+			[]any{p.Name, p.Enabled, p.Default, p.Host, p.Port, p.TLSMode, p.CertSHA256, p.Username, p.Kind, p.Auth, p.ClientID, p.Tenant, p.AuthURL, p.TokenURL, p.Scope, p.CertificateID, p.PerMinute, p.PerDay, p.Senders, p.MaxConnections}); err != nil {
 			return err
 		}
 		oauth := p.Auth == "oauth" || p.Auth == "oauth_app"

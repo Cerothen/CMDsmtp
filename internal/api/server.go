@@ -44,6 +44,7 @@ type Server struct {
 	proxies []netip.Prefix
 	live    *hub
 	mux     *http.ServeMux
+	frames  *frames
 }
 
 func New(o Options) (*Server, error) {
@@ -76,6 +77,8 @@ func New(o Options) (*Server, error) {
 	user("GET /api/audit.csv", s.auditCSV)
 	user("GET /api/ws", s.socket)
 	s.relayRoutes(user)
+	s.ruleRoutes(user)
+	s.contentRoutes(user)
 	open("/api/", func(http.ResponseWriter, *http.Request) error { return errNotFound })
 	s.mux.Handle("/", s.files())
 	return s, nil
@@ -179,12 +182,14 @@ func done(w http.ResponseWriter) error {
 	return nil
 }
 
-func body(w http.ResponseWriter, r *http.Request, v any) error {
+func body(w http.ResponseWriter, r *http.Request, v any) error { return bigBody(w, r, v, 1<<20) }
+
+func bigBody(w http.ResponseWriter, r *http.Request, v any, limit int64) error {
 	bad := &Error{Status: http.StatusBadRequest, Code: "bad_request", Message: "The request can't be read."}
 	if ct, _, _ := strings.Cut(r.Header.Get("Content-Type"), ";"); ct != "application/json" {
 		return bad
 	}
-	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
+	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
 	d.DisallowUnknownFields()
 	if d.Decode(v) != nil {
 		return bad
@@ -208,7 +213,7 @@ func (s *Server) recover(next http.Handler) http.Handler {
 }
 
 // Mantine sets style attributes, so styles can't be limited further. Scripts come only from our own files.
-const policy = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+const policy = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; manifest-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 
 func headers(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

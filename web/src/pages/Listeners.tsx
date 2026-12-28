@@ -32,7 +32,7 @@ export function Listeners() {
   );
 }
 
-const blank = { name: '', enabled: true, bind: '', tlsMode: 'starttls' as Listener['tlsMode'], authMode: 'optional' as Listener['authMode'], unknownClients: 'refuse' as Listener['unknownClients'], clientCerts: 'none' as Listener['clientCerts'], trustedProxies: '', certificateId: null as number | null, maxSizeMb: 25, maxRecipients: 100, maxConnections: 50, timeoutSeconds: 300, version: 0 };
+const blank = { name: '', enabled: true, bind: '', tlsMode: 'starttls' as Listener['tlsMode'], authMode: 'optional' as Listener['authMode'], unknownClients: 'refuse' as Listener['unknownClients'], clientCerts: 'none' as Listener['clientCerts'], trustedProxies: '', tag: '', certificateId: null as number | null, maxSizeMb: 25, maxRecipients: 100, maxConnections: 50, timeoutSeconds: 300, version: 0 };
 
 function ListenerEditor(p: EditorProps) {
   const row = useRows<Listener>('listeners').data?.find((x) => String(x.id) === p.id);
@@ -64,6 +64,7 @@ function ListenerForm({ row, onClose, onSaved }: EditorProps & { row?: Listener 
         <Choice label={t('listeners.unknown')} hint={t('listeners.unknownHint')} data={(['refuse', 'hold'] as const).map((value) => ({ value, label: t(`listeners.unknownModes.${value}`) }))} value={d.unknownClients} onChange={(unknownClients) => set({ unknownClients })} />
         {d.tlsMode !== 'none' && <Choice label={t('listeners.clientCerts')} hint={t('listeners.clientCertsHint')} error={error('clientCerts')} data={(['none', 'optional', 'required'] as const).map((value) => ({ value, label: t(`listeners.clientCertModes.${value}`) }))} value={d.clientCerts} onChange={(clientCerts) => set({ clientCerts })} />}
         <TagsInput label={t('listeners.proxies')} description={t('listeners.proxiesHint')} splitChars={[',', ' ', ';']} value={d.trustedProxies.split(' ').filter(Boolean)} error={error('trustedProxies')} onChange={(v) => set({ trustedProxies: v.join(' ') })} />
+        <TextInput label={t('listeners.tag')} description={t('listeners.tagHint')} inputWrapperOrder={['label', 'input', 'description', 'error']} maxLength={100} value={d.tag} error={error('tag')} onChange={(e) => set({ tag: e.currentTarget.value })} />
         <Fieldset legend={t('listeners.limits')}>
           <SimpleGrid cols={{ base: 1, sm: 2 }}>
             {number('maxSizeMb', 'size', 1, 200, t('common.megabytes'))}

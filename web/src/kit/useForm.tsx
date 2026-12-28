@@ -12,7 +12,7 @@ export function useForm<T extends object>(first: T) {
   const [start, setStart] = useState(first);
   const [d, setD] = useState(first);
   const [refused, setRefused] = useState<{ path: string; code: string }[]>([]);
-  const set = (x: Partial<T>) => { setD((o) => ({ ...o, ...x })); setRefused((r) => r.filter((f) => !(f.path in x))); };
+  const set = (x: Partial<T>) => { setD((o) => ({ ...o, ...x })); setRefused((r) => r.filter((f) => !(f.path.split('.')[0] in x))); };
   /** Marks the fields that the server refused, and lists what to do. */
   const refuse = (e: Error) => {
     if (!(e instanceof ApiError) || !e.fields.length) return failed(e);
@@ -24,6 +24,7 @@ export function useForm<T extends object>(first: T) {
     onError: refuse,
     onSuccess: () => { notifications.show({ message: t('common.saved'), color: 'green' }); void qc.invalidateQueries(); },
   });
-  const error = (path: keyof T & string) => { const f = refused.find((x) => x.path === path); return f && fieldError(f); };
+  /** Also for a value inside, such as conditions.0.value. */
+  const error = (path: string) => { const f = refused.find((x) => x.path === path); return f && fieldError(f); };
   return { d, set, error, refuse, save, dirty: JSON.stringify(d) !== JSON.stringify(start), restart: (x: T) => { setStart(x); setD(x); } };
 }

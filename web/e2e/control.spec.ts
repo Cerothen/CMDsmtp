@@ -68,6 +68,7 @@ test('failover, capture and suppression', async ({ page }) => {
     expect(one).toHaveLength(0);
     await open(page, 'Mail');
     await page.getByRole('row', { name: /By the second/ }).click();
+    await win.getByRole('tab', { name: 'Attempts' }).click();
     await expect(win.getByText('550 5.4.5 Daily limit reached').first()).toBeVisible();
     await page.keyboard.press('Escape');
   });

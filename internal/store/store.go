@@ -63,6 +63,9 @@ func Open(ctx context.Context, path, kind string) (*DB, error) {
 	return &DB{W: w, R: r, Path: path}, nil
 }
 
+// Files are the database and what SQLite keeps beside it while it is open.
+func (d *DB) Files() []string { return []string{d.Path, d.Path + "-wal", d.Path + "-shm"} }
+
 // Close moves everything from the write-ahead log into the database.
 func (d *DB) Close() error {
 	err := d.R.Close()
@@ -106,7 +109,14 @@ func giveBackSpace(ctx context.Context, w *sql.DB) error {
 
 // Lock keeps a second CMDsmtp away from the same data folder. The system frees it when the program ends.
 func Lock(ctx context.Context, dir string) (unlock func() error, err error) {
-	db, err := sql.Open("sqlite", filepath.Join(dir, "lock.db")+"?_txlock=exclusive&_pragma=busy_timeout(2000)")
+	path := filepath.Join(dir, "lock.db")
+	// An existing file isn't opened here: closing it would drop the lock of this process.
+	if f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_RDWR, 0o600); err == nil {
+		f.Close()
+	} else if os.IsExist(err) {
+		os.Chmod(path, 0o600)
+	}
+	db, err := sql.Open("sqlite", path+"?_txlock=exclusive&_pragma=busy_timeout(2000)")
 	if err != nil {
 		return nil, err
 	}

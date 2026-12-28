@@ -19,7 +19,7 @@ func openMail(t *testing.T) *DB {
 func add(t *testing.T, d *DB, state string, client int64, to ...string) int64 {
 	t.Helper()
 	m := &Message{ReceivedAt: time.Now().UnixMilli(), Subject: "hello 100%", ClientID: client, Size: 5, HasSecrets: true}
-	if err := d.AddMessage(t.Context(), m, []byte("secret"), to, Way{State: state, GiveUp: time.Hour}); err != nil {
+	if err := d.AddMessage(t.Context(), m, []byte("secret"), Way{To: to, State: state, GiveUp: time.Hour}); err != nil {
 		t.Fatal(err)
 	}
 	return m.ID
@@ -62,12 +62,12 @@ func TestDeliveryStates(t *testing.T) {
 		t.Fatal(j.To)
 	}
 	finish(DeadLetter, 2*time.Hour, nil)
-	if err := d.Retry(t.Context(), id, time.Hour); err != nil {
+	if err := d.Retry(t.Context(), id, 0, time.Hour); err != nil {
 		t.Fatal(err)
 	}
 	// A crash in the middle of an attempt.
 	take(t, d)
-	if n, err := d.Recover(t.Context(), nil, nil); n != 1 || err != nil {
+	if n, err := d.Recover(t.Context()); n != 1 || err != nil {
 		t.Fatal(n, err)
 	}
 	if j = take(t, d); len(j.To) != 2 {
@@ -81,7 +81,7 @@ func TestDeliveryStates(t *testing.T) {
 	if err != nil || len(det.Attempts) != 4 || det.Attempts[1].Outcome != Uncertain || !det.HasBody {
 		t.Fatalf("%+v %v", det, err)
 	}
-	if err := d.Retry(t.Context(), id, time.Hour); err != ErrNotFound {
+	if err := d.Retry(t.Context(), id, 0, time.Hour); err != ErrNotFound {
 		t.Fatal("sent mail was sent again", err)
 	}
 	if rows, n, err := d.Mail(t.Context(), MailQuery{Text: "c@X", States: []string{Sent}, Limit: 5}); n != 1 || len(rows) != 1 || err != nil {

@@ -6,12 +6,14 @@ import { t } from '../i18n';
 import { useConfirm } from './Confirm';
 
 const MAX_DEPTH = 8, WIDTH = 780;
+/** For windows with many tabs or a wide text. */
+export const WIDE = 1440;
 export interface EditorProps { /** null: a new item. */ id: string | null; onClose: () => void; /** Lets the editor below link the new item. */ onSaved?: (id: string) => void }
 interface Level { kind: string; id: string | null; title: string; onSaved?: (id: string) => void }
 
-const registry = new Map<string, ComponentType<EditorProps>>();
+const registry = new Map<string, { c: ComponentType<EditorProps>; width: number }>();
 /** One editor for each kind of item, registered where the kind is declared. */
-export const registerEditor = (kind: string, c: ComponentType<EditorProps>) => void registry.set(kind, c);
+export const registerEditor = (kind: string, c: ComponentType<EditorProps>, width = WIDTH) => void registry.set(kind, { c, width });
 
 const Stack = createContext<{ open: (kind: string, id: string | null, onSaved?: (id: string) => void) => void; /** Shows another item in the top window. */ replace: (kind: string, id: string) => void }>({ open: () => {}, replace: () => {} });
 /** useEditor().open('project', id), or null for a new one. */
@@ -66,9 +68,9 @@ export function EditorStack({ children }: { children: ReactNode }) {
       {children}
       <Modal.Stack>
         {levels.map((l, i) => {
-          const Editor = registry.get(l.kind)!, top = i === levels.length - 1;
+          const { c: Editor, width } = registry.get(l.kind)!, top = i === levels.length - 1;
           return (
-            <Modal key={`${i}-${l.kind}-${l.id}`} opened onClose={() => void tryClose()} fullScreen={full} size={WIDTH} padding={0} withCloseButton={false}
+            <Modal key={`${i}-${l.kind}-${l.id}`} opened onClose={() => void tryClose()} fullScreen={full} size={width} padding={0} withCloseButton={false}
               closeOnClickOutside={false} closeOnEscape={top} trapFocus={top} zIndex={300 + i * 10}
               styles={{ body: { display: 'flex', flexDirection: 'column', height: full ? '100dvh' : '80vh' } }}>
               <LevelCtx.Provider value={{

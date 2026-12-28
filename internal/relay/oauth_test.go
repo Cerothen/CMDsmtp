@@ -301,7 +301,7 @@ func TestWithdrawnConsent(t *testing.T) {
 		t.Error(why)
 	}
 	rows, _, _ := w.Mail.Mail(t.Context(), store.MailQuery{Limit: 1})
-	w.ok(w.Mail.Retry(t.Context(), rows[0].ID, GiveUp))
+	w.ok(w.Mail.Retry(t.Context(), rows[0].ID, 0, GiveUp))
 	w.Wake()
 	w.state(store.Sent)
 }

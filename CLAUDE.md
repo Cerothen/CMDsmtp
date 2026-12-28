@@ -23,6 +23,9 @@ Self-hosted SMTP relay in one pure-Go binary, with an embedded React interface (
 - `internal/guard`: slows down password guessing, on the web interface and the listeners together.
 - `internal/relay`: listeners (`listener.go`), clients, the queue and sending. "250" goes out only after `AddMessage` committed. After saving anything it uses, call `Reload`.
 - `internal/relay/failover.go`: `settle` alone decides who gets a mail next and when; `TestFailoverTable` and `TestSettle` hold the rules. `meter.go` counts for limits, `identity.go` has client certificates and the PROXY header.
+- `internal/rules`: conditions, actions and `Plan`, which knows nothing about providers. `internal/relay/rules.go`: `prepare` turns a plan into deliveries, for real mail and for the test, so that both give the same bytes (`TestTryIsLikeSending`).
+- `internal/message/edit.go` changes a mail and leaves every byte alone that a rule doesn't touch. `view.go` takes it apart for reading and compares two versions.
+- `internal/api/content.go`: everything that shows a mail's content goes through `readMail`, which hides secrets and writes the audit log. HTML is cleaned in `web/src/lib/mailHtml.ts` and again held back by the policy in `showFrame`; `web/e2e/rules.spec.ts` tests both with hostile mail.
 - OAuth is in `internal/relay/oauth.go`; `serviceOf` is the one place with the addresses and permissions of each service. Presets and setup steps are in `web/src/pages/Providers.tsx`.
 - `internal/api`: JSON API and web server. New routes go through `user(...)`, changes call `record(...)` for the audit log. `relay.go` holds everything about relaying.
 - `web/src/app/tree.tsx`: every page and tab. `web/src/locales/en.json`: every visible text.

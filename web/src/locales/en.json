@@ -7,7 +7,8 @@
     "providers": "Providers",
     "clients": "Clients",
     "listeners": "Listeners",
-    "settings": "Settings"
+    "settings": "Settings",
+    "rules": "Rules"
   },
   "group": {
     "reports": "Reports",
@@ -180,7 +181,16 @@
       "group.changed": "Failover group change",
       "group.deleted": "Failover group deleted",
       "suppression.created": "Address suppressed",
-      "suppression.deleted": "Address released"
+      "suppression.deleted": "Address released",
+      "mail.read": "Mail read",
+      "route.created": "New routing rule",
+      "route.changed": "Routing rule change",
+      "route.deleted": "Routing rule deleted",
+      "routes.ordered": "Routing rules reordered",
+      "transform.created": "New transform rule",
+      "transform.changed": "Transform rule change",
+      "transform.deleted": "Transform rule deleted",
+      "transforms.ordered": "Transform rules reordered"
     }
   },
   "help": {
@@ -197,15 +207,17 @@
     "mail": [
       "Every mail that CMDsmtp accepted is listed, newest first. Open one to see each recipient, each attempt and what the provider answered.",
       "The queue holds what isn't finished. After a temporary problem CMDsmtp tries again by itself, first after a minute, then with longer pauses, for two days.",
-      "No answer means that the provider got the whole mail but the connection broke before it confirmed. CMDsmtp waits 10 minutes and sends it again, so in rare cases somebody gets a mail twice. A failover group can forbid that.",
-      "Send again covers only recipients who haven't received the mail."
+      "No answer means that the provider got the whole mail but the connection broke before it confirmed. CMDsmtp waits 10 minutes and gives it to the same provider again, so in rare cases somebody gets a mail twice. A routing rule can forbid that, or allow the next provider of a group.",
+      "Send again covers only recipients who haven't received the mail. The arrow beside it sends with a provider of your choice.",
+      "Open a mail to read it. Scripts in it never run, links lead nowhere, and pictures from the internet load only when you ask for them. Every reading is noted in the audit log.",
+      "Changes compares the mail as it came with the mail as it goes out, including the header lines that CMDsmtp adds. Passwords and permissions in headers are hidden everywhere."
     ],
     "providers": [
       "A provider is the mail server that delivers for you: that of your mail service, your company or your own.",
       "Google and Microsoft 365 sign in with OAuth. CMDsmtp renews the permission by itself. If somebody takes it back at the service, open the provider and connect again.",
       "Test connection signs in without sending anything. Send test email goes the same way as any other mail.",
       "If a provider refuses the sign-in, CMDsmtp pauses it for 5 minutes, so that the account isn't locked. Mail waits in the queue. Under Settings you can choose where an alert goes.",
-      "A failover group is a chain of providers. If the first can't be reached, refuses the sign-in or keeps putting mail off, the next one sends.",
+      "A failover group is a chain of providers. If the first can't be reached, refuses the sign-in or keeps putting mail off, the next one sends. After a provider got a mail without confirming it, no other one gets it, unless a routing rule allows that.",
       "An address that doesn't exist is final. No other provider gets that mail."
     ],
     "clients": [
@@ -224,6 +236,14 @@
     "settings": [
       "The content of mail is kept for a while so that you can send it again. Larger mail and old mail is deleted by itself, once an hour.",
       "The databases don't shrink at once after a delete, but step by step."
+    ],
+    "rules": [
+      "Routing rules decide who sends a mail. They are checked from the top, for each recipient, and the first one that matches counts. If none does, the mail goes the usual way.",
+      "Transform rules change a mail before it goes out. Every one that matches does its work, from the top. The mail as it came is kept beside the changed one.",
+      "A new sender address inside the mail breaks an existing DKIM signature. The provider usually signs again.",
+      "Test a message shows what would happen to a mail, without sending or storing it. It uses the same steps as real mail.",
+      "Signed and encrypted parts are never changed, because that would break them.",
+      "Rules apply to new mail. What is in the queue already keeps its way and content."
     ]
   },
   "error": {
@@ -266,13 +286,19 @@
       "certificates.taken": "One of these certificates belongs to another client.",
       "clientCerts.needs_encryption": "Choose STARTTLS required or TLS from the start, so that nobody gets around it.",
       "trustedProxies.not_a_network": "Enter addresses such as 10.0.0.5 or networks such as 10.0.0.0/24.",
-      "addresses.not_an_address": "One of these is no email address. A whole domain starts with @."
+      "addresses.not_an_address": "One of these is no email address. A whole domain starts with @.",
+      "actions.required": "Add at least one change.",
+      "providerId.required": "Choose a provider.",
+      "groupId.required": "Choose a failover group.",
+      "senders.not_an_address": "Enter addresses such as name@example.com, or *@example.com for a whole domain.",
+      "to.required": "Enter at least one recipient.",
+      "mailFrom.not_an_address": "Enter an email address such as name@example.com."
     },
     "changed_elsewhere": "Somebody else changed this in the meantime. Close it and open it again.",
     "in_use": "Something still uses this. Change that first.",
     "not_found": "This doesn't exist any more.",
     "too_late": "The mail is in another state by now.",
-    "provider_off": "Turn the provider on first.",
+    "provider_off": "This provider is turned off.",
     "invalid": "Check the marked fields.",
     "password_change_needed": "Choose a new password first.",
     "code": {
@@ -284,7 +310,13 @@
       "too_many": "These are too many.",
       "not_an_address": "Enter a valid address.",
       "not_found": "This doesn't exist any more.",
-      "not_a_url": "Enter an address that starts with https://."
+      "not_a_url": "Enter an address that starts with https://.",
+      "not_a_header": "Enter a header name such as Reply-To.",
+      "fixed": "CMDsmtp or the structure of the mail needs this header, so it can't be changed.",
+      "use_bcc": "Use Send a copy to instead.",
+      "not_a_pattern": "This pattern isn't valid.",
+      "not_a_network": "Enter an address such as 192.168.1.20 or a network such as 192.168.1.0/24.",
+      "not_a_number": "Enter a whole number."
     },
     "sign_in_address": "Paste the whole address of the page where the sign-in ended.",
     "sign_in_stale": "This sign-in is too old or was used already. Start it again.",
@@ -320,7 +352,6 @@
     },
     "next": "Next attempt",
     "recipients": "Recipients",
-    "attempts": "Attempts",
     "noAttempts": "No attempt yet.",
     "took": "took {{n}} s",
     "encrypted": "encrypted with {{v}}",
@@ -351,13 +382,43 @@
       "deferred": "The provider couldn't take it yet. CMDsmtp tries again by itself for two days.",
       "sent": "The provider took it.",
       "failed": "It was refused for good, or somebody stopped it.",
-      "dead-letter": "The attempts didn't work, or its failover group doesn't allow another one.",
+      "dead-letter": "The attempts didn't work, or a routing rule doesn't allow another one.",
       "uncertain": "The provider got the whole mail but didn't confirm it.",
       "open": "Not delivered yet.",
-      "captured": "Kept here because its client is set to capture. It is only sent if you send it by hand."
+      "captured": "Kept here because its client or a routing rule says so. It is only sent if you send it by hand."
     },
     "captured": "Captured",
-    "release": "Send now"
+    "release": "Send now",
+    "route": "Routing rule",
+    "noRoute": "None matches, so it goes the usual way",
+    "retryWith": "Send with another provider",
+    "version": "Version for",
+    "tabs": {
+      "summary": "Summary",
+      "formatted": "Formatted",
+      "raw": "Raw",
+      "changes": "Changes",
+      "attempts": "Attempts",
+      "files": "Attachments"
+    },
+    "contentGone": "The content was deleted after the time set under Settings.",
+    "byRoute": "Recipients by the rule {{name}}",
+    "newSender": "Sender changed to",
+    "changedByRules": "Rules changed the content. Changes shows how.",
+    "noFiles": "No attachments.",
+    "download": "Download",
+    "downloadNamed": "Download {{name}}",
+    "filesHint": "Attachments come from the sender and aren't checked for viruses.",
+    "raws": {
+      "sent": "As sent",
+      "original": "As received"
+    },
+    "cut": "Only the first part is shown. The download has everything.",
+    "asHtml": "Formatted",
+    "asText": "Plain text",
+    "imagesBlocked": "Pictures from the internet aren't loaded. Loading them can tell the sender that somebody reads this.",
+    "loadImages": "Load pictures",
+    "noText": "This mail has no text."
   },
   "providers": {
     "new": "New provider",
@@ -483,7 +544,9 @@
     "perHint": "0 is no limit. When it is reached, mail waits, or the next provider of a failover group gets it.",
     "certificate": "Client certificate",
     "certificateHint": "Only for servers that ask for one. Upload it under Listeners, Certificates.",
-    "noCertificate": "None"
+    "noCertificate": "None",
+    "senders": "Accepted sender addresses",
+    "sendersHint": "Optional. For a whole domain, enter *@example.com. The test of rules warns when a mail comes from another address."
   },
   "clients": {
     "all": "Clients",
@@ -578,7 +641,9 @@
     },
     "clientCertsHint": "A client can prove who it is with a certificate instead of a password. Enter the fingerprint at the client.",
     "proxies": "Trusted proxies",
-    "proxiesHint": "Only for a load balancer that sends a PROXY header. From these addresses the header is required and names the real sender."
+    "proxiesHint": "Only for a load balancer that sends a PROXY header. From these addresses the header is required and names the real sender.",
+    "tag": "Tag",
+    "tagHint": "A word of your own that rules can ask for, for example warehouse."
   },
   "certificates": {
     "new": "New certificate",
@@ -679,18 +744,11 @@
     "default": "Use for all mail",
     "defaultHint": "Replaces the default provider. Only one group can do this.",
     "order": "Order",
-    "orderHint": "The first one that works gets the mail.",
+    "orderHint": "The first one that works gets the mail. After a provider got a mail without confirming it, only that provider gets it again, unless a routing rule says otherwise.",
     "add": "Add provider",
     "none": "No provider yet.",
     "switchAfter": "Attempts before switching",
     "switchAfterHint": "How often a provider may put one mail off before the next provider gets it. If a provider can't be reached or refuses the sign-in, the next one helps at once.",
-    "uncertain": "No answer",
-    "uncertainHint": "The provider got the whole mail, but the connection broke before it confirmed. Another attempt can deliver the mail twice.",
-    "uncertainModes": {
-      "fallback": "Same provider again, then the next",
-      "same": "Only the same provider again",
-      "never": "Don't send again"
-    },
     "onPolicy": "Switch when a provider refuses because of its rules",
     "onPolicyHint": "For example when its daily limit is reached or it doesn't accept your sender address. An address that doesn't exist or refused content is never tried elsewhere.",
     "deleteTitle": "Delete {{count}} failover group?",
@@ -717,5 +775,166 @@
     "deleteTitle": "Take {{count}} address off the list?",
     "deleteTitle_other": "Take {{count}} addresses off the list?",
     "deleteText": "New mail is sent there again."
+  },
+  "rules": {
+    "everyMail": "Every mail",
+    "and": "and",
+    "or": "or",
+    "enable": "Turn {{name}} on",
+    "open": "Open {{name}}",
+    "delete": "Delete {{name}}",
+    "enabled": "On",
+    "conditions": "Conditions",
+    "all": "All must fit",
+    "any": "One is enough",
+    "noConditions": "Without a condition, the rule applies to every mail.",
+    "condition": "Condition {{n}}",
+    "removeCondition": "Remove condition {{n}}",
+    "addCondition": "Add condition",
+    "field": "What",
+    "op": "Comparison",
+    "value": "Value",
+    "header": "Header",
+    "fields": {
+      "recipient": "Recipient",
+      "sender": "Sender address",
+      "from": "From",
+      "subject": "Subject",
+      "body": "Text",
+      "attachment": "Attachment name",
+      "header": "Header",
+      "size": "Size",
+      "client": "Client",
+      "ip": "Address of the client",
+      "auth": "Recognized by",
+      "listener": "Listener",
+      "tag": "Tag of the listener"
+    },
+    "ops": {
+      "is": "is",
+      "contains": "contains",
+      "wildcard": "fits the pattern",
+      "regex": "fits the regular expression",
+      "exists": "exists",
+      "network": "is in the network",
+      "over": "is over",
+      "under": "is under"
+    },
+    "notOps": {
+      "is": "is not",
+      "contains": "doesn't contain",
+      "wildcard": "doesn't fit the pattern",
+      "regex": "doesn't fit the regular expression",
+      "exists": "doesn't exist",
+      "network": "is not in the network"
+    },
+    "auth": {
+      "address": "Its address",
+      "password": "Its password",
+      "certificate": "Its certificate"
+    }
+  },
+  "routes": {
+    "title": "Routing rules",
+    "new": "New routing rule",
+    "how": "Checked from the top for each recipient. The first one that matches decides who sends.",
+    "empty": "Without a rule, all mail goes to the default provider or the failover group for all mail.",
+    "to": {
+      "default": "Goes the usual way",
+      "provider": "Goes to {{name}}",
+      "group": "Goes to the failover group {{name}}",
+      "capture": "Is kept here and not sent"
+    },
+    "destination": "Destination",
+    "send": "Send with",
+    "provider": "Provider",
+    "group": "Failover group",
+    "destinations": {
+      "provider": "A provider",
+      "group": "A failover group",
+      "default": "The usual way",
+      "capture": "Nobody, keep it here"
+    },
+    "uncertain": "When a provider goes silent",
+    "uncertainHint": "The provider got the whole mail, but the connection broke before it confirmed. Any further attempt can deliver the mail twice.",
+    "uncertainModes": {
+      "same": "Same provider again after 10 minutes",
+      "fallback": "Same provider again, then the next one",
+      "never": "Don't send again"
+    },
+    "deleteTitle": "Delete {{count}} routing rule?",
+    "deleteTitle_other": "Delete {{count}} routing rules?",
+    "deleteText": "Mail that is in the queue already keeps its way."
+  },
+  "transforms": {
+    "title": "Transform rules",
+    "new": "New transform rule",
+    "how": "Every rule that matches changes the mail, from the top.",
+    "empty": "Without a rule, mail goes out as it came.",
+    "actions": "Changes",
+    "add": "Add change",
+    "find": "Find",
+    "with": "Replace with",
+    "address": "Address",
+    "text": "Text",
+    "in": "Where",
+    "parts": {
+      "both": "Text and HTML",
+      "text": "Only plain text",
+      "html": "Only HTML, as HTML code"
+    },
+    "regex": "Find is a regular expression, and $1 stands for its first group",
+    "kinds": {
+      "subject_prefix": "Put before the subject",
+      "subject_replace": "Replace in the subject",
+      "body_append": "Add to the end of the text",
+      "body_replace": "Replace in the text",
+      "header_set": "Set header",
+      "header_add": "Add header",
+      "header_replace": "Replace in header",
+      "header_remove": "Remove header",
+      "sender": "Change the sender address",
+      "bcc": "Send a copy to"
+    },
+    "deleteTitle": "Delete {{count}} transform rule?",
+    "deleteTitle_other": "Delete {{count}} transform rules?",
+    "deleteText": "Mail that is in the queue already keeps its changes."
+  },
+  "ruleTest": {
+    "title": "Test a message",
+    "how": "Shows what the rules make of a mail. Nothing is sent or stored.",
+    "none": "Any other",
+    "ip": "Address of the client",
+    "raw": "Message",
+    "rawHint": "The whole mail with its headers, as in the Raw tab of a mail. At most 1 MB.",
+    "run": "Test",
+    "result": "Result {{n}}",
+    "way": "Goes to",
+    "captured": "Nobody. It is kept under Captured.",
+    "group": "{{provider}}, first in the failover group {{group}}",
+    "nobody": "Nobody can send it",
+    "refused": "{{to}} gets nothing."
+  },
+  "edits": {
+    "by": "{{kind}}, by the rule {{rule}}",
+    "before": "Before: {{text}}",
+    "after": "After: {{text}}"
+  },
+  "notes": {
+    "sealed": "A signed or encrypted part wasn't changed, because that would break it.",
+    "too_long": "The text was too long to change.",
+    "dkim": "The change breaks the DKIM signature that the mail came with.",
+    "no_provider": "No provider that is turned on can send this. A real mail like it would be refused.",
+    "sender": "This provider may refuse the mail, because its From address isn't among the accepted sender addresses."
+  },
+  "diff": {
+    "skipped": "{{count}} equal line",
+    "skipped_other": "{{count}} equal lines",
+    "removed": "Removed:",
+    "added": "Added:",
+    "same": "Nothing was changed.",
+    "view": "View",
+    "side": "Side by side",
+    "one": "One column"
   }
 }

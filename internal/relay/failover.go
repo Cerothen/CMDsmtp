@@ -39,6 +39,7 @@ func settle(j *store.Job, g *store.Group, p int64, inUse, resting []int64, res *
 		res.Next.Uncertain++
 	}
 	if g == nil {
+		res.GiveUp = res.Outcome == store.Uncertain && j.OnUncertain == "never"
 		return
 	}
 	res.Next = store.Plan{Provider: p, TriesHere: j.TriesHere, Uncertain: res.Next.Uncertain, Stay: j.Stay}
@@ -71,9 +72,9 @@ func settle(j *store.Job, g *store.Group, p int64, inUse, resting []int64, res *
 	switch {
 	case res.Outcome == store.Uncertain:
 		switch {
-		case g.Uncertain == "never":
+		case j.OnUncertain == "never":
 			res.GiveUp = true
-		case g.Uncertain == "same":
+		case j.OnUncertain != "fallback":
 			res.Next.Stay = true
 		case res.Next.Uncertain%2 == 0 && other != 0:
 			// The same provider had its second chance.

@@ -15,16 +15,15 @@ type Group struct {
 	Providers   []int64 `json:"providers"`
 	SwitchAfter int     `json:"switchAfter"`
 	OnPolicy    bool    `json:"onPolicy"`
-	Uncertain   string  `json:"uncertain"`
 	UpdatedAt   int64   `json:"updatedAt"`
 	Version     int64   `json:"version"`
 }
 
 func (d *DB) Groups(ctx context.Context) ([]Group, error) {
-	out, err := all(ctx, d, "SELECT id, name, is_default, switch_after, on_policy, uncertain, updated_at, version FROM failover_groups ORDER BY name",
+	out, err := all(ctx, d, "SELECT id, name, is_default, switch_after, on_policy, updated_at, version FROM failover_groups ORDER BY name",
 		func(scan func(...any) error, g *Group) error {
 			g.Providers = []int64{}
-			return scan(&g.ID, &g.Name, &g.Default, &g.SwitchAfter, &g.OnPolicy, &g.Uncertain, &g.UpdatedAt, &g.Version)
+			return scan(&g.ID, &g.Name, &g.Default, &g.SwitchAfter, &g.OnPolicy, &g.UpdatedAt, &g.Version)
 		})
 	if err != nil {
 		return nil, err
@@ -49,7 +48,7 @@ func (d *DB) SaveGroup(ctx context.Context, g *Group) error {
 				return err
 			}
 		}
-		if err := save(ctx, tx, "failover_groups", &g.ID, g.Version, []string{"name", "is_default", "switch_after", "on_policy", "uncertain"}, []any{g.Name, g.Default, g.SwitchAfter, g.OnPolicy, g.Uncertain}); err != nil {
+		if err := save(ctx, tx, "failover_groups", &g.ID, g.Version, []string{"name", "is_default", "switch_after", "on_policy"}, []any{g.Name, g.Default, g.SwitchAfter, g.OnPolicy}); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, "DELETE FROM failover_members WHERE group_id = ?", g.ID); err != nil {

@@ -10,6 +10,7 @@ import (
 	"net/http/cookiejar"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -181,5 +182,37 @@ func TestRefusesToStartWithoutItsKey(t *testing.T) {
 	os.Remove(filepath.Join(dir, "config.yaml"))
 	if err := run(); err == nil || !strings.Contains(err.Error(), "there is a database") {
 		t.Fatal("made a new config beside an old database:", err)
+	}
+}
+
+// Mail isn't encrypted on the disk, so only the owner of the program may read it, also after a careless copy.
+func TestOnlyTheOwnerReads(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows has access lists instead, see internal/secret/restrict_windows.go")
+	}
+	dir := filepath.Join(t.TempDir(), "data")
+	start(t, dir).stop()
+	for _, name := range []string{"core.db", "mail.db"} {
+		if err := os.Chmod(filepath.Join(dir, name), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	start(t, dir)
+	if st, _ := os.Stat(dir); st.Mode().Perm() != 0o700 {
+		t.Error("the folder is open:", st.Mode())
+	}
+	files, _ := os.ReadDir(dir)
+	seen := 0
+	for _, f := range files {
+		st, err := f.Info()
+		if err == nil && !st.IsDir() {
+			seen++
+			if st.Mode().Perm()&0o077 != 0 {
+				t.Error(f.Name(), "is open:", st.Mode())
+			}
+		}
+	}
+	if seen < 4 {
+		t.Error("only", seen, "files")
 	}
 }

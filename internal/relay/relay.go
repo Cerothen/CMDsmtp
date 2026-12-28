@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/Cerothen/CMDsmtp/internal/guard"
+	"github.com/Cerothen/CMDsmtp/internal/rules"
 	"github.com/Cerothen/CMDsmtp/internal/secret"
 	"github.com/Cerothen/CMDsmtp/internal/store"
 )
@@ -65,21 +66,24 @@ type Relay struct {
 	queue    *queue
 	tokens   *tokens
 	quotas   *meter // of clients, in recipients
+	now      func() time.Time
 }
 
 // state is everything that sessions and workers read. A change makes a new one.
 type state struct {
-	settings   Settings
-	host       string
-	listeners  map[int64]store.Listener
-	providers  []store.Provider
-	clients    directory
-	groups     []store.Group
-	suppressed map[string]store.Suppression
+	settings           Settings
+	host               string
+	listeners          map[int64]store.Listener
+	providers          []store.Provider
+	clients            directory
+	groups             []store.Group
+	suppressed         map[string]store.Suppression
+	routes, transforms []*rules.Rule
+	routeOf            map[int64]store.Route
 }
 
 func New(ctx context.Context, o Options) (*Relay, error) {
-	r := &Relay{Options: o, servers: map[int64]*server{}, status: map[int64]string{}}
+	r := &Relay{Options: o, servers: map[int64]*server{}, status: map[int64]string{}, now: time.Now}
 	b, err := o.Core.Meta(ctx, instanceKey)
 	if err != nil {
 		return nil, err
@@ -163,6 +167,9 @@ func (r *Relay) load(ctx context.Context) error {
 	if s.groups, err = r.Core.Groups(ctx); err != nil {
 		return err
 	}
+	if err := r.loadRules(ctx, s); err != nil {
+		return err
+	}
 	list, err := r.Core.Suppressions(ctx)
 	if err != nil {
 		return err
@@ -194,21 +201,12 @@ func (r *Relay) Reload(ctx context.Context) error {
 
 // Run works until ctx ends, then stops taking mail in, finishes what is being sent and returns.
 func (r *Relay) Run(ctx context.Context) error {
-	var never, same []int64
-	for _, g := range r.state.Load().groups {
-		switch g.Uncertain {
-		case "never":
-			never = append(never, g.ID)
-		case "same":
-			same = append(same, g.ID)
-		}
-	}
-	n, err := r.Mail.Recover(ctx, never, same)
+	n, err := r.Mail.Recover(ctx)
 	if err != nil {
 		return fmt.Errorf("queue: %w", err)
 	}
 	if n > 0 {
-		r.Log.Warn("mail was being sent when the program ended; it is sent again unless its group forbids that", "messages", n)
+		r.Log.Warn("mail was being sent when the program ended; it is sent again unless a rule forbids that", "messages", n)
 	}
 	r.reload.Lock()
 	r.applyListeners(ctx)
@@ -304,7 +302,11 @@ func (s *state) defaultGroup() *store.Group {
 
 func (s *state) ready() bool {
 	if g := s.defaultGroup(); g != nil {
-		return slices.ContainsFunc(g.Providers, func(id int64) bool { return s.provider(id) != nil })
+		return s.groupWorks(g)
 	}
 	return s.provider(0) != nil
+}
+
+func (s *state) groupWorks(g *store.Group) bool {
+	return slices.ContainsFunc(g.Providers, func(id int64) bool { return s.provider(id) != nil })
 }

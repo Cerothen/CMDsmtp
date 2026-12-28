@@ -427,7 +427,7 @@ func TestProviderAnswers(t *testing.T) {
 	w := newWorld(t)
 	w.client("")
 	c := w.dial(w.listener(func(*store.Listener) {}))
-	again := func(id int64) { w.ok(w.Mail.Retry(t.Context(), id, GiveUp)); w.Wake() }
+	again := func(id int64) { w.ok(w.Mail.Retry(t.Context(), id, 0, GiveUp)); w.Wake() }
 
 	// One recipient is wrong for good, one only for now, one is fine.
 	w.up.rcpt = func(to string) error {

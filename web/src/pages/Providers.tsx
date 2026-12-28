@@ -1,4 +1,4 @@
-import { Alert, Anchor, Badge, Button, Center, Fieldset, Group, Input, List, Loader, NumberInput, PasswordInput, SegmentedControl, Select, SimpleGrid, Stack, Switch, TextInput, Tooltip } from '@mantine/core';
+import { Alert, Anchor, Badge, Button, Center, Fieldset, Group, Input, List, Loader, NumberInput, PasswordInput, SegmentedControl, Select, SimpleGrid, Stack, Switch, TagsInput, TextInput, Tooltip } from '@mantine/core';
 import { IconPlus } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
@@ -16,7 +16,7 @@ import { StateBadge, useMail } from './Mail';
 const PORTS = { starttls: 587, implicit: 465, none: 25 };
 const blank = {
   id: 0, name: '', enabled: true, default: false, kind: 'smtp' as Provider['kind'], host: '', port: 587, tlsMode: 'starttls' as Provider['tlsMode'], certSha256: '',
-  auth: 'password' as Provider['auth'], username: '', password: '', clientId: '', secret: '', tenant: '', authUrl: '', tokenUrl: '', scope: '', certificateId: null as number | null, perMinute: 0, perDay: 0, maxConnections: 3, version: 0,
+  auth: 'password' as Provider['auth'], username: '', password: '', clientId: '', secret: '', tenant: '', authUrl: '', tokenUrl: '', scope: '', certificateId: null as number | null, perMinute: 0, perDay: 0, maxConnections: 3, senders: '', version: 0,
 };
 /** What each service needs, and its ways to sign in with the best one first. */
 const SERVICES: Record<Provider['kind'], { host: string; ways: Provider['auth'][]; console?: string }> = {
@@ -155,6 +155,7 @@ function ProviderForm({ row, onClose, onSaved }: EditorProps & { row?: Provider 
             {d.tlsMode === 'none' && d.auth === 'password' && <Alert color="orange">{t('providers.plainWarning')}</Alert>}
           </Stack>
         </Fieldset>
+        <TagsInput label={t('providers.senders')} description={t('providers.sendersHint')} inputWrapperOrder={ORDER} splitChars={[',', ' ', ';']} value={d.senders.split(' ').filter(Boolean)} error={error('senders')} onChange={(v) => change({ senders: v.join(' ') })} />
         <Fieldset legend={t('providers.limits')}>
           <SimpleGrid cols={{ base: 1, sm: 2 }}>
             <NumberInput {...info(t('providers.connections'), t('providers.connectionsHint'))} min={1} max={50} allowDecimal={false} value={d.maxConnections} error={error('maxConnections')} onChange={(v) => change({ maxConnections: Number(v) })} />

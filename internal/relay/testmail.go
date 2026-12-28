@@ -31,7 +31,7 @@ func (r *Relay) SendTest(ctx context.Context, p store.Provider, from, to, actor,
 	info := message.Inspect(b.Bytes())
 	added, id := message.Added(info, message.Hop{Helo: "web", IP: ip, Host: r.state.Load().host, Trace: r.instance, At: at})
 	row := store.Message{ReceivedAt: at.UnixMilli(), ListenerName: "", ClientName: actor, ClientIP: ip, Auth: "web", MailFrom: from, HeaderFrom: info.From, Subject: info.Subject, MessageID: id, Size: int64(b.Len()), Added: added}
-	if err := r.Mail.AddMessage(ctx, &row, b.Bytes(), []string{to}, store.Way{State: store.Queued, Provider: p.ID, GiveUp: GiveUp}); err != nil {
+	if err := r.Mail.AddMessage(ctx, &row, b.Bytes(), store.Way{To: []string{to}, State: store.Queued, Provider: p.ID, GiveUp: GiveUp}); err != nil {
 		return 0, err
 	}
 	r.queue.wake()

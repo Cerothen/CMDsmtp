@@ -18,6 +18,8 @@ import (
 	"net"
 	"net/netip"
 	"os"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/emersion/go-sasl"
@@ -25,6 +27,7 @@ import (
 	"golang.org/x/net/netutil"
 
 	"github.com/Cerothen/CMDsmtp/internal/message"
+	"github.com/Cerothen/CMDsmtp/internal/rules"
 	"github.com/Cerothen/CMDsmtp/internal/secret"
 	"github.com/Cerothen/CMDsmtp/internal/store"
 )
@@ -394,7 +397,7 @@ func (s *session) Mail(from string, o *smtp.MailOptions) error {
 			return errHeldFull
 		}
 	}
-	if !st.ready() && !c.Capture {
+	if !st.ready() && !c.Capture && len(st.routes) == 0 {
 		return errNoProvider
 	}
 	if s.r.quotas.room(context.Background(), c.ID, clientLimits(c)...) <= 0 {
@@ -438,7 +441,7 @@ func (s *session) Data(in io.Reader) error {
 }
 
 func (s *session) accept(original []byte) error {
-	r, at := s.r, time.Now()
+	r, at := s.r, s.r.now()
 	info := message.Inspect(original)
 	passed := 0
 	for _, t := range info.Traces {
@@ -468,35 +471,42 @@ func (s *session) accept(original []byte) error {
 	case pending:
 		state = store.Held
 	}
-	way := store.Way{State: state, GiveUp: GiveUp, Refused: map[string]string{}}
-	if g := st.defaultGroup(); g != nil {
-		way.Group = g.ID
-	}
-	if c.Capture && state == store.Queued {
-		way.State = store.Captured
-	} else {
-		for _, to := range s.to {
-			if x, ok := st.suppressedFor(to); ok {
-				way.Refused[to] = "On the suppression list: " + x.Reason
-			}
-		}
-	}
 	if !r.quotas.take(context.Background(), c.ID, len(s.to), clientLimits(c)...) {
 		return errQuota
 	}
-	added, id := message.Added(info, message.Hop{Helo: s.conn.Hostname(), IP: s.ip.String(), Host: r.state.Load().host, Trace: r.instance, TLS: s.tls(), Auth: s.user != nil || s.cert, At: at})
+	env := rules.Envelope{Listener: s.l.Name, Tag: s.l.Tag, Client: c.Name, Auth: auth, MailFrom: s.from, IP: s.ip, To: s.to}
+	p := r.prepare(st, original, env, message.Hop{Helo: s.conn.Hostname(), IP: s.ip.String(), Host: st.host, Trace: r.instance, TLS: s.tls(), Auth: s.user != nil || s.cert, At: at})
+	ways := make([]store.Way, len(p.ways))
+	refused, utf8 := 0, s.utf8
+	for i, w := range p.ways {
+		switch {
+		case state == store.Held:
+			w.State = state
+		case c.Capture:
+			w.State, w.Refused = store.Captured, nil
+		}
+		if w.State == store.Queued && !st.sendable(w.Way) {
+			r.quotas.add(c.ID, -len(s.to))
+			return errNoProvider
+		}
+		refused += len(w.Refused)
+		utf8 = utf8 || foreign(w.MailFrom) || slices.ContainsFunc(w.To, foreign)
+		ways[i] = w.Way
+	}
 	m := store.Message{ReceivedAt: at.UnixMilli(), ListenerName: s.l.Name, ClientID: c.ID, ClientName: c.Name, ClientIP: s.ip.String(), Auth: auth, Helo: clip(s.conn.Hostname()),
-		MailFrom: s.from, HeaderFrom: info.From, Subject: info.Subject, MessageID: id, Size: int64(len(original)), UTF8: s.utf8, Added: added, HasSecrets: info.Secrets}
-	if err := r.Mail.AddMessage(context.Background(), &m, original, s.to, way); err != nil {
+		MailFrom: s.from, HeaderFrom: info.From, Subject: info.Subject, MessageID: p.messageID, Size: int64(len(original)), UTF8: utf8, Added: p.added, HasSecrets: info.Secrets}
+	if err := r.Mail.AddMessage(context.Background(), &m, original, ways...); err != nil {
 		r.quotas.add(c.ID, -len(s.to))
 		r.Log.Error("mail not stored", "client", c.Name, "error", err)
 		return errLater
 	}
-	r.Log.Info("mail accepted", "id", m.ID, "client", c.Name, "from", s.from, "recipients", len(s.to), "size", m.Size, "state", way.State, "suppressed", len(way.Refused))
+	r.Log.Info("mail accepted", "id", m.ID, "client", c.Name, "from", s.from, "recipients", len(s.to), "size", m.Size, "ways", len(ways), "suppressed", refused)
 	r.queue.wake()
 	r.Changed("mail")
 	return nil
 }
+
+func foreign(s string) bool { return strings.ContainsFunc(s, func(r rune) bool { return r > '~' }) }
 
 func lower(s string) string { return string(bytes.ToLower([]byte(s))) }
 

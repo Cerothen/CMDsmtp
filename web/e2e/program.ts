@@ -60,8 +60,8 @@ export const fakeProvider = (port: number, arrived: string[], answer: (line: str
 }).listen(port, '127.0.0.1');
 
 /** Sends a mail and returns the last answer. */
-export const sendMail = (port: number, to: string, subject: string) => new Promise<string>((done, fail) => {
-  const say = ['EHLO printer', 'MAIL FROM:<printer@example.com>', `RCPT TO:<${to}>`, 'DATA', `From: Printer <printer@example.com>\r\nTo: ${to}\r\nSubject: ${subject}\r\n\r\nPaper is low.\r\n.`];
+export const sendMail = (port: number, to: string, subject: string, content = `From: Printer <printer@example.com>\r\nTo: ${to}\r\nSubject: ${subject}\r\n\r\nPaper is low.`) => new Promise<string>((done, fail) => {
+  const say = ['EHLO printer', 'MAIL FROM:<printer@example.com>', ...to.split(',').map((x) => `RCPT TO:<${x}>`), 'DATA', `${content}\r\n.`];
   const c = connect(port, '127.0.0.1');
   let text = '';
   c.on('error', fail);

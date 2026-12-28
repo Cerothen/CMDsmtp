@@ -2,7 +2,7 @@
 
 A self-hosted SMTP relay in one file: devices and programs send mail to it, and it passes the mail on through your mail service.
 
-**Early version.** It relays mail through Google, Microsoft 365, Proton Mail, Exchange or any other SMTP server. If one provider can't send, the next one helps. Rules are still to come. The sign-in with OAuth is tested against a simulated service, not yet against real Google and Microsoft accounts.
+**Early version.** It relays mail through Google, Microsoft 365, Proton Mail, Exchange or any other SMTP server. If one provider can't send, the next one helps. Rules decide which provider sends what, and can change mail on the way. The sign-in with OAuth is tested against a simulated service, not yet against real Google and Microsoft accounts.
 
 ## Start
 
@@ -47,10 +47,10 @@ The services send you back only to a public HTTPS address or to `localhost`. If 
 
 - A device hears "250" only after the mail is safely on the disk. If the program or the computer stops, it goes on after the next start.
 - After a temporary problem it is tried again, first after a minute, then with longer pauses, for two days.
-- If the connection breaks just as a provider takes a mail, nobody can tell whether it arrived. CMDsmtp sends it again, so in rare cases somebody gets it twice. A failover group can forbid that.
+- If the connection breaks just as a provider takes a mail, nobody can tell whether it arrived. CMDsmtp waits 10 minutes and gives it to the same provider again, so in rare cases somebody gets it twice. It never switches to another provider then, unless a routing rule says so. A rule can also forbid the second attempt.
 - With a failover group, the next provider sends when one can't be reached, refuses the sign-in, keeps putting a mail off or has reached its limit. A mailbox that doesn't exist is final.
 - An address that a provider reports as not existing goes on the suppression list for 90 days and gets no more mail. You can change that under **Settings**.
-- The content is kept for 30 days and the log for 180 days. Both can be changed under **Settings**. The content isn't encrypted on the disk; stored passwords are.
+- The content is kept for 30 days and the log for 180 days. Both can be changed under **Settings**. The content isn't encrypted on the disk, but only the user that runs CMDsmtp can read the files (on Windows, also administrators). Stored passwords are encrypted.
 
 ## The data folder
 
@@ -77,4 +77,4 @@ CGO_ENABLED=0 go build -o cmdsmtp ./cmd/cmdsmtp
 
 ## License
 
-Apache 2.0, see [LICENSE](LICENSE). Parts of the interface come from [Themis](https://github.com/Cerothen/Themis), under the same license.
+Apache 2.0, see [LICENSE](LICENSE).

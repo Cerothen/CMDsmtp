@@ -4,7 +4,14 @@
 
 ### NEW
 
-- Failover groups: the next provider sends when one can't be reached, refuses the sign-in, puts a mail off too often or has reached its limit. Each group says what happens to mail that a provider took without answering.
+- Routing rules choose a provider, a failover group or no sending at all by recipient, sender, subject, text, attachments, size, client, listener and more. The first that matches counts, separately for each recipient.
+- When a provider goes silent after getting a mail, no other provider gets that mail by itself. Only that one tries again, unless a routing rule says otherwise.
+- Transform rules change headers, addresses, subject and text, or send a copy. The mail as it came is kept.
+- Test a message shows what the rules make of it, without sending it.
+- Mail can be read in its window: formatted, raw, what the rules changed, and its attachments. Scripts never run, and pictures from the internet load only on request. Each reading is in the audit log.
+- Mail that wasn't delivered can be sent with another provider.
+- A provider can list the sender addresses it accepts, and a listener can have a tag for rules.
+- Failover groups: the next provider sends when one can't be reached, refuses the sign-in, puts a mail off too often or has reached its limit.
 - Suppression list for addresses that get no mail. Mailboxes that don't exist are added by themselves.
 - Limits for each client per minute, hour and day, and for each provider per minute and day.
 - Capture: a client's mail is kept in CMDsmtp instead of being sent, for testing.

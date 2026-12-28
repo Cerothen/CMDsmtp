@@ -87,6 +87,12 @@ func Run(ctx context.Context, o Options) (err error) {
 		return err
 	}
 	defer func() { err = errors.Join(err, mail.Close()) }()
+	// Mail isn't encrypted, so nobody else may read these files, however they were copied here.
+	for _, f := range append(core.Files(), mail.Files()...) {
+		if err := secret.Restrict(f); err != nil && !errors.Is(err, os.ErrNotExist) {
+			log.Warn("other users of this computer may be able to read this file", "file", f, "error", err)
+		}
+	}
 	box, err := openBox(ctx, core, master, cfg.MasterKey())
 	if err != nil {
 		return err
