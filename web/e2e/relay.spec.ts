@@ -64,7 +64,7 @@ test.afterAll(async () => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-const shot = async (page: Page, name: string) => { await page.waitForTimeout(400); await page.screenshot({ path: `test-results/shots/${name}.png` }); };
+const shot = async (page: Page, name: string) => { await page.waitForTimeout(400); await page.screenshot({ scale: 'device', path: `test-results/shots/${name}.png`, style: '.mantine-Notifications-root { display: none }' }); };
 const field = (win: Locator, name: string) => win.getByRole('textbox', { name, exact: true });
 const open = (page: Page, name: string) => page.getByRole('navigation').getByRole('button', { name, exact: true }).click();
 
