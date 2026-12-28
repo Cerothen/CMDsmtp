@@ -269,7 +269,8 @@ func newLogger(cfg *config.Config, stderr io.Writer) (*slog.Logger, func()) {
 	out, done := stderr, func() {}
 	if cfg.Log.File != "" {
 		f := &lumberjack.Logger{Filename: cfg.Resolve(cfg.Log.File), MaxSize: cfg.Log.MaxSizeMB, MaxAge: cfg.Log.MaxAgeDays, MaxBackups: cfg.Log.MaxFiles}
-		out, done = io.MultiWriter(stderr, f), func() { f.Close() }
+		// The file is first: a service on Windows has no standard error, and MultiWriter stops where writing fails.
+		out, done = io.MultiWriter(f, stderr), func() { f.Close() }
 	}
 	var level slog.Level
 	level.UnmarshalText([]byte(cfg.Log.Level)) // checked when the config was read
