@@ -7,7 +7,7 @@
 - Relays mail through any SMTP server, with STARTTLS, TLS or no encryption, and with or without a password.
 - Listeners on any number of ports, each with its own encryption, certificate, password and limit settings. The first start makes one on port 2525.
 - Clients are recognized by address or by user name and password. Unknown ones wait for approval; a listener can also take and hold their mail.
-- A queue on the disk that survives a crash, tries again for two days and never sends to somebody who already got the mail.
+- A queue on the disk that survives a crash, tries again for two days, and then only for recipients who still wait.
 - List of all mail with every recipient, attempt and answer. Mail can be sent again or stopped.
 - Connection test and test email for providers.
 - Old mail is deleted by itself after a time you choose.
