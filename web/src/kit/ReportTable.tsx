@@ -20,7 +20,7 @@ export function useReportState(sort: string) {
 }
 
 /** The table for lists that grow without end: the server filters, sorts and pages. */
-export function ReportTable<T extends { id: number }>(p: { rows?: T[]; total: number; error?: Error | null; columns: ReportColumn<T>[]; state: ReportState; onState: (x: Partial<ReportState>) => void; csv?: string }) {
+export function ReportTable<T extends { id: number }>(p: { rows?: T[]; total: number; error?: Error | null; columns: ReportColumn<T>[]; state: ReportState; onState: (x: Partial<ReportState>) => void; csv?: string; onOpen?: (row: T) => void }) {
   const small = useMediaQuery('(max-width: 62em)', undefined, { getInitialValueInEffect: false });
   const { page, size, sort, dir } = p.state;
   const nothing = <Text size="sm" c="dimmed" ta="center" py="md">{t('empty')}</Text>;
@@ -33,7 +33,7 @@ export function ReportTable<T extends { id: number }>(p: { rows?: T[]; total: nu
           {!p.rows && <Center py="md"><Loader size="sm" /></Center>}
           {p.rows?.length === 0 && nothing}
           {p.rows?.map((r) => (
-            <Card key={r.id} withBorder padding="sm">
+            <Card key={r.id} withBorder padding="sm" onClick={() => p.onOpen?.(r)} style={{ cursor: p.onOpen && 'pointer' }}>
               <Text fw={600} component="div">{title.render(r)}</Text>
               {p.columns.filter((c) => c.card === 'line').map((c) => <Text key={c.key} size="sm" c="dimmed" component="div" style={{ overflowWrap: 'anywhere' }}>{c.title}: {c.render(r)}</Text>)}
             </Card>
@@ -44,7 +44,12 @@ export function ReportTable<T extends { id: number }>(p: { rows?: T[]; total: nu
           withTableBorder borderRadius="md" striped highlightOnHover minHeight={p.rows?.length ? undefined : 150}
           fetching={!p.rows} customLoader={<Loader size="sm" />} emptyState={p.rows ? nothing : <span />}
           records={p.rows ?? []} sortStatus={{ columnAccessor: sort, direction: dir }} onSortStatusChange={(s) => p.onState({ sort: String(s.columnAccessor), dir: s.direction })}
-          columns={p.columns.map((c) => ({ accessor: c.key, title: c.title, sortable: c.sortable, width: c.width, render: c.render }))}
+          onRowClick={p.onOpen ? ({ record }) => p.onOpen!(record) : undefined}
+          columns={[
+            ...p.columns.map((c) => ({ accessor: c.key, title: c.title, sortable: c.sortable, width: c.width, render: c.render })),
+            // So that the keyboard can open a row too.
+            ...(p.onOpen ? [{ accessor: '__open', title: '', width: 90, textAlign: 'right' as const, render: (r: T) => <Button size="compact-sm" variant="light" onClick={(e) => { e.stopPropagation(); p.onOpen!(r); }}>{t('common.open')}</Button> }] : []),
+          ]}
         />
       )}
       <Group justify="space-between">

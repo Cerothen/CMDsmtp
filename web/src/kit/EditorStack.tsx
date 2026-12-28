@@ -86,7 +86,7 @@ export function EditorStack({ children }: { children: ReactNode }) {
 }
 
 /** The inside of an editor: header and footer stay, the body scrolls, unsaved changes are guarded. */
-export function EditorWindow({ title, dirty, saving, readOnly, onSave, footer, children }: { title: string; dirty: boolean; saving?: boolean; readOnly?: boolean; onSave: () => void; footer?: ReactNode; children: ReactNode }) {
+export function EditorWindow({ title, dirty, saving, readOnly, onSave, saveLabel, footer, children }: { title: string; dirty: boolean; saving?: boolean; readOnly?: boolean; /** Without it, the window only shows something. */ onSave?: () => void; saveLabel?: string; footer?: ReactNode; children: ReactNode }) {
   const level = useContext(LevelCtx)!;
   const confirm = useConfirm();
   const live = useRef(level);
@@ -116,8 +116,8 @@ export function EditorWindow({ title, dirty, saving, readOnly, onSave, footer, c
       <Group justify="space-between" p="sm" style={{ borderTop: line }}>
         <div>{footer}</div>
         <Group>
-          <Button variant="default" onClick={level.close}>{t('common.cancel')}</Button>
-          <Button onClick={onSave} loading={saving} disabled={readOnly || !dirty}>{t('common.save')}</Button>
+          <Button variant="default" onClick={level.close}>{t(onSave ? 'common.cancel' : 'common.close')}</Button>
+          {onSave && <Button onClick={onSave} loading={saving} disabled={readOnly || !dirty}>{saveLabel ?? t('common.save')}</Button>}
         </Group>
       </Group>
     </>

@@ -13,7 +13,7 @@ let dir: string, server: ChildProcess;
 test.describe.configure({ mode: 'serial' });
 test.beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), 'cmdsmtp-'));
-  server = spawn(process.env.CMDSMTP ?? '../cmdsmtp', ['--data-dir', dir, '--ui-bind', `127.0.0.1:${PORT}`], { stdio: 'ignore' });
+  server = spawn(process.env.CMDSMTP ?? '../cmdsmtp', ['--data-dir', dir, '--ui-bind', `127.0.0.1:${PORT}`, '--smtp-bind', '127.0.0.1:0'], { stdio: 'ignore' });
   await expect.poll(() => fetch(`${base}/healthz`).then((r) => r.status, () => 0), { timeout: 15_000 }).toBe(200);
 });
 test.afterAll(async () => {

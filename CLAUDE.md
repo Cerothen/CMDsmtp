@@ -19,12 +19,16 @@ Self-hosted SMTP relay in one pure-Go binary, with an embedded React interface (
 - `internal/config`: `config.yaml`, only what is needed before the database opens.
 - `internal/secret`: master key, encryption, password hashes. Hold credentials as `secret.Text`, which prints as `[redacted]`.
 - `internal/store`: SQLite. `core.db` holds settings, `mail.db` messages and the queue. Write through `W`, read through `R`. Change tables only with a new numbered file in `migrations/`; never edit one that was released.
-- `internal/api`: JSON API and web server. New routes go through `user(...)`, changes call `record(...)` for the audit log.
+- `internal/message`: reads a mail and adds headers. It never rewrites a message through a parser; the original bytes stay.
+- `internal/guard`: slows down password guessing, on the web interface and the listeners together.
+- `internal/relay`: listeners (`listener.go`), clients, the queue and sending. "250" goes out only after `AddMessage` committed. After saving anything it uses, call `Reload`.
+- `internal/api`: JSON API and web server. New routes go through `user(...)`, changes call `record(...)` for the audit log. `relay.go` holds everything about relaying.
 - `web/src/app/tree.tsx`: every page and tab. `web/src/locales/en.json`: every visible text.
 
 ## Commands
 
 - Web: `cd web && npm ci && npm run build`, tests `npm test`.
 - Program: `go build -o cmdsmtp ./cmd/cmdsmtp`, tests `go test ./internal/<package>`.
+- Kill test (1,000 mails while the program is killed again and again): `go test -run Killed -v ./cmd/cmdsmtp`. Run it after changes to the queue.
 - Browser test of the built program: `cd web && npm run test:browser` (needs Chrome).
 - While working on the interface: run the program, then `cd web && npm run dev`.

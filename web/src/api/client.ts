@@ -3,7 +3,18 @@ import { known, t } from '../i18n';
 
 export interface Session { user: string; mustChangePassword: boolean; preferences: { theme: string }; version: string }
 export interface AuditEntry { id: number; at: number; actor: string; ip: string; action: string; summary: string }
-export interface DashboardData { warnings: { code: string }[]; masterKey: string; version: string; startedAt: number; sizes: { core: number; mail: number }; recent: AuditEntry[] }
+export interface Listener { id: number; name: string; enabled: boolean; bind: string; tlsMode: 'none' | 'starttls' | 'starttls_required' | 'implicit'; authMode: 'none' | 'optional' | 'required'; unknownClients: 'refuse' | 'hold'; certificateId: number | null; maxSizeMb: number; maxRecipients: number; maxConnections: number; timeoutSeconds: number; updatedAt: number; version: number; problem: string }
+export interface Certificate { id: number; name: string; certPem: string; selfMade: boolean; subject: string; names: string[]; expiresAt: number; updatedAt: number; version: number }
+export interface Provider { id: number; name: string; enabled: boolean; default: boolean; host: string; port: number; tlsMode: 'none' | 'starttls' | 'implicit'; certSha256: string; username: string; maxConnections: number; updatedAt: number; version: number; passwordSet: boolean; problem: string }
+export interface Client { id: number; name: string; state: 'pending' | 'approved' | 'denied'; username: string; networks: string[]; note: string; passwords: { id: number; label: string; createdAt: number; lastUsedAt: number | null }[]; lastSeenAt: number | null; updatedAt: number; version: number }
+export type MailState = 'held' | 'queued' | 'sending' | 'deferred' | 'sent' | 'failed' | 'dead-letter';
+export interface Mail { id: number; receivedAt: number; listenerName: string; clientName: string; clientIp: string; auth: string; helo: string; mailFrom: string; headerFrom: string; subject: string; messageId: string; size: number; state: MailState; recipients: string; provider: string; reply: string; nextAt: number }
+export interface MailDetail extends Mail { to: { address: string; state: 'open' | 'sent' | 'failed'; reply: string }[]; attempts: { at: number; durationMs: number; provider: string; outcome: string; reply: string; tls: string }[]; hasBody: boolean }
+export interface Settings { hostname: string; autoApprove: boolean; bodyDays: number; logDays: number; maxBodyMb: number }
+export interface DashboardData { counts: Partial<Record<MailState, number>>; waiting: Client[]; setup: { provider: boolean; client: boolean; mail: boolean }; warnings: { code: string; name?: string; text?: string }[]; masterKey: string; version: string; startedAt: number; sizes: { core: number; mail: number }; recent: AuditEntry[] }
+
+/** Says what to do: the text for exactly this field, or the general one for the kind of mistake. */
+export const fieldError = (f: { path: string; code: string }) => (known(`error.field.${f.path}.${f.code}`) ? t(`error.field.${f.path}.${f.code}`) : t(`error.code.${f.code}`));
 
 export class ApiError extends Error {
   constructor(readonly status: number, readonly code: string, readonly fields: { path: string; code: string }[] = []) {
@@ -12,7 +23,7 @@ export class ApiError extends Error {
   /** What to do about one field, or undefined if it is fine. */
   field(path: string) {
     const f = this.fields.find((x) => x.path === path);
-    return f && t(`error.field.${path}.${f.code}`);
+    return f && fieldError(f);
   }
 }
 
@@ -40,4 +51,6 @@ export const useSession = () => useQuery({
   queryKey: ['session'],
   queryFn: () => api<Session>('GET', '/session').catch((e: ApiError) => { if (e.status === 401) return null; throw e; }),
 });
+/** All of one kind of thing: '/providers', '/clients', ... */
+export const useRows = <T>(kind: string) => useQuery({ queryKey: [kind], queryFn: () => api<{ rows: T[] }>('GET', `/${kind}`).then((r) => r.rows) });
 export const useDashboard = () => useQuery({ queryKey: ['dashboard'], queryFn: () => api<DashboardData>('GET', '/dashboard') });

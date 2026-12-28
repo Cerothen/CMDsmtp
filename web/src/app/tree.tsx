@@ -1,8 +1,13 @@
-import { IconHistory, IconLayoutDashboard } from '@tabler/icons-react';
+import { IconAntenna, IconDevices, IconHistory, IconLayoutDashboard, IconMail, IconSend, IconSettings } from '@tabler/icons-react';
 import type { ComponentType } from 'react';
 import { t } from '../i18n';
 import { AuditLog } from '../pages/AuditLog';
+import { Clients, WaitingClients } from '../pages/Clients';
 import { Dashboard } from '../pages/Dashboard';
+import { Certificates, Listeners } from '../pages/Listeners';
+import { AllMail, Queue } from '../pages/Mail';
+import { Providers } from '../pages/Providers';
+import { SettingsPage } from '../pages/Settings';
 
 export interface Tab { id: string; label: string; render: ComponentType; perm?: string }
 export interface Page { id: string; label: string; icon: ComponentType<{ size?: number }>; perm?: string; render?: ComponentType; tabs?: Tab[] }
@@ -10,7 +15,16 @@ export interface PageGroup { id: string; label?: string; pages: Page[] }
 
 /** Sidebar, tabs, breadcrumbs and help are all built from this. */
 export const tree: PageGroup[] = [
-  { id: 'main', pages: [{ id: 'dashboard', label: t('page.dashboard'), icon: IconLayoutDashboard, perm: 'view', render: Dashboard }] },
+  { id: 'main', pages: [
+    { id: 'dashboard', label: t('page.dashboard'), icon: IconLayoutDashboard, perm: 'view', render: Dashboard },
+    { id: 'mail', label: t('page.mail'), icon: IconMail, perm: 'view', tabs: [{ id: 'all', label: t('mail.all'), render: AllMail }, { id: 'queue', label: t('mail.queue'), render: Queue }] },
+  ] },
+  { id: 'setup', label: t('group.setup'), pages: [
+    { id: 'providers', label: t('page.providers'), icon: IconSend, perm: 'admin', render: Providers },
+    { id: 'clients', label: t('page.clients'), icon: IconDevices, perm: 'admin', tabs: [{ id: 'all', label: t('clients.all'), render: Clients }, { id: 'waiting', label: t('clients.waiting'), render: WaitingClients }] },
+    { id: 'listeners', label: t('page.listeners'), icon: IconAntenna, perm: 'admin', tabs: [{ id: 'all', label: t('listeners.all'), render: Listeners }, { id: 'certificates', label: t('listeners.certificates'), render: Certificates }] },
+    { id: 'settings', label: t('page.settings'), icon: IconSettings, perm: 'admin', render: SettingsPage },
+  ] },
   { id: 'reports', label: t('group.reports'), pages: [{ id: 'audit', label: t('page.audit'), icon: IconHistory, perm: 'admin', render: AuditLog }] },
 ];
 export const pageById = (id: string) => tree.flatMap((g) => g.pages).find((p) => p.id === id);

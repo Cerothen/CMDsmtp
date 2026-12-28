@@ -98,7 +98,7 @@ jobs:
       - name: Compile the tests here
         run: |
           mkdir tests
-          for p in api app config secret store; do GOOS=freebsd go test -c -o "tests/$p" "./internal/$p"; done
+          for p in api app config guard message relay secret store; do GOOS=freebsd go test -c -o "tests/$p" "./internal/$p"; done
       - uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915 # v1.6.1
         with:
           run: for t in tests/*; do echo "$t"; "./$t" || exit 1; done
