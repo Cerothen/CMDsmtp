@@ -21,6 +21,7 @@ const (
 	Sent       = "sent"
 	Failed     = "failed"
 	DeadLetter = "dead-letter"
+	Captured   = "captured"
 )
 
 // Outcomes of an attempt. Uncertain: the provider got everything but didn't answer.
@@ -59,6 +60,9 @@ type Recipient struct {
 	Address string `json:"address"`
 	State   string `json:"state"`
 	Reply   string `json:"reply"`
+	// Policy: refused for a reason that says nothing about the address. Dead: there is no such mailbox.
+	Policy bool `json:"-"`
+	Dead   bool `json:"-"`
 }
 
 type Attempt struct {
@@ -86,6 +90,18 @@ type Job struct {
 	UTF8            bool
 	Original        []byte
 	To              []string
+	// Provider is the only one that may have it now, or 0. Group is the chain it belongs to, or 0.
+	Provider, Group int64
+	TriesHere       int
+	Uncertain       int
+	Stay            bool
+}
+
+// Plan says who gets a delivery next: Provider only, or whoever's turn it is when that is 0.
+type Plan struct {
+	Provider             int64
+	TriesHere, Uncertain int
+	Stay                 bool
 }
 
 // Result is what came of one attempt. Recipients without an entry stay open.
@@ -97,6 +113,10 @@ type Result struct {
 	Recipients map[string]Recipient
 	// Wait is the time until the next attempt.
 	Wait time.Duration
+	// Next is what is stored for it.
+	Next Plan
+	// GiveUp makes this the last attempt.
+	GiveUp bool
 }
 
 func pack(b []byte) ([]byte, error) {
@@ -117,19 +137,31 @@ func unpack(b []byte) ([]byte, error) {
 	return io.ReadAll(z)
 }
 
+// Way is where a new mail goes. Without a provider and a group, the default provider sends it.
+type Way struct {
+	State           string
+	Provider, Group int64
+	GiveUp          time.Duration
+	// Refused are recipients who get nothing, with the reason.
+	Refused map[string]string
+}
+
+func orNull(id int64) any {
+	if id == 0 {
+		return nil
+	}
+	return id
+}
+
 // AddMessage stores a mail and its place in the queue in one step. Only after it returns may the sender hear "250".
-func (d *DB) AddMessage(ctx context.Context, m *Message, original []byte, to []string, state string, provider int64, giveUp time.Duration) error {
+func (d *DB) AddMessage(ctx context.Context, m *Message, original []byte, to []string, way Way) error {
 	body, err := pack(original)
 	if err != nil {
 		return err
 	}
 	return d.Tx(ctx, func(tx *sql.Tx) error {
-		var client any
-		if m.ClientID != 0 {
-			client = m.ClientID
-		}
-		res, err := tx.ExecContext(ctx, `INSERT INTO messages (received_at, listener_name, client_id, client_name, client_ip, auth, helo, mail_from, header_from, subject, message_id, size, utf8, added, has_secrets)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, m.ReceivedAt, m.ListenerName, client, m.ClientName, m.ClientIP, m.Auth, m.Helo, m.MailFrom, m.HeaderFrom, m.Subject, m.MessageID, m.Size, m.UTF8, m.Added, m.HasSecrets)
+		res, err := tx.ExecContext(ctx, `INSERT INTO messages (received_at, listener_name, client_id, client_name, client_ip, auth, helo, mail_from, header_from, subject, message_id, size, utf8, added, has_secrets, recipients)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, m.ReceivedAt, m.ListenerName, orNull(m.ClientID), m.ClientName, m.ClientIP, m.Auth, m.Helo, m.MailFrom, m.HeaderFrom, m.Subject, m.MessageID, m.Size, m.UTF8, m.Added, m.HasSecrets, len(to))
 		if err != nil {
 			return err
 		}
@@ -139,12 +171,12 @@ func (d *DB) AddMessage(ctx context.Context, m *Message, original []byte, to []s
 		if _, err = tx.ExecContext(ctx, "INSERT INTO bodies (message_id, original) VALUES (?, ?)", m.ID, body); err != nil {
 			return err
 		}
-		var via any
-		if provider != 0 {
-			via = provider
+		state, reply := way.State, ""
+		if !slices.ContainsFunc(to, func(a string) bool { return way.Refused[a] == "" }) {
+			state, reply = Failed, way.Refused[to[0]]
 		}
-		res, err = tx.ExecContext(ctx, "INSERT INTO deliveries (message_id, provider_id, provider_name, state, give_up_at, next_at, updated_at) VALUES (?, ?, '', ?, ?, ?, ?)",
-			m.ID, via, state, m.ReceivedAt+giveUp.Milliseconds(), m.ReceivedAt, m.ReceivedAt)
+		res, err = tx.ExecContext(ctx, "INSERT INTO deliveries (message_id, provider_id, group_id, provider_name, state, reply, give_up_at, next_at, updated_at) VALUES (?, ?, ?, '', ?, ?, ?, ?, ?)",
+			m.ID, orNull(way.Provider), orNull(way.Group), state, reply, m.ReceivedAt+way.GiveUp.Milliseconds(), m.ReceivedAt, m.ReceivedAt)
 		if err != nil {
 			return err
 		}
@@ -153,7 +185,7 @@ func (d *DB) AddMessage(ctx context.Context, m *Message, original []byte, to []s
 			return err
 		}
 		for _, a := range to {
-			if _, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO delivery_recipients (delivery_id, address, state) VALUES (?, ?, 'open')", delivery, a); err != nil {
+			if _, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO delivery_recipients (delivery_id, address, state, reply) VALUES (?, ?, iif(?3 = '', 'open', 'failed'), ?3)", delivery, a, way.Refused[a]); err != nil {
 				return err
 			}
 		}
@@ -167,13 +199,13 @@ func (d *DB) HeldBy(ctx context.Context, client int64) (n int, err error) {
 	return
 }
 
-// Release lets held mail of a client go, or fails it.
-func (d *DB) Release(ctx context.Context, client int64, approved bool, giveUp time.Duration) error {
+// Release lets held mail of a client go, or fails it. to is the state it gets: Queued, Captured or Failed.
+func (d *DB) Release(ctx context.Context, client int64, to string, giveUp time.Duration) error {
 	t := now()
 	return d.Tx(ctx, func(tx *sql.Tx) error {
 		const mine = " WHERE state = 'held' AND message_id IN (SELECT id FROM messages WHERE client_id = ?)"
-		if approved {
-			_, err := tx.ExecContext(ctx, "UPDATE deliveries SET state = 'queued', next_at = ?, give_up_at = ?, updated_at = ?"+mine, t, t+giveUp.Milliseconds(), t, client)
+		if to != Failed {
+			_, err := tx.ExecContext(ctx, "UPDATE deliveries SET state = ?, next_at = ?, give_up_at = ?, updated_at = ?"+mine, to, t, t+giveUp.Milliseconds(), t, client)
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, "UPDATE delivery_recipients SET state = 'failed', reply = 'The client was denied.' WHERE state = 'open' AND delivery_id IN (SELECT id FROM deliveries"+mine+")", client); err != nil {
@@ -184,15 +216,19 @@ func (d *DB) Release(ctx context.Context, client int64, approved bool, giveUp ti
 	})
 }
 
-// Recover puts back what was being sent when the program ended. Whether the provider got it can't be known.
-func (d *DB) Recover(ctx context.Context) (n int64, err error) {
+// Recover puts back what was being sent when the program ended. Whether the provider got it can't be known,
+// so mail of the groups in never is not sent again, and that of the groups in same only by the same provider.
+func (d *DB) Recover(ctx context.Context, never, same []int64) (n int64, err error) {
 	t := now()
 	err = d.Tx(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO attempts (delivery_id, at, duration_ms, provider_name, outcome, reply, tls)
 			SELECT id, updated_at, 0, provider_name, 'uncertain', 'CMDsmtp stopped during this attempt.', '' FROM deliveries WHERE state = 'sending'`); err != nil {
 			return err
 		}
-		res, err := tx.ExecContext(ctx, "UPDATE deliveries SET state = 'queued', next_at = ?, updated_at = ? WHERE state = 'sending'", t, t)
+		args := []any{t, t}
+		isNever := oneOf("group_id", never, &args)
+		isSame := oneOf("group_id", same, &args)
+		res, err := tx.ExecContext(ctx, "UPDATE deliveries SET next_at = ?, updated_at = ?, uncertain = uncertain + 1, state = iif("+isNever+", 'dead-letter', 'queued'), stay = "+isSame+" WHERE state = 'sending'", args...)
 		if err != nil {
 			return err
 		}
@@ -202,19 +238,36 @@ func (d *DB) Recover(ctx context.Context) (n int64, err error) {
 	return
 }
 
-// Take marks up to limit due deliveries of one provider as being sent. The default provider also gets
-// everything whose own provider isn't in the list of those in use.
-func (d *DB) Take(ctx context.Context, provider int64, name string, isDefault bool, inUse []int64, limit int) ([]int64, error) {
-	cond, args := "provider_id = ?", []any{provider}
-	if isDefault {
-		cond = "(provider_id IS NULL OR provider_id = ? OR provider_id NOT IN (0" + strings.Repeat(", ?", len(inUse)) + "))"
-		for _, id := range inUse {
-			args = append(args, id)
-		}
+// Claim says what a provider may take now.
+type Claim struct {
+	Provider int64
+	Name     string
+	// Turn lists the groups in which it is this provider's turn.
+	Turn []int64
+	// Default also gets what belongs to no known group and to no provider in use.
+	Default       bool
+	Groups, InUse []int64
+	Limit         int
+}
+
+func oneOf(column string, ids []int64, args *[]any) string {
+	for _, id := range ids {
+		*args = append(*args, id)
 	}
+	return "coalesce(" + column + ", 0) IN (-1" + strings.Repeat(", ?", len(ids)) + ")"
+}
+
+// Take marks due deliveries of one provider as being sent.
+func (d *DB) Take(ctx context.Context, c Claim) ([]int64, error) {
 	t := now()
-	args = append([]any{t, name}, append(args, t, limit)...)
-	rows, err := d.W.QueryContext(ctx, `UPDATE deliveries SET state = 'sending', updated_at = ?, attempts = attempts + 1, tries = tries + 1, provider_name = ?
+	args := []any{t, c.Name, c.Provider, c.Provider}
+	cond := "(provider_id = ? OR provider_id IS NULL AND " + oneOf("group_id", c.Turn, &args)
+	if c.Default {
+		cond += " OR NOT " + oneOf("group_id", c.Groups, &args) + " AND NOT " + oneOf("provider_id", c.InUse, &args)
+	}
+	cond += ")"
+	args = append(args, t, c.Limit)
+	rows, err := d.W.QueryContext(ctx, `UPDATE deliveries SET state = 'sending', updated_at = ?, attempts = attempts + 1, tries = tries + 1, provider_name = ?, provider_id = iif(group_id IS NULL, provider_id, ?)
 		WHERE id IN (SELECT id FROM deliveries WHERE state IN ('queued', 'deferred') AND `+cond+` AND next_at <= ? ORDER BY next_at, id LIMIT ?) RETURNING id`, args...)
 	if err != nil {
 		return nil, err
@@ -242,9 +295,9 @@ func (d *DB) NextDue(ctx context.Context) (at int64, err error) {
 func (d *DB) LoadJob(ctx context.Context, id int64) (*Job, error) {
 	j := &Job{ID: id}
 	var body []byte
-	err := d.R.QueryRowContext(ctx, `SELECT d.message_id, d.tries, d.give_up_at, m.mail_from, m.added, m.utf8, b.original
+	err := d.R.QueryRowContext(ctx, `SELECT d.message_id, d.tries, d.give_up_at, coalesce(d.provider_id, 0), coalesce(d.group_id, 0), d.tries_here, d.uncertain, d.stay, m.mail_from, m.added, m.utf8, b.original
 		FROM deliveries d JOIN messages m ON m.id = d.message_id JOIN bodies b ON b.message_id = m.id WHERE d.id = ?`, id).
-		Scan(&j.MessageID, &j.Tries, &j.GiveUpAt, &j.MailFrom, &j.Added, &j.UTF8, &body)
+		Scan(&j.MessageID, &j.Tries, &j.GiveUpAt, &j.Provider, &j.Group, &j.TriesHere, &j.Uncertain, &j.Stay, &j.MailFrom, &j.Added, &j.UTF8, &body)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -278,7 +331,7 @@ func (d *DB) Finish(ctx context.Context, j *Job, r Result, redact func([]byte) [
 		}
 		next := t + r.Wait.Milliseconds()
 		switch {
-		case open > 0 && next < j.GiveUpAt:
+		case open > 0 && next < j.GiveUpAt && !r.GiveUp:
 			state = Deferred
 		case open > 0:
 			state = DeadLetter
@@ -287,7 +340,8 @@ func (d *DB) Finish(ctx context.Context, j *Job, r Result, redact func([]byte) [
 		default:
 			state = Sent
 		}
-		if _, err := tx.ExecContext(ctx, "UPDATE deliveries SET state = ?, next_at = ?, updated_at = ?, reply = ? WHERE id = ?", state, next, t, r.Reply, j.ID); err != nil {
+		if _, err := tx.ExecContext(ctx, "UPDATE deliveries SET state = ?, next_at = ?, updated_at = ?, reply = ?, provider_id = ?, tries_here = ?, uncertain = ?, stay = ? WHERE id = ?",
+			state, next, t, r.Reply, orNull(r.Next.Provider), r.Next.TriesHere, r.Next.Uncertain, r.Next.Stay, j.ID); err != nil {
 			return err
 		}
 		if state == Sent {
@@ -320,8 +374,8 @@ func replaceBody(ctx context.Context, tx *sql.Tx, message int64, b []byte) error
 func (d *DB) Retry(ctx context.Context, message int64, giveUp time.Duration) error {
 	t := now()
 	return d.Tx(ctx, func(tx *sql.Tx) error {
-		res, err := tx.ExecContext(ctx, `UPDATE deliveries SET state = 'queued', tries = 0, next_at = ?, give_up_at = ?, updated_at = ?
-			WHERE message_id = ? AND state IN ('deferred', 'failed', 'dead-letter') AND EXISTS (SELECT 1 FROM bodies WHERE message_id = deliveries.message_id)`, t, t+giveUp.Milliseconds(), t, message)
+		res, err := tx.ExecContext(ctx, `UPDATE deliveries SET state = 'queued', tries = 0, tries_here = 0, uncertain = 0, stay = 0, provider_id = iif(group_id IS NULL, provider_id, NULL), next_at = ?, give_up_at = ?, updated_at = ?
+			WHERE message_id = ? AND state IN ('deferred', 'failed', 'dead-letter', 'captured') AND EXISTS (SELECT 1 FROM bodies WHERE message_id = deliveries.message_id)`, t, t+giveUp.Milliseconds(), t, message)
 		if err != nil {
 			return err
 		}
@@ -421,7 +475,7 @@ func (d *DB) MailDetail(ctx context.Context, id int64) (*Detail, error) {
 func (d *DB) Counts(ctx context.Context, since int64) (map[string]int, error) {
 	out := map[string]int{}
 	rows, err := d.R.QueryContext(ctx, `SELECT state, count(*) FROM deliveries WHERE state IN ('held', 'queued', 'sending', 'deferred') GROUP BY state
-		UNION ALL SELECT state, count(*) FROM deliveries WHERE state IN ('sent', 'failed', 'dead-letter') AND updated_at >= ? GROUP BY state`, since)
+		UNION ALL SELECT state, count(*) FROM deliveries WHERE state IN ('sent', 'failed', 'dead-letter', 'captured') AND updated_at >= ? GROUP BY state`, since)
 	if err != nil {
 		return nil, err
 	}
@@ -490,4 +544,23 @@ func (d *DB) PutBack(ctx context.Context, id int64, wait time.Duration) error {
 func (d *DB) HasSent(ctx context.Context) (yes bool) {
 	d.R.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM deliveries WHERE state = 'sent')").Scan(&yes)
 	return
+}
+
+// Free lets the other providers of these groups have what waits for one that is no longer in use or that
+// rests. What a resting one may have sent already waits for it. What nobody else may have becomes a dead letter.
+func (d *DB) Free(ctx context.Context, groups, inUse, resting []int64) error {
+	t := now()
+	return d.Tx(ctx, func(tx *sql.Tx) error {
+		const waits = " WHERE provider_id IS NOT NULL AND state IN ('queued', 'deferred') AND "
+		args := []any{t}
+		_, err := tx.ExecContext(ctx, "UPDATE deliveries SET state = 'dead-letter', updated_at = ?, reply = 'The provider that may have sent this already is no longer in use.'"+waits+
+			"stay = 1 AND NOT "+oneOf("provider_id", inUse, &args), args...)
+		if err != nil {
+			return err
+		}
+		args = []any{t}
+		_, err = tx.ExecContext(ctx, "UPDATE deliveries SET provider_id = NULL, tries_here = 0, updated_at = ?"+waits+oneOf("group_id", groups, &args)+
+			" AND (NOT "+oneOf("provider_id", inUse, &args)+" OR stay = 0 AND uncertain = 0 AND "+oneOf("provider_id", resting, &args)+")", args...)
+		return err
+	})
 }

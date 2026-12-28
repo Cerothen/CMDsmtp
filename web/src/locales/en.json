@@ -105,10 +105,12 @@
     "listener_down_text": "{{text}}",
     "provider_down": "The provider {{name}} is paused",
     "provider_down_text": "{{text}}. Mail stays in the queue, and CMDsmtp keeps trying.",
-    "default_provider_off": "The default provider is turned off",
-    "default_provider_off_text": "New mail is refused until you turn it on or choose another default.",
+    "default_provider_off": "No provider can send",
+    "default_provider_off_text": "New mail is refused until you turn on the default provider, or one of the failover group for all mail.",
     "provider_sign_in": "{{name}} refuses the sign-in",
-    "provider_sign_in_text": "{{text}}. Mail waits in the queue until this is settled."
+    "provider_sign_in_text": "{{text}}. Mail waits in the queue until this is settled.",
+    "auto_approve": "New clients are approved by themselves",
+    "auto_approve_text": "Anybody who can reach a listener can send mail in your name. Turn it off under Settings when your devices are set up."
   },
   "dashboard": {
     "system": "System",
@@ -129,7 +131,7 @@
     "steps": "First steps",
     "step": {
       "provider": "Add a provider that sends your mail",
-      "client": "Point a device at this server, port 2525 unless you changed it, and approve it",
+      "client": "Point a device at this server, port 25, 587 or 465, and approve it",
       "mail": "Send the first mail"
     },
     "stepDone": "Done",
@@ -173,7 +175,12 @@
       "mail.stopped": "Mail stopped",
       "settings.changed": "Settings change",
       "provider.connected": "Provider connected",
-      "alert.changed": "Alert change"
+      "alert.changed": "Alert change",
+      "group.created": "New failover group",
+      "group.changed": "Failover group change",
+      "group.deleted": "Failover group deleted",
+      "suppression.created": "Address suppressed",
+      "suppression.deleted": "Address released"
     }
   },
   "help": {
@@ -190,24 +197,29 @@
     "mail": [
       "Every mail that CMDsmtp accepted is listed, newest first. Open one to see each recipient, each attempt and what the provider answered.",
       "The queue holds what isn't finished. After a temporary problem CMDsmtp tries again by itself, first after a minute, then with longer pauses, for two days.",
-      "No answer means that the provider got the whole mail but the connection broke before it confirmed. CMDsmtp waits 10 minutes and sends it again, so in rare cases somebody gets a mail twice.",
+      "No answer means that the provider got the whole mail but the connection broke before it confirmed. CMDsmtp waits 10 minutes and sends it again, so in rare cases somebody gets a mail twice. A failover group can forbid that.",
       "Send again covers only recipients who haven't received the mail."
     ],
     "providers": [
       "A provider is the mail server that delivers for you: that of your mail service, your company or your own.",
       "Google and Microsoft 365 sign in with OAuth. CMDsmtp renews the permission by itself. If somebody takes it back at the service, open the provider and connect again.",
       "Test connection signs in without sending anything. Send test email goes the same way as any other mail.",
-      "If a provider refuses the sign-in, CMDsmtp pauses it for 5 minutes, so that the account isn't locked. Mail waits in the queue. Under Settings you can choose where an alert goes."
+      "If a provider refuses the sign-in, CMDsmtp pauses it for 5 minutes, so that the account isn't locked. Mail waits in the queue. Under Settings you can choose where an alert goes.",
+      "A failover group is a chain of providers. If the first can't be reached, refuses the sign-in or keeps putting mail off, the next one sends.",
+      "An address that doesn't exist is final. No other provider gets that mail."
     ],
     "clients": [
       "A client is a device or a program that may send mail here. It is recognized by its address, or by a user name and a password.",
       "If several clients fit an address, the one with the smallest network counts. A sign-in counts before the address.",
-      "Make a password for each device. You can then delete one without touching the others."
+      "Make a password for each device. You can then delete one without touching the others.",
+      "Capture keeps a client's mail here instead of sending it. You find it under Mail, Captured, and can still send it.",
+      "The suppression list holds addresses that get no mail. CMDsmtp adds those that a provider reports as not existing. Send again, in a mail's window, goes past the list."
     ],
     "listeners": [
-      "A listener is a port where CMDsmtp takes mail. The first start makes one on port 2525.",
-      "Use None as encryption only for old devices in your own network. For everything else, add a listener with TLS from the start on port 2465 or 465.",
-      "Changes work at once. A mail that is just coming in is finished first."
+      "A listener is a port where CMDsmtp takes mail. The first start makes three: port 25 with STARTTLS if the device wants it, port 587 with STARTTLS required, and port 465 with TLS from the start.",
+      "Port 25 also takes mail without encryption, for old devices, but never a password. If a listener doesn't work, another program may use its port, or the system may keep ports below 1024 for administrators.",
+      "Changes work at once. A mail that is just coming in is finished first.",
+      "Behind a load balancer, enter its address under Trusted proxies. Anybody else who sends a PROXY header is cut off."
     ],
     "settings": [
       "The content of mail is kept for a while so that you can send it again. Larger mail and old mail is deleted by itself, once an hour.",
@@ -230,12 +242,12 @@
       "name.taken": "Another one has this name.",
       "host.not_an_address": "Enter a server name such as smtp.example.com.",
       "port.out_of_range": "Enter a port from 1 to 65535.",
-      "bind.not_an_address": "Enter a port such as 2525, or an address with a port such as 127.0.0.1:2525.",
+      "bind.not_an_address": "Enter a port such as 587, or an address with a port such as 127.0.0.1:587.",
       "password.enter_again": "Enter the password. A stored one is only used with the server and encryption it was saved for.",
       "certSha256.not_a_fingerprint": "Enter the 64 characters of a SHA-256 fingerprint.",
       "networks.not_a_network": "Enter addresses such as 192.168.1.20 or networks such as 192.168.1.0/24.",
       "networks.taken": "One of these addresses belongs to another client.",
-      "networks.address_or_name": "Enter an address or a user name. Without either, nobody could be recognized as this client.",
+      "networks.address_or_name": "Enter an address, a user name or a certificate. Without any, nobody could be recognized as this client.",
       "username.not_usable": "Use letters, digits and . _ @ + - only.",
       "username.taken": "Another client has this user name.",
       "username.required": "Enter a user name.",
@@ -248,7 +260,13 @@
       "maxConnections.out_of_range": "Enter a smaller number, at least 1.",
       "secret.enter_again": "Enter the secret again. The stored one is only used with the service and app it was saved for.",
       "tlsMode.needs_encryption": "OAuth needs an encrypted connection.",
-      "url.not_a_url": "Enter an address that starts with https:// or http://."
+      "url.not_a_url": "Enter an address that starts with https:// or http://.",
+      "providers.required": "Add at least one provider.",
+      "certificates.not_a_fingerprint": "Enter SHA-256 fingerprints with 64 characters, or a whole certificate.",
+      "certificates.taken": "One of these certificates belongs to another client.",
+      "clientCerts.needs_encryption": "Choose STARTTLS required or TLS from the start, so that nobody gets around it.",
+      "trustedProxies.not_a_network": "Enter addresses such as 10.0.0.5 or networks such as 10.0.0.0/24.",
+      "addresses.not_an_address": "One of these is no email address. A whole domain starts with @."
     },
     "changed_elsewhere": "Somebody else changed this in the meantime. Close it and open it again.",
     "in_use": "Something still uses this. Change that first.",
@@ -297,7 +315,8 @@
     "auth": {
       "address": "Its address",
       "password": "Its password",
-      "web": "Web interface"
+      "web": "Web interface",
+      "certificate": "Its certificate"
     },
     "next": "Next attempt",
     "recipients": "Recipients",
@@ -322,7 +341,8 @@
       "failed": "Failed",
       "dead-letter": "Gave up",
       "uncertain": "No answer",
-      "open": "Open"
+      "open": "Open",
+      "captured": "Captured"
     },
     "why": {
       "held": "Waits until somebody approves the client.",
@@ -331,10 +351,13 @@
       "deferred": "The provider couldn't take it yet. CMDsmtp tries again by itself for two days.",
       "sent": "The provider took it.",
       "failed": "It was refused for good, or somebody stopped it.",
-      "dead-letter": "Two days of attempts didn't work.",
+      "dead-letter": "The attempts didn't work, or its failover group doesn't allow another one.",
       "uncertain": "The provider got the whole mail but didn't confirm it.",
-      "open": "Not delivered yet."
-    }
+      "open": "Not delivered yet.",
+      "captured": "Kept here because its client is set to capture. It is only sent if you send it by hand."
+    },
+    "captured": "Captured",
+    "release": "Send now"
   },
   "providers": {
     "new": "New provider",
@@ -454,7 +477,13 @@
       "smtp_oauth_app": "The user name that belongs to the app.",
       "google_oauth": "Filled in when you connect.",
       "proton_password": "The address that the token belongs to."
-    }
+    },
+    "perMinute": "Mails per minute",
+    "perDay": "Mails in 24 hours",
+    "perHint": "0 is no limit. When it is reached, mail waits, or the next provider of a failover group gets it.",
+    "certificate": "Client certificate",
+    "certificateHint": "Only for servers that ask for one. Upload it under Listeners, Certificates.",
+    "noCertificate": "None"
   },
   "clients": {
     "all": "Clients",
@@ -488,7 +517,16 @@
     "passwordDeleteText": "Whatever uses it can't sign in any more.",
     "deleteTitle": "Delete {{count}} client?",
     "deleteTitle_other": "Delete {{count}} clients?",
-    "deleteText": "Held mail of theirs isn't sent. If they try again, they wait for approval again."
+    "deleteText": "Held mail of theirs isn't sent. If they try again, they wait for approval again.",
+    "certificates": "Certificates",
+    "certificatesHint": "For devices that sign in with a certificate: its SHA-256 fingerprint, one in each line, or the whole certificate. The listener must ask for certificates.",
+    "capture": "Capture instead of sending",
+    "captureHint": "The device believes that its mail was sent, but it stays here under Mail, Captured. Good for testing.",
+    "limits": "Limits",
+    "perMinute": "Per minute",
+    "perHour": "Per hour",
+    "perDay": "In 24 hours",
+    "limitsHint": "Counted in recipients. 0 is no limit. Above it, the client is asked to try again later."
   },
   "listeners": {
     "all": "Listeners",
@@ -496,7 +534,7 @@
     "new": "New listener",
     "empty": "Without a listener, nobody can send mail here.",
     "bind": "Address and port",
-    "bindHint": "Only a port, such as 2525, listens on all addresses. 127.0.0.1:2525 takes mail only from this computer.",
+    "bindHint": "Only a port, such as 587, listens on all addresses. 127.0.0.1:587 takes mail only from this computer.",
     "working": "Listening",
     "down": "Not working",
     "tls": "Encryption",
@@ -531,7 +569,16 @@
     "timeout": "Silence until hanging up",
     "deleteTitle": "Delete {{count}} listener?",
     "deleteTitle_other": "Delete {{count}} listeners?",
-    "deleteText": "Devices that use it can't send mail any more."
+    "deleteText": "Devices that use it can't send mail any more.",
+    "clientCerts": "Client certificate",
+    "clientCertModes": {
+      "none": "Not asked for",
+      "optional": "Possible",
+      "required": "Required"
+    },
+    "clientCertsHint": "A client can prove who it is with a certificate instead of a password. Enter the fingerprint at the client.",
+    "proxies": "Trusted proxies",
+    "proxiesHint": "Only for a load balancer that sends a PROXY header. From these addresses the header is required and names the real sender."
   },
   "certificates": {
     "new": "New certificate",
@@ -547,7 +594,7 @@
     "keyKept": "Stored. Paste a new one to replace it.",
     "deleteTitle": "Delete {{count}} certificate?",
     "deleteTitle_other": "Delete {{count}} certificates?",
-    "deleteText": "A certificate that a listener uses can't be deleted."
+    "deleteText": "A certificate that a listener or a provider uses can't be deleted."
   },
   "settings": {
     "relay": "Relay",
@@ -563,7 +610,11 @@
     "logDaysHint": "How long the list still shows who sent what to whom.",
     "maxBody": "Content up to",
     "maxBodyHint": "The content of larger mail is deleted within an hour after it was sent.",
-    "queueNote": "Mail that is still in the queue is never deleted."
+    "queueNote": "Mail that is still in the queue is never deleted.",
+    "autoSuppress": "Remember addresses that don't exist",
+    "autoSuppressHint": "When a provider answers that a mailbox doesn't exist, later mail to it isn't sent. That protects your reputation.",
+    "suppressDays": "Remember for",
+    "suppressDaysHint": "After that, the address is tried again."
   },
   "connect": {
     "title": "Sign-in",
@@ -613,5 +664,58 @@
     "save": "Save alerts",
     "testOk": "The alert was sent.",
     "testFailed": "The alert didn't get through: {{text}}"
+  },
+  "order": {
+    "drag": "Move {{name}}",
+    "up": "Move {{name}} up",
+    "down": "Move {{name}} down",
+    "remove": "Remove {{name}}"
+  },
+  "groups": {
+    "title": "Failover groups",
+    "new": "New failover group",
+    "empty": "With a group, the next provider helps when the first one can't send.",
+    "inUse": "For all mail",
+    "default": "Use for all mail",
+    "defaultHint": "Replaces the default provider. Only one group can do this.",
+    "order": "Order",
+    "orderHint": "The first one that works gets the mail.",
+    "add": "Add provider",
+    "none": "No provider yet.",
+    "switchAfter": "Attempts before switching",
+    "switchAfterHint": "How often a provider may put one mail off before the next provider gets it. If a provider can't be reached or refuses the sign-in, the next one helps at once.",
+    "uncertain": "No answer",
+    "uncertainHint": "The provider got the whole mail, but the connection broke before it confirmed. Another attempt can deliver the mail twice.",
+    "uncertainModes": {
+      "fallback": "Same provider again, then the next",
+      "same": "Only the same provider again",
+      "never": "Don't send again"
+    },
+    "onPolicy": "Switch when a provider refuses because of its rules",
+    "onPolicyHint": "For example when its daily limit is reached or it doesn't accept your sender address. An address that doesn't exist or refused content is never tried elsewhere.",
+    "deleteTitle": "Delete {{count}} failover group?",
+    "deleteTitle_other": "Delete {{count}} failover groups?",
+    "deleteText": "Their mail that is still in the queue goes to the default provider."
+  },
+  "suppressions": {
+    "title": "Suppression list",
+    "new": "Add addresses",
+    "empty": "Addresses on this list get no mail.",
+    "address": "Address",
+    "reason": "Reason",
+    "source": "Added",
+    "sources": {
+      "auto": "By itself",
+      "manual": "By hand"
+    },
+    "created": "Since",
+    "expires": "Until",
+    "addresses": "Addresses",
+    "addressesHint": "One in each line, or separated by commas. @example.com stands for everybody there.",
+    "days": "For",
+    "daysHint": "0 keeps them until you take them off.",
+    "deleteTitle": "Take {{count}} address off the list?",
+    "deleteTitle_other": "Take {{count}} addresses off the list?",
+    "deleteText": "New mail is sent there again."
   }
 }

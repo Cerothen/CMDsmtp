@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { createServer, type Server } from 'node:http';
 import { signInFirst, startProgram, type Program } from './program';
 
@@ -28,7 +28,6 @@ test.beforeAll(async () => {
 });
 test.afterAll(async () => { await program.stop(); service.close(); });
 
-const shot = async (page: Page, name: string) => { await page.waitForTimeout(400); await page.screenshot({ path: `test-results/shots/${name}.png`, scale: 'device', style: '.mantine-Notifications-root { display: none }' }); };
 
 test('connect a provider with OAuth', async ({ page }) => {
   const problems: string[] = [];
@@ -52,7 +51,6 @@ test('connect a provider with OAuth', async ({ page }) => {
   await choose('Google');
   await expect(field('Name')).toHaveValue('Google');
   await expect(field('Return address')).toHaveValue(`http://localhost:${PORT}/oauth/callback`);
-  await shot(page, 'google');
 
   await choose('Other mail server');
   await win.getByText('OAuth', { exact: true }).click();
@@ -77,12 +75,10 @@ test('connect a provider with OAuth', async ({ page }) => {
   popup = await connect('Connect');
   await expect(popup.getByText('My service is connected as me@example.com.')).toBeVisible();
   await expect(popup).toHaveURL(`http://localhost:${PORT}/oauth/callback`); // the code is gone from the address
-  await shot(popup, 'returned');
   await popup.close();
   await expect(win.getByText('Connected as me@example.com')).toBeVisible();
   await expect(field('Mailbox')).toHaveValue('me@example.com');
   await field('Mailbox').scrollIntoViewIfNeeded();
-  await shot(page, 'connected');
 
   // Somebody on another address of the same program pastes the address by hand.
   await page.goto(`http://127.0.0.1:${PORT}`);
@@ -113,6 +109,5 @@ test('connect a provider with OAuth', async ({ page }) => {
   await page.getByRole('button', { name: 'Send test alert' }).click();
   await expect(page.getByText('The alert was sent.')).toBeVisible();
   expect(alerts[0]).toContain('CMDsmtp: test alert');
-  await shot(page, 'alerts');
   expect(problems).toEqual([]);
 });

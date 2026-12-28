@@ -55,13 +55,15 @@ type Log struct {
 	MaxFiles   int    `yaml:"max_files"`
 }
 
-const DefaultBind = "127.0.0.1:8025"
+// DefaultBind lets every device in the network open the web interface.
+const DefaultBind = "0.0.0.0:8025"
 
 const template = `# CMDsmtp: what the program needs before its database opens.
 # Everything else is set in the web interface. Restart after changing this file.
 
 ui:
-  # Address of the web interface. Use 0.0.0.0:8025 to reach it from other devices.
+  # Address of the web interface. 0.0.0.0 stands for every address of this computer;
+  # 127.0.0.1:8025 keeps it to this computer.
   bind: %s
   # Files in PEM format. Without them the web interface uses plain HTTP.
   tls:

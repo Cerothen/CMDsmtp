@@ -29,7 +29,6 @@ const watch = (page: Page) => {
   page.on('pageerror', (e) => problems.push(String(e)));
   return problems;
 };
-const shot = (page: Page, name: string) => page.screenshot({ path: `test-results/shots/${name}.png` });
 const signIn = async (page: Page, password: string) => {
   await page.goto(base);
   await page.getByLabel('Name').fill('admin');
@@ -41,7 +40,6 @@ test('from the first start to the dashboard', async ({ page }) => {
   const problems = watch(page);
   await signIn(page, 'wrong');
   await expect(page.getByRole('alert')).toContainText('The name or the password is wrong.');
-  await shot(page, 'sign-in');
   await signIn(page, readFileSync(join(dir, 'initial-password.txt'), 'utf8').trim());
   await expect(page.getByRole('heading', { name: 'Choose a password' })).toBeVisible();
   await page.getByLabel('Current password').fill(readFileSync(join(dir, 'initial-password.txt'), 'utf8').trim());
@@ -57,7 +55,6 @@ test('from the first start to the dashboard', async ({ page }) => {
   // Ember is the default on every device; this browser prefers light.
   await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
   await expect(page.locator('main')).toHaveCSS('background-color', 'rgb(28, 18, 16)');
-  await shot(page, 'dashboard');
   await page.getByRole('button', { name: 'I have a copy' }).click();
   await expect(page.getByText('Copy the master key to a safe place')).toBeHidden();
   // Arrives over the live connection, without a reload.
@@ -75,7 +72,6 @@ test('audit log, help, theme and phone', async ({ page }) => {
   await expect(page.getByText('Nothing here yet.')).toBeVisible();
   await page.getByLabel('Search').fill('');
   await expect(page.getByRole('cell', { name: 'Changed the password' })).toBeVisible();
-  await shot(page, 'audit');
   await page.getByRole('button', { name: 'Help' }).click();
   await expect(page.getByRole('dialog')).toContainText('Every sign-in');
   await page.keyboard.press('Escape');
@@ -87,13 +83,11 @@ test('audit log, help, theme and phone', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light');
   await page.reload();
   await expect(page.locator('main')).toHaveCSS('background-color', 'rgb(248, 244, 233)');
-  await shot(page, 'audit-temple');
 
   await page.setViewportSize({ width: 390, height: 800 });
   await expect(page.getByRole('cell')).toHaveCount(0);
   await expect(page.getByText('Changed the password').first()).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-  await shot(page, 'phone');
   await page.goto(`${base}/nowhere`);
   await expect(page.getByText('Page not found')).toBeVisible();
   await page.getByRole('button', { name: 'Account' }).click();

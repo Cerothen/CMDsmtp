@@ -14,7 +14,7 @@ export function SettingsPage() {
 function Form({ start }: { start: Settings }) {
   const { d, set, error, save, dirty, restart } = useForm(start);
   const submit = () => save.mutate(() => api<Settings>('PUT', '/settings', d).then((x) => { restart(x); return { id: 0 }; }));
-  const number = (key: 'bodyDays' | 'logDays' | 'maxBodyMb', name: string, max: number, suffix: string) => <NumberInput {...info(t(`settings.${name}`), t(`settings.${name}Hint`))} min={1} max={max} allowDecimal={false} suffix={suffix} value={d[key]} error={error(key)} onChange={(v) => set({ [key]: Number(v) })} />;
+  const number = (key: 'bodyDays' | 'logDays' | 'maxBodyMb' | 'suppressDays', name: string, max: number, suffix: string) => <NumberInput {...info(t(`settings.${name}`), t(`settings.${name}Hint`))} min={1} max={max} allowDecimal={false} suffix={suffix} value={d[key]} error={error(key)} onChange={(v) => set({ [key]: Number(v) })} />;
   return (
     <Stack>
       <Fieldset legend={t('settings.relay')}>
@@ -32,6 +32,12 @@ function Form({ start }: { start: Settings }) {
             {number('maxBodyMb', 'maxBody', 200, t('common.megabytes'))}
           </SimpleGrid>
           <Text size="sm" c="dimmed">{t('settings.queueNote')}</Text>
+        </Stack>
+      </Fieldset>
+      <Fieldset legend={t('suppressions.title')}>
+        <Stack gap="sm">
+          <Switch label={t('settings.autoSuppress')} description={t('settings.autoSuppressHint')} checked={d.autoSuppress} onChange={(e) => set({ autoSuppress: e.currentTarget.checked })} />
+          {d.autoSuppress && <SimpleGrid cols={{ base: 1, sm: 3 }}>{number('suppressDays', 'suppressDays', 3650, t('common.days'))}</SimpleGrid>}
         </Stack>
       </Fieldset>
       <Group justify="flex-end"><Button disabled={!dirty} loading={save.isPending} onClick={submit}>{t('common.save')}</Button></Group>

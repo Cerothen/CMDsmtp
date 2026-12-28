@@ -2,7 +2,7 @@ import { Alert, Anchor, Badge, Button, Center, Fieldset, Group, Input, List, Loa
 import { IconPlus } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { api, useRows, type Provider } from '../api/client';
+import { api, useRows, type Certificate, type Provider } from '../api/client';
 import { known, list, t } from '../i18n';
 import { DataTable } from '../kit/DataTable';
 import { EditorWindow, registerEditor, useEditor, type EditorProps } from '../kit/EditorStack';
@@ -16,7 +16,7 @@ import { StateBadge, useMail } from './Mail';
 const PORTS = { starttls: 587, implicit: 465, none: 25 };
 const blank = {
   id: 0, name: '', enabled: true, default: false, kind: 'smtp' as Provider['kind'], host: '', port: 587, tlsMode: 'starttls' as Provider['tlsMode'], certSha256: '',
-  auth: 'password' as Provider['auth'], username: '', password: '', clientId: '', secret: '', tenant: '', authUrl: '', tokenUrl: '', scope: '', maxConnections: 3, version: 0,
+  auth: 'password' as Provider['auth'], username: '', password: '', clientId: '', secret: '', tenant: '', authUrl: '', tokenUrl: '', scope: '', certificateId: null as number | null, perMinute: 0, perDay: 0, maxConnections: 3, version: 0,
 };
 /** What each service needs, and its ways to sign in with the best one first. */
 const SERVICES: Record<Provider['kind'], { host: string; ways: Provider['auth'][]; console?: string }> = {
@@ -69,6 +69,7 @@ function ProviderForm({ row, onClose, onSaved }: EditorProps & { row?: Provider 
   const { d, set, error, refuse, save, dirty, restart } = useForm(fromRow(row));
   // Connecting may fill in the user name.
   useEffect(() => { if (row && !dirty && row.version !== d.version) restart(fromRow(row)); }, [row]);
+  const certificates = useRows<Certificate>('certificates').data ?? [];
   const oauth = d.auth === 'oauth' || d.auth === 'oauth_app';
   const test = useMutation({ mutationFn: () => api<{ ok: boolean; text: string }>('POST', '/provider-test', { ...d, name: d.name || d.host }), onError: refuse });
   const change = (x: Partial<typeof d>) => { set(x); test.reset(); };
@@ -158,6 +159,9 @@ function ProviderForm({ row, onClose, onSaved }: EditorProps & { row?: Provider 
           <SimpleGrid cols={{ base: 1, sm: 2 }}>
             <NumberInput {...info(t('providers.connections'), t('providers.connectionsHint'))} min={1} max={50} allowDecimal={false} value={d.maxConnections} error={error('maxConnections')} onChange={(v) => change({ maxConnections: Number(v) })} />
             {d.tlsMode !== 'none' && <TextInput {...info(t('providers.pin'), t('providers.pinHint'))} {...text('certSha256')} />}
+            <NumberInput {...info(t('providers.perMinute'), t('providers.perHint'))} min={0} max={1_000_000} allowDecimal={false} value={d.perMinute} error={error('perMinute')} onChange={(v) => change({ perMinute: Number(v) })} />
+            <NumberInput {...info(t('providers.perDay'), t('providers.perHint'))} min={0} max={10_000_000} allowDecimal={false} value={d.perDay} error={error('perDay')} onChange={(v) => change({ perDay: Number(v) })} />
+            {d.tlsMode !== 'none' && <Select {...info(t('providers.certificate'), t('providers.certificateHint'))} allowDeselect={false} data={[{ value: '0', label: t('providers.noCertificate') }, ...certificates.map((c) => ({ value: String(c.id), label: c.name }))]} value={String(d.certificateId ?? 0)} error={error('certificateId')} onChange={(v) => change({ certificateId: Number(v) || null })} />}
           </SimpleGrid>
         </Fieldset>
       </Stack>

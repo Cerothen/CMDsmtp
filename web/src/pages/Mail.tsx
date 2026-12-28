@@ -12,8 +12,8 @@ import { ReportTable, useReportState } from '../kit/ReportTable';
 import { failed } from '../kit/useForm';
 import { bytes, exact, when } from '../lib/format';
 
-const COLOR: Record<string, string> = { held: 'yellow', queued: 'blue', sending: 'blue', deferred: 'yellow', sent: 'green', failed: 'red', 'dead-letter': 'red', uncertain: 'orange', open: 'gray' };
-const STATES = ['held', 'queued', 'sending', 'deferred', 'sent', 'failed', 'dead-letter'];
+const COLOR: Record<string, string> = { held: 'yellow', queued: 'blue', sending: 'blue', deferred: 'yellow', sent: 'green', failed: 'red', 'dead-letter': 'red', captured: 'blue', uncertain: 'orange', open: 'gray' };
+const STATES = ['held', 'queued', 'sending', 'deferred', 'sent', 'failed', 'dead-letter', 'captured'];
 const WAITING = ['held', 'queued', 'sending', 'deferred'];
 
 export const StateBadge = ({ state }: { state: string }) => <Tooltip label={t(`mail.why.${state}`)} multiline maw={300}><Badge variant="light" color={COLOR[state]}>{t(`mail.states.${state}`)}</Badge></Tooltip>;
@@ -35,7 +35,7 @@ function MailList({ states }: { states: string[] }) {
     <Stack>
       <Group align="flex-end">
         <TextInput label={t('mail.search')} placeholder={t('mail.searchHint')} value={text} onChange={(e) => { setText(e.currentTarget.value); setState({}); }} />
-        <Select label={t('mail.state')} placeholder={t('mail.any')} clearable data={states.map((value) => ({ value, label: t(`mail.states.${value}`) }))} value={only} onChange={(v) => { setOnly(v); setState({}); }} />
+        {states.length > 1 && <Select label={t('mail.state')} placeholder={t('mail.any')} clearable data={states.map((value) => ({ value, label: t(`mail.states.${value}`) }))} value={only} onChange={(v) => { setOnly(v); setState({}); }} />}
       </Group>
       <ReportTable<Mail>
         rows={data?.rows} total={data?.total ?? 0} error={error} state={state} onState={setState} onOpen={(m) => editor.open('mail', String(m.id))}
@@ -52,6 +52,7 @@ function MailList({ states }: { states: string[] }) {
   );
 }
 export const AllMail = () => <MailList states={STATES} />;
+export const Captured = () => <MailList states={['captured']} />;
 export const Queue = () => <MailList states={WAITING} />;
 
 function MailWindow({ id }: EditorProps) {
@@ -65,11 +66,11 @@ function MailWindow({ id }: EditorProps) {
   });
   const stop = async () => { if (await confirm({ title: t('mail.stopTitle'), body: t('mail.stopText'), confirmLabel: t('mail.stop'), danger: true })) act.mutate('stop'); };
   if (!m) return <EditorWindow title={t('page.mail')} dirty={false}>{error ? <Alert color="red">{error.message}</Alert> : <Center py="md"><Loader size="sm" /></Center>}</EditorWindow>;
-  const unsent = ['deferred', 'failed', 'dead-letter'].includes(m.state);
+  const unsent = ['deferred', 'failed', 'dead-letter', 'captured'].includes(m.state);
   return (
     <EditorWindow title={m.subject || t('mail.noSubject')} dirty={false} footer={(
       <Group gap="xs">
-        {unsent && m.hasBody && <Button variant="light" loading={act.isPending} onClick={() => act.mutate('retry')}>{t('mail.retry')}</Button>}
+        {unsent && m.hasBody && <Button variant="light" loading={act.isPending} onClick={() => act.mutate('retry')}>{t(m.state === 'captured' ? 'mail.release' : 'mail.retry')}</Button>}
         {['held', 'queued', 'deferred'].includes(m.state) && <Button variant="light" color="red" disabled={act.isPending} onClick={() => void stop()}>{t('mail.stop')}</Button>}
       </Group>
     )}>

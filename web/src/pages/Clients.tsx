@@ -1,4 +1,4 @@
-import { ActionIcon, Alert, Badge, Button, Center, Code, CopyButton, Fieldset, Group, Input, Loader, SegmentedControl, Stack, TagsInput, Text, Textarea, TextInput } from '@mantine/core';
+import { ActionIcon, Alert, Badge, Button, Center, Code, CopyButton, Fieldset, Group, Input, Loader, NumberInput, SegmentedControl, SimpleGrid, Stack, Switch, TagsInput, Text, Textarea, TextInput } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { IconPlus, IconX } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -8,6 +8,7 @@ import { t } from '../i18n';
 import { useConfirm } from '../kit/Confirm';
 import { DataTable, type Column } from '../kit/DataTable';
 import { EditorWindow, registerEditor, useEditor, type EditorProps } from '../kit/EditorStack';
+import { info } from '../kit/parts';
 import { failed, useForm } from '../kit/useForm';
 import { useRemove } from '../kit/useRemove';
 import { exact, when } from '../lib/format';
@@ -31,7 +32,7 @@ function List({ waiting }: { waiting: boolean }) {
   const act = (state: 'approved' | 'denied') => (rows: Client[]) => decide.mutate({ ids: rows.map((r) => r.id), state });
   const columns: Column<Client>[] = [
     { key: 'name', title: t('common.name'), card: 'title', filter: 'text', value: (c) => c.name },
-    ...(waiting ? [] : [{ key: 'state', title: t('common.status'), card: 'badge', filter: 'select', value: (c) => t(`clients.states.${c.state}`), render: (c) => <Badge variant="light" color={c.state === 'approved' ? 'green' : 'red'}>{t(`clients.states.${c.state}`)}</Badge> } satisfies Column<Client>]),
+    ...(waiting ? [] : [{ key: 'state', title: t('common.status'), card: 'badge', filter: 'select', value: (c) => t(`clients.states.${c.state}`), render: (c) => <Group gap="xs" wrap="nowrap"><Badge variant="light" color={c.state === 'approved' ? 'green' : 'red'}>{t(`clients.states.${c.state}`)}</Badge>{c.capture && <Badge variant="light" color="blue">{t('mail.captured')}</Badge>}</Group> } satisfies Column<Client>]),
     { key: 'networks', title: t('clients.networks'), card: 'line', filter: 'text', value: (c) => c.networks.map(short).join(', ') },
     ...(waiting ? [] : [{ key: 'username', title: t('clients.user'), card: 'line', filter: 'text', value: (c) => c.username } satisfies Column<Client>]),
     { key: 'seen', title: t('clients.lastSeen'), card: 'line', value: (c) => c.lastSeenAt ?? 0, render: (c) => seen(c.lastSeenAt) },
@@ -53,6 +54,10 @@ function List({ waiting }: { waiting: boolean }) {
 export const Clients = () => <List waiting={false} />;
 export const WaitingClients = () => <List waiting />;
 
+const PEM = /-----BEGIN CERTIFICATE-----[^-]+-----END CERTIFICATE-----/g;
+/** Whole certificates, or one fingerprint in each line. */
+const prints = (text: string) => [...(text.match(PEM) ?? []), ...text.replace(PEM, '').split('\n').map((x) => x.trim()).filter(Boolean)];
+
 /** A single address needs no "/32". */
 const short = (n: string) => n.replace(n.includes(':') ? /\/128$/ : /\/32$/, '');
 
@@ -64,8 +69,9 @@ function ClientEditor(p: EditorProps) {
 registerEditor('client', ClientEditor);
 
 function ClientForm({ row, onClose, onSaved }: EditorProps & { row?: Client }) {
-  const { d, set, error, save, dirty } = useForm({ name: row?.name ?? '', state: row?.state ?? 'approved', username: row?.username ?? '', networks: row?.networks.map(short) ?? [], note: row?.note ?? '', version: row?.version ?? 0 });
-  const submit = () => save.mutate(() => api(row ? 'PUT' : 'POST', row ? `/clients/${row.id}` : '/clients', d), { onSuccess: (r) => { onSaved?.(String(r.id)); onClose(); } });
+  const { d, set, error, save, dirty } = useForm({ name: row?.name ?? '', state: row?.state ?? 'approved', username: row?.username ?? '', networks: row?.networks.map(short) ?? [], certificates: row?.certificates ?? [], certText: row?.certificates.join('\n') ?? '', capture: row?.capture ?? false, perMinute: row?.perMinute ?? 0, perHour: row?.perHour ?? 0, perDay: row?.perDay ?? 0, note: row?.note ?? '', version: row?.version ?? 0 });
+  const submit = () => save.mutate(() => api(row ? 'PUT' : 'POST', row ? `/clients/${row.id}` : '/clients', { ...d, certText: undefined }), { onSuccess: (r) => { onSaved?.(String(r.id)); onClose(); } });
+  const number = (key: 'perMinute' | 'perHour' | 'perDay') => <NumberInput label={t(`clients.${key}`)} min={0} max={10_000_000} allowDecimal={false} value={d[key]} error={error(key)} onChange={(v) => set({ [key]: Number(v) })} />;
   return (
     <EditorWindow title={d.name || t('clients.new')} dirty={dirty} saving={save.isPending} onSave={submit}>
       <Stack gap="sm">
@@ -76,6 +82,12 @@ function ClientForm({ row, onClose, onSaved }: EditorProps & { row?: Client }) {
         <TagsInput label={t('clients.networks')} description={t('clients.networksHint')} inputWrapperOrder={['label', 'input', 'description', 'error']} placeholder={d.networks.length ? undefined : t('clients.networksAdd')} splitChars={[',', ' ', ';']} value={d.networks} error={error('networks')} onChange={(networks) => set({ networks })} />
         <TextInput label={t('clients.user')} autoComplete="off" description={t('clients.userHint')} inputWrapperOrder={['label', 'input', 'description', 'error']} maxLength={100} value={d.username} error={error('username')} onChange={(e) => set({ username: e.currentTarget.value })} />
         {row?.username && <Passwords client={row} />}
+        <Textarea {...info(t('clients.certificates'), t('clients.certificatesHint'))} autosize minRows={1} maxRows={6} spellCheck={false} value={d.certText} error={error('certificates')} onChange={(e) => set({ certText: e.currentTarget.value, certificates: prints(e.currentTarget.value) })} />
+        <Switch label={t('clients.capture')} description={t('clients.captureHint')} checked={d.capture} onChange={(e) => set({ capture: e.currentTarget.checked })} />
+        <Fieldset legend={t('clients.limits')}>
+          <SimpleGrid cols={{ base: 1, xs: 3 }}>{number('perMinute')}{number('perHour')}{number('perDay')}</SimpleGrid>
+          <Text size="xs" c="dimmed" mt={4}>{t('clients.limitsHint')}</Text>
+        </Fieldset>
         <Textarea label={t('common.note')} autosize minRows={1} maxRows={5} maxLength={2000} value={d.note} error={error('note')} onChange={(e) => set({ note: e.currentTarget.value })} />
       </Stack>
     </EditorWindow>

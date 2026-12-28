@@ -1,4 +1,4 @@
-import { Alert, Badge, Button, Center, Fieldset, Group, Input, Loader, NumberInput, SegmentedControl, Select, SimpleGrid, Stack, Switch, Textarea, TextInput, Tooltip } from '@mantine/core';
+import { Alert, Badge, Button, Center, Fieldset, Group, Input, Loader, NumberInput, SegmentedControl, Select, SimpleGrid, Stack, Switch, TagsInput, Textarea, TextInput, Tooltip } from '@mantine/core';
 import { IconPlus } from '@tabler/icons-react';
 import { api, useRows, type Certificate, type Listener } from '../api/client';
 import { t } from '../i18n';
@@ -32,7 +32,7 @@ export function Listeners() {
   );
 }
 
-const blank = { name: '', enabled: true, bind: '', tlsMode: 'starttls' as Listener['tlsMode'], authMode: 'optional' as Listener['authMode'], unknownClients: 'refuse' as Listener['unknownClients'], certificateId: null as number | null, maxSizeMb: 25, maxRecipients: 100, maxConnections: 50, timeoutSeconds: 300, version: 0 };
+const blank = { name: '', enabled: true, bind: '', tlsMode: 'starttls' as Listener['tlsMode'], authMode: 'optional' as Listener['authMode'], unknownClients: 'refuse' as Listener['unknownClients'], clientCerts: 'none' as Listener['clientCerts'], trustedProxies: '', certificateId: null as number | null, maxSizeMb: 25, maxRecipients: 100, maxConnections: 50, timeoutSeconds: 300, version: 0 };
 
 function ListenerEditor(p: EditorProps) {
   const row = useRows<Listener>('listeners').data?.find((x) => String(x.id) === p.id);
@@ -62,6 +62,8 @@ function ListenerForm({ row, onClose, onSaved }: EditorProps & { row?: Listener 
         {d.tlsMode === 'none' && <Alert color="orange">{t('listeners.plainWarning')}</Alert>}
         <Choice label={t('listeners.auth')} hint={t('listeners.authHint')} data={(['none', 'optional', 'required'] as const).map((value) => ({ value, label: t(`listeners.authModes.${value}`) }))} value={d.authMode} onChange={(authMode) => set({ authMode })} />
         <Choice label={t('listeners.unknown')} hint={t('listeners.unknownHint')} data={(['refuse', 'hold'] as const).map((value) => ({ value, label: t(`listeners.unknownModes.${value}`) }))} value={d.unknownClients} onChange={(unknownClients) => set({ unknownClients })} />
+        {d.tlsMode !== 'none' && <Choice label={t('listeners.clientCerts')} hint={t('listeners.clientCertsHint')} error={error('clientCerts')} data={(['none', 'optional', 'required'] as const).map((value) => ({ value, label: t(`listeners.clientCertModes.${value}`) }))} value={d.clientCerts} onChange={(clientCerts) => set({ clientCerts })} />}
+        <TagsInput label={t('listeners.proxies')} description={t('listeners.proxiesHint')} splitChars={[',', ' ', ';']} value={d.trustedProxies.split(' ').filter(Boolean)} error={error('trustedProxies')} onChange={(v) => set({ trustedProxies: v.join(' ') })} />
         <Fieldset legend={t('listeners.limits')}>
           <SimpleGrid cols={{ base: 1, sm: 2 }}>
             {number('maxSizeMb', 'size', 1, 200, t('common.megabytes'))}
@@ -75,8 +77,8 @@ function ListenerForm({ row, onClose, onSaved }: EditorProps & { row?: Listener 
   );
 }
 
-const Choice = <T extends string>({ label, hint, data, value, onChange }: { label: string; hint: string; data: { value: T; label: string }[]; value: T; onChange: (v: T) => void }) => (
-  <Input.Wrapper label={<>{label}<Info text={hint} /></>} labelElement="div"><div><SegmentedControl aria-label={label} data={data} value={value} onChange={(v) => onChange(v as T)} /></div></Input.Wrapper>
+const Choice = <T extends string>({ label, hint, error, data, value, onChange }: { label: string; hint: string; error?: string; data: { value: T; label: string }[]; value: T; onChange: (v: T) => void }) => (
+  <Input.Wrapper label={<>{label}<Info text={hint} /></>} labelElement="div" error={error}><div><SegmentedControl aria-label={label} data={data} value={value} onChange={(v) => onChange(v as T)} /></div></Input.Wrapper>
 );
 
 const MONTH = 30 * 24 * 3600_000;

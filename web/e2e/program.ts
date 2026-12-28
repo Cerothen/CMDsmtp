@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { connect, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -32,3 +33,43 @@ export async function signInFirst(page: Page, base: string, program: Program) {
   await page.getByLabel('New password again').fill('correct horse battery');
   await page.getByRole('button', { name: 'Change password' }).click();
 }
+
+/** Takes every mail, unless `answer` has something else to say to a line in capitals. */
+export const fakeProvider = (port: number, arrived: string[], answer: (line: string) => string = () => '') => createServer((c) => {
+  let data = false, text = '';
+  c.on('error', () => {});
+  c.write('220 test\r\n');
+  c.on('data', (b) => {
+    text += b;
+    for (;;) {
+      if (data) {
+        const end = text.indexOf('\r\n.\r\n');
+        if (end < 0) return;
+        arrived.push(text.slice(0, end));
+        text = text.slice(end + 5); data = false; c.write('250 2.0.0 Taken\r\n');
+        continue;
+      }
+      const end = text.indexOf('\r\n');
+      if (end < 0) return;
+      const line = text.slice(0, end).toUpperCase();
+      text = text.slice(end + 2);
+      const own = answer(line);
+      if (own) c.write(`${own}\r\n`); else if (line === 'DATA') { data = true; c.write('354 go\r\n'); } else if (line === 'QUIT') c.end('221 bye\r\n'); else c.write('250 ok\r\n');
+    }
+  });
+}).listen(port, '127.0.0.1');
+
+/** Sends a mail and returns the last answer. */
+export const sendMail = (port: number, to: string, subject: string) => new Promise<string>((done, fail) => {
+  const say = ['EHLO printer', 'MAIL FROM:<printer@example.com>', `RCPT TO:<${to}>`, 'DATA', `From: Printer <printer@example.com>\r\nTo: ${to}\r\nSubject: ${subject}\r\n\r\nPaper is low.\r\n.`];
+  const c = connect(port, '127.0.0.1');
+  let text = '';
+  c.on('error', fail);
+  c.on('data', (b) => {
+    text += b;
+    const last = text.trimEnd().split('\r\n').at(-1)!;
+    if (!/^\d{3} /.test(last) || !text.endsWith('\r\n')) return;
+    text = '';
+    if (/^[45]/.test(last) || !say.length) { c.end(); done(last); } else c.write(`${say.shift()}\r\n`);
+  });
+});

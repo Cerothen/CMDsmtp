@@ -19,7 +19,7 @@ func openMail(t *testing.T) *DB {
 func add(t *testing.T, d *DB, state string, client int64, to ...string) int64 {
 	t.Helper()
 	m := &Message{ReceivedAt: time.Now().UnixMilli(), Subject: "hello 100%", ClientID: client, Size: 5, HasSecrets: true}
-	if err := d.AddMessage(t.Context(), m, []byte("secret"), to, state, 0, time.Hour); err != nil {
+	if err := d.AddMessage(t.Context(), m, []byte("secret"), to, Way{State: state, GiveUp: time.Hour}); err != nil {
 		t.Fatal(err)
 	}
 	return m.ID
@@ -27,7 +27,7 @@ func add(t *testing.T, d *DB, state string, client int64, to ...string) int64 {
 
 func take(t *testing.T, d *DB) *Job {
 	t.Helper()
-	ids, err := d.Take(t.Context(), 1, "p", true, []int64{1}, 10)
+	ids, err := d.Take(t.Context(), Claim{Provider: 1, Name: "p", Default: true, InUse: []int64{1}, Limit: 10})
 	if err != nil || len(ids) != 1 {
 		t.Fatal(ids, err)
 	}
@@ -47,7 +47,7 @@ func TestDeliveryStates(t *testing.T) {
 	if len(j.To) != 3 || string(j.Original) != "secret" {
 		t.Fatalf("%+v", j)
 	}
-	if ids, _ := d.Take(t.Context(), 1, "p", true, []int64{1}, 10); len(ids) != 0 {
+	if ids, _ := d.Take(t.Context(), Claim{Provider: 1, Name: "p", Default: true, InUse: []int64{1}, Limit: 10}); len(ids) != 0 {
 		t.Fatal("taken twice")
 	}
 	finish := func(want string, wait time.Duration, r map[string]Recipient) {
@@ -57,7 +57,7 @@ func TestDeliveryStates(t *testing.T) {
 			t.Fatal(got, err)
 		}
 	}
-	finish(Deferred, 0, map[string]Recipient{"a@x": {"a@x", Sent, "ok"}, "b@x": {"b@x", Failed, "no"}})
+	finish(Deferred, 0, map[string]Recipient{"a@x": {Address: "a@x", State: Sent, Reply: "ok"}, "b@x": {Address: "b@x", State: Failed, Reply: "no"}})
 	if j = take(t, d); len(j.To) != 1 || j.To[0] != "c@x" {
 		t.Fatal(j.To)
 	}
@@ -67,13 +67,13 @@ func TestDeliveryStates(t *testing.T) {
 	}
 	// A crash in the middle of an attempt.
 	take(t, d)
-	if n, err := d.Recover(t.Context()); n != 1 || err != nil {
+	if n, err := d.Recover(t.Context(), nil, nil); n != 1 || err != nil {
 		t.Fatal(n, err)
 	}
 	if j = take(t, d); len(j.To) != 2 {
 		t.Fatal("sent again to somebody who has it:", j.To)
 	}
-	finish(Sent, 0, map[string]Recipient{"b@x": {"b@x", Sent, ""}, "c@x": {"c@x", Sent, ""}})
+	finish(Sent, 0, map[string]Recipient{"b@x": {Address: "b@x", State: Sent, Reply: ""}, "c@x": {Address: "c@x", State: Sent, Reply: ""}})
 	if j, _ = d.LoadJob(t.Context(), j.ID); string(j.Original) != "clean" {
 		t.Fatalf("the archive keeps %q", j.Original)
 	}
@@ -96,10 +96,10 @@ func TestHeldAndPruned(t *testing.T) {
 	if n, err := d.HeldBy(t.Context(), 7); n != 1 || err != nil {
 		t.Fatal(n, err)
 	}
-	if err := d.Release(t.Context(), 7, true, time.Hour); err != nil {
+	if err := d.Release(t.Context(), 7, Queued, time.Hour); err != nil {
 		t.Fatal(err)
 	}
-	if err := d.Release(t.Context(), 8, false, time.Hour); err != nil {
+	if err := d.Release(t.Context(), 8, Failed, time.Hour); err != nil {
 		t.Fatal(err)
 	}
 	c, err := d.Counts(t.Context(), 0)

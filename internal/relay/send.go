@@ -101,6 +101,13 @@ func (r *Relay) connect(ctx context.Context, p *store.Provider, token string) (c
 		}
 	}()
 	conf := &tls.Config{ServerName: p.Host, MinVersion: tls.VersionTLS12}
+	if p.CertificateID != nil {
+		pair, err := r.keyPair(ctx, *p.CertificateID)
+		if err != nil {
+			return nil, "", &problem{"tls", err}
+		}
+		conf.Certificates = []tls.Certificate{*pair}
+	}
 	if p.CertSHA256 != "" {
 		conf.InsecureSkipVerify = true // the fingerprint is checked instead
 		conf.VerifyConnection = func(s tls.ConnectionState) error { return pinned(s.PeerCertificates, p.CertSHA256) }
@@ -179,7 +186,7 @@ func (r *Relay) send(ctx context.Context, p *store.Provider, j *store.Job) (res 
 	defer c.Close()
 	res.TLS = tlsText
 
-	refuse := func(to []string, e error) {
+	refuse := func(step string, to []string, e error) {
 		var s *smtp.SMTPError
 		permanent := errors.As(e, &s) && s.Code >= 500
 		res.Reply = reply(e)
@@ -187,7 +194,7 @@ func (r *Relay) send(ctx context.Context, p *store.Provider, j *store.Job) (res 
 			return
 		}
 		for _, a := range to {
-			res.Recipients[a] = store.Recipient{Address: a, State: store.Failed, Reply: res.Reply}
+			res.Recipients[a] = store.Recipient{Address: a, State: store.Failed, Reply: res.Reply, Policy: aboutPolicy(step, s), Dead: step == "RCPT" && noMailbox(s)}
 		}
 	}
 	defer func() {
@@ -198,23 +205,23 @@ func (r *Relay) send(ctx context.Context, p *store.Provider, j *store.Job) (res 
 
 	if j.UTF8 {
 		if ok, _ := c.Extension("SMTPUTF8"); !ok {
-			refuse(j.To, say(550, smtp.EnhancedCode{5, 6, 7}, "The provider doesn't take addresses with international letters"))
+			refuse("MAIL", j.To, say(550, smtp.EnhancedCode{5, 6, 7}, "The provider doesn't take addresses with international letters"))
 			return res, nil
 		}
 	}
 	data := message.Outgoing(j.Original, j.Added)
 	if size, ok := c.MaxMessageSize(); ok && size > 0 && len(data) > size {
-		refuse(j.To, say(552, smtp.EnhancedCode{5, 3, 4}, fmt.Sprintf("The provider takes mail up to %d MB", size>>20)))
+		refuse("MAIL", j.To, say(552, smtp.EnhancedCode{5, 3, 4}, fmt.Sprintf("The provider takes mail up to %d MB", size>>20)))
 		return res, nil
 	}
 	if err := c.Mail(j.MailFrom, &smtp.MailOptions{UTF8: j.UTF8}); err != nil {
-		refuse(j.To, err)
+		refuse("MAIL", j.To, err)
 		return res, nil
 	}
 	var open []string
 	for _, to := range j.To {
 		if err := c.Rcpt(to, nil); err != nil {
-			refuse([]string{to}, err)
+			refuse("RCPT", []string{to}, err)
 			var s *smtp.SMTPError
 			if !errors.As(err, &s) {
 				return res, nil // the connection is gone
@@ -228,7 +235,7 @@ func (r *Relay) send(ctx context.Context, p *store.Provider, j *store.Job) (res 
 	}
 	w, err := c.Data()
 	if err != nil {
-		refuse(open, err)
+		refuse("DATA", open, err)
 		return res, nil
 	}
 	if _, err := w.Write(data); err != nil {
@@ -247,7 +254,7 @@ func (r *Relay) send(ctx context.Context, p *store.Provider, j *store.Job) (res 
 			res.Reply = text
 		}
 	case errors.As(err, &s):
-		refuse(open, err)
+		refuse("DATA", open, err)
 	default:
 		res.Outcome, res.Reply = store.Uncertain, "No answer after the whole mail was sent: "+reply(err)
 	}

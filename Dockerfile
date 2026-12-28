@@ -22,9 +22,9 @@ FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=build /out/cmdsmtp /cmdsmtp
 COPY --from=build --chown=65532:65532 --chmod=700 /out/data /data
 VOLUME /data
-# The web interface, and mail. 2587 and 2465 are for listeners that you add.
-EXPOSE 8025 2525 2587 2465
+# The web interface, and mail.
+EXPOSE 8025 25 587 465
 USER 65532:65532
-HEALTHCHECK --interval=30s --timeout=6s --start-period=10s CMD ["/cmdsmtp", "healthcheck", "--data-dir", "/data", "--ui-bind", "0.0.0.0:8025"]
+HEALTHCHECK --interval=30s --timeout=6s --start-period=10s CMD ["/cmdsmtp", "healthcheck", "--data-dir", "/data"]
 ENTRYPOINT ["/cmdsmtp"]
-CMD ["run", "--data-dir", "/data", "--ui-bind", "0.0.0.0:8025"]
+CMD ["run", "--data-dir", "/data"]

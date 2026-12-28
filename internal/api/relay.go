@@ -2,8 +2,10 @@ package api
 
 import (
 	"context"
+	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/hex"
 	"encoding/pem"
 	"errors"
 	"fmt"
@@ -43,6 +45,13 @@ func (s *Server) relayRoutes(user func(string, userHandler)) {
 	user("GET /api/alert", s.alert)
 	user("PUT /api/alert", s.saveAlert)
 	user("POST /api/alert/test", s.testAlert)
+	user("GET /api/groups", s.groups)
+	user("POST /api/groups", s.saveGroup)
+	user("PUT /api/groups/{id}", s.saveGroup)
+	user("DELETE /api/groups/{id}", s.deleteGroup)
+	user("GET /api/suppressions", s.suppressions)
+	user("POST /api/suppressions", s.addSuppressions)
+	user("DELETE /api/suppressions/{id}", s.deleteSuppression)
 	user("GET /api/clients", s.clients)
 	user("POST /api/clients", s.saveClient)
 	user("PUT /api/clients/{id}", s.saveClient)
@@ -158,16 +167,18 @@ func (s *Server) saveListener(w http.ResponseWriter, r *http.Request, u *User) e
 	c.that(between(l.MaxRecipients, 1, 1000), "maxRecipients", "out_of_range")
 	c.that(between(l.MaxConnections, 1, 1000), "maxConnections", "out_of_range")
 	c.that(between(l.TimeoutSeconds, 10, 3600), "timeoutSeconds", "out_of_range")
-	if l.TLSMode == "none" {
-		l.CertificateID = nil
+	if l.ClientCerts == "" {
+		l.ClientCerts = "none"
 	}
-	if l.CertificateID != nil {
-		rows, err := s.Core.Certificates(r.Context())
-		if _, err := find(rows, err, func(x *store.Certificate) bool { return x.ID == *l.CertificateID }); errors.Is(err, store.ErrNotFound) {
-			c.that(false, "certificateId", "not_found")
-		} else if err != nil {
-			return err
-		}
+	c.that(slices.Contains([]string{"none", "optional", "required"}, l.ClientCerts), "clientCerts", "not_usable")
+	if l.TLSMode == "none" {
+		l.CertificateID, l.ClientCerts = nil, "none"
+	}
+	c.that(l.ClientCerts != "required" || l.TLSMode != "starttls", "clientCerts", "needs_encryption")
+	proxies := c.networks("trustedProxies", strings.Fields(l.TrustedProxies))
+	l.TrustedProxies = strings.Join(proxies, " ")
+	if err := s.certificateExists(r, &c, l.CertificateID); err != nil {
+		return err
 	}
 	if err := c.err(); err != nil {
 		return err
@@ -180,6 +191,18 @@ func (s *Server) saveListener(w http.ResponseWriter, r *http.Request, u *User) e
 		return err
 	}
 	return reply(w, http.StatusOK, map[string]any{"id": l.ID, "problem": s.Relay.ListenerProblem(l.ID)})
+}
+
+func (s *Server) certificateExists(r *http.Request, c *checks, id *int64) error {
+	if id == nil {
+		return nil
+	}
+	rows, err := s.Core.Certificates(r.Context())
+	if _, err = find(rows, err, func(x *store.Certificate) bool { return x.ID == *id }); errors.Is(err, store.ErrNotFound) {
+		c.that(false, "certificateId", "not_found")
+		return nil
+	}
+	return err
 }
 
 func (s *Server) deleteListener(w http.ResponseWriter, r *http.Request, u *User) error {
@@ -375,8 +398,16 @@ func (s *Server) readProvider(w http.ResponseWriter, r *http.Request, id func(*p
 	c.that(between(in.Port, 1, 65535), "port", "out_of_range")
 	c.that(slices.Contains([]string{"none", "starttls", "implicit"}, in.TLSMode), "tlsMode", "not_usable")
 	c.that(between(in.MaxConnections, 1, 50), "maxConnections", "out_of_range")
+	c.that(between(in.PerMinute, 0, 1_000_000), "perMinute", "out_of_range")
+	c.that(between(in.PerDay, 0, 10_000_000), "perDay", "out_of_range")
+	if in.TLSMode == "none" {
+		in.CertificateID = nil
+	}
+	if err := s.certificateExists(r, &c, in.CertificateID); err != nil {
+		return nil, err
+	}
 	c.that(len(in.Username) <= 320 && printable(in.Username), "username", "not_usable")
-	in.CertSHA256 = strings.ToLower(strings.NewReplacer(":", "", " ", "").Replace(in.CertSHA256))
+	in.CertSHA256 = cleanPrint(in.CertSHA256)
 	c.that(in.CertSHA256 == "" || fingerprint.MatchString(in.CertSHA256), "certSha256", "not_a_fingerprint")
 	if in.Kind == "" {
 		in.Kind = "smtp"
@@ -563,12 +594,17 @@ var userName = regexp.MustCompile(`^[A-Za-z0-9._@+-]{1,100}$`)
 
 func (s *Server) saveClient(w http.ResponseWriter, r *http.Request, u *User) error {
 	var in struct {
-		Name     string   `json:"name"`
-		State    string   `json:"state"`
-		Username string   `json:"username"`
-		Networks []string `json:"networks"`
-		Note     string   `json:"note"`
-		Version  int64    `json:"version"`
+		Name         string   `json:"name"`
+		State        string   `json:"state"`
+		Username     string   `json:"username"`
+		Networks     []string `json:"networks"`
+		Certificates []string `json:"certificates"`
+		Capture      bool     `json:"capture"`
+		PerMinute    int      `json:"perMinute"`
+		PerHour      int      `json:"perHour"`
+		PerDay       int      `json:"perDay"`
+		Note         string   `json:"note"`
+		Version      int64    `json:"version"`
 	}
 	if err := body(w, r, &in); err != nil {
 		return err
@@ -579,23 +615,26 @@ func (s *Server) saveClient(w http.ResponseWriter, r *http.Request, u *User) err
 	in.Username = strings.TrimSpace(in.Username)
 	c.that(in.Username == "" || userName.MatchString(in.Username), "username", "not_usable")
 	c.that(len(in.Note) <= 2000, "note", "too_long")
-	nets := []string{}
-	for _, n := range in.Networks {
-		p, ok := network(n)
+	nets, certs := c.networks("networks", in.Networks), []string{}
+	for _, v := range in.Certificates {
+		f, ok := certificatePrint(v)
 		if !ok {
-			c.that(false, "networks", "not_a_network")
+			c.that(false, "certificates", "not_a_fingerprint")
 			break
 		}
-		if !slices.Contains(nets, p) {
-			nets = append(nets, p)
+		if !slices.Contains(certs, f) {
+			certs = append(certs, f)
 		}
 	}
-	c.that(len(nets) <= 200, "networks", "too_many")
-	c.that(len(nets) > 0 || in.Username != "" || len(in.Networks) > 0, "networks", "address_or_name")
+	c.that(len(certs) <= 50, "certificates", "too_many")
+	c.that(len(in.Networks) > 0 || in.Username != "" || len(in.Certificates) > 0, "networks", "address_or_name")
+	for path, n := range map[string]int{"perMinute": in.PerMinute, "perHour": in.PerHour, "perDay": in.PerDay} {
+		c.that(between(n, 0, 10_000_000), path, "out_of_range")
+	}
 	if err := c.err(); err != nil {
 		return err
 	}
-	row := store.Client{ID: number(r, "id"), Name: in.Name, State: in.State, Username: in.Username, Networks: nets, Note: in.Note, Version: in.Version}
+	row := store.Client{ID: number(r, "id"), Name: in.Name, State: in.State, Username: in.Username, Networks: nets, Certificates: certs, Capture: in.Capture, PerMinute: in.PerMinute, PerHour: in.PerHour, PerDay: in.PerDay, Note: in.Note, Version: in.Version}
 	if err := s.Core.SaveClient(r.Context(), &row); err != nil {
 		return err
 	}
@@ -607,6 +646,36 @@ func (s *Server) saveClient(w http.ResponseWriter, r *http.Request, u *User) err
 		return err
 	}
 	return reply(w, http.StatusOK, map[string]any{"id": row.ID})
+}
+
+// certificatePrint takes a SHA-256 fingerprint or a whole certificate.
+func certificatePrint(v string) (string, bool) {
+	if x := leaf(v); x != nil {
+		sum := sha256.Sum256(x.Raw)
+		return hex.EncodeToString(sum[:]), true
+	}
+	v = cleanPrint(v)
+	return v, fingerprint.MatchString(v)
+}
+
+func cleanPrint(v string) string {
+	return strings.ToLower(strings.NewReplacer(":", "", " ", "").Replace(strings.TrimSpace(v)))
+}
+
+func (c *checks) networks(path string, in []string) []string {
+	out := []string{}
+	for _, n := range in {
+		p, ok := network(n)
+		if !ok {
+			c.that(false, path, "not_a_network")
+			return out
+		}
+		if !slices.Contains(out, p) {
+			out = append(out, p)
+		}
+	}
+	c.that(len(out) <= 200, path, "too_many")
+	return out
 }
 
 // network takes an address or a network, and returns it the way it is stored.
@@ -722,7 +791,7 @@ func (s *Server) deleteClientPassword(w http.ResponseWriter, r *http.Request, u 
 
 // Mail
 
-var mailStates = []string{store.Held, store.Queued, store.Sending, store.Deferred, store.Sent, store.Failed, store.DeadLetter}
+var mailStates = []string{store.Held, store.Queued, store.Sending, store.Deferred, store.Sent, store.Failed, store.DeadLetter, store.Captured}
 
 func (s *Server) mail(w http.ResponseWriter, r *http.Request, u *User) error {
 	v := r.URL.Query()
@@ -791,6 +860,7 @@ func (s *Server) saveSettings(w http.ResponseWriter, r *http.Request, u *User) e
 	c.that(between(in.BodyDays, 1, 3650), "bodyDays", "out_of_range")
 	c.that(between(in.LogDays, 1, 3650), "logDays", "out_of_range")
 	c.that(in.LogDays >= in.BodyDays, "logDays", "shorter_than_bodies")
+	c.that(!in.AutoSuppress || between(in.SuppressDays, 1, 3650), "suppressDays", "out_of_range")
 	c.that(between(in.MaxBodyMB, 1, 200), "maxBodyMb", "out_of_range")
 	if err := c.err(); err != nil {
 		return err

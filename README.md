@@ -2,7 +2,7 @@
 
 A self-hosted SMTP relay in one file: devices and programs send mail to it, and it passes the mail on through your mail service.
 
-**Early version.** It relays mail through Google, Microsoft 365, Proton Mail, Exchange or any other SMTP server. Fallback providers and rules are still to come. The sign-in with OAuth is tested against a simulated service, not yet against real Google and Microsoft accounts.
+**Early version.** It relays mail through Google, Microsoft 365, Proton Mail, Exchange or any other SMTP server. If one provider can't send, the next one helps. Rules are still to come. The sign-in with OAuth is tested against a simulated service, not yet against real Google and Microsoft accounts.
 
 ## Start
 
@@ -13,7 +13,7 @@ A self-hosted SMTP relay in one file: devices and programs send mail to it, and 
 The first start makes a `data` folder beside the program and prints a password for `admin`. Open http://localhost:8025 and sign in. Then:
 
 1. Under **Providers**, choose the service that sends your mail and follow the steps there. Then send a test email.
-2. Point a device at this computer, port 2525. Its first mail is refused for now, and the device appears on the dashboard.
+2. Point a device at this computer, port 25, 587 (STARTTLS) or 465 (TLS). Its first mail is refused for now, and the device appears on the dashboard.
 3. Approve it. From then on its mail goes out. Programs can also sign in with a user name and password, which you make under **Clients**.
 
 | Option | Meaning |
@@ -21,17 +21,21 @@ The first start makes a `data` folder beside the program and prints a password f
 | `--data-dir` | Folder for the config, key and databases (default `data` beside the program) |
 | `--config` | Config file (default `config.yaml` in the data folder) |
 | `--ui-bind` | Address of the web interface, instead of the one in the config |
-| `--smtp-bind` | Address of the listener that the first start makes (default `:2525`) |
+| `--smtp-bind` | Address of a single listener for the first start to make, instead of those on ports 25, 587 and 465 |
+
+The web interface listens on all addresses, port 8025. To keep it to this computer, set `bind` under `ui` in `config.yaml` to `127.0.0.1:8025` and restart. Until you set a certificate there or put a proxy with HTTPS in front, passwords cross the network unencrypted, so change the first one from the same computer or in a network you trust.
+
+Some systems keep ports below 1024 for administrators. The dashboard then says that a listener doesn't work. On Linux, allow it with `sudo setcap cap_net_bind_service=+ep cmdsmtp`, or choose other ports under **Listeners**.
 
 With Docker:
 
 ```sh
 docker build -t cmdsmtp .
-docker run -d --name cmdsmtp -p 127.0.0.1:8025:8025 -p 2525:2525 -v cmdsmtp:/data cmdsmtp
+docker run -d --name cmdsmtp -p 8025:8025 -p 25:25 -p 587:587 -p 465:465 -v cmdsmtp:/data cmdsmtp
 docker logs cmdsmtp   # shows the first password
 ```
 
-CMDsmtp recognizes devices by their address. Some Docker setups, such as Docker Desktop, show every device under the address of the Docker network. Don't approve that address, or everybody who reaches the port may send mail. Use `--network host` on Linux, or sign-in with a password.
+CMDsmtp recognizes devices by their address. Some Docker setups, such as Docker Desktop, show every device under the address of the Docker network. Don't approve that address, or everybody who reaches the port may send mail. Use `--network host` on Linux (and `sysctl net.ipv4.ip_unprivileged_port_start=25` on the host), or sign-in with a password.
 
 ## Sign-in with Google and Microsoft 365
 
@@ -43,7 +47,9 @@ The services send you back only to a public HTTPS address or to `localhost`. If 
 
 - A device hears "250" only after the mail is safely on the disk. If the program or the computer stops, it goes on after the next start.
 - After a temporary problem it is tried again, first after a minute, then with longer pauses, for two days.
-- If the connection breaks just as a provider takes a mail, nobody can tell whether it arrived. CMDsmtp sends it again, so in rare cases somebody gets it twice.
+- If the connection breaks just as a provider takes a mail, nobody can tell whether it arrived. CMDsmtp sends it again, so in rare cases somebody gets it twice. A failover group can forbid that.
+- With a failover group, the next provider sends when one can't be reached, refuses the sign-in, keeps putting a mail off or has reached its limit. A mailbox that doesn't exist is final.
+- An address that a provider reports as not existing goes on the suppression list for 90 days and gets no more mail. You can change that under **Settings**.
 - The content is kept for 30 days and the log for 180 days. Both can be changed under **Settings**. The content isn't encrypted on the disk; stored passwords are.
 
 ## The data folder

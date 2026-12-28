@@ -3,6 +3,7 @@ package relay
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"time"
 
@@ -17,6 +18,8 @@ type queue struct {
 	mu     sync.Mutex
 	active map[int64]int
 	rests  map[int64]rest
+	limits *meter  // of providers, in mails
+	inUse  []int64 // at the last look
 }
 
 // rest gives a provider that can't be used a pause, instead of trying it with every mail.
@@ -29,7 +32,7 @@ type rest struct {
 }
 
 func newQueue(r *Relay) *queue {
-	return &queue{r: r, signal: make(chan struct{}, 1), active: map[int64]int{}, rests: map[int64]rest{}}
+	return &queue{r: r, signal: make(chan struct{}, 1), active: map[int64]int{}, rests: map[int64]rest{}, limits: newMeter(r.attempts)}
 }
 
 func (q *queue) wake() {
@@ -73,37 +76,83 @@ func (q *queue) run(ctx, work context.Context) {
 	}
 }
 
+// look finds out which providers are in use, and which of them can't take mail now because they rest, are
+// just being tried again or have reached their limit. Having no free connection is no reason: mail waits for one.
+func (q *queue) look(ctx context.Context, s *state) (inUse, resting []int64) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	for i := range s.providers {
+		p := &s.providers[i]
+		if !p.Enabled {
+			continue
+		}
+		inUse = append(inUse, p.ID)
+		x := q.rests[p.ID]
+		if time.Now().Before(x.until) || x.reason != "" && q.active[p.ID] > 0 || q.limits.room(ctx, p.ID, providerLimits(p)...) <= 0 {
+			resting = append(resting, p.ID)
+		}
+	}
+	return
+}
+
+func providerLimits(p *store.Provider) []limit {
+	return []limit{{1, p.PerMinute}, {24 * 60, p.PerDay}}
+}
+
+// attempts counts what a provider got in the last day.
+func (r *Relay) attempts(ctx context.Context, id int64) ([]store.Minute, error) {
+	p := r.state.Load().provider(id)
+	if p == nil {
+		return nil, nil
+	}
+	return r.Mail.ProviderMinutes(ctx, p.Name)
+}
+
 func (q *queue) handOut(ctx, work context.Context, wg *sync.WaitGroup) {
 	s := q.r.state.Load()
-	var inUse []int64
-	for _, p := range s.providers {
-		if p.Enabled {
-			inUse = append(inUse, p.ID)
+	inUse, resting := q.look(ctx, s)
+	var groups []int64
+	turn := map[int64][]int64{}
+	for _, g := range s.groups {
+		groups = append(groups, g.ID)
+		if first := pick(g.Providers, inUse, resting, 0); first != 0 {
+			turn[first] = append(turn[first], g.ID)
 		}
+	}
+	failed := func(err error) {
+		if ctx.Err() == nil {
+			q.r.Log.Error("queue can't be read", "error", err)
+		}
+	}
+	if len(groups) > 0 && len(resting) > 0 || !slices.Equal(inUse, q.inUse) {
+		if err := q.r.Mail.Free(ctx, groups, inUse, resting); err != nil {
+			failed(err)
+			return
+		}
+		q.inUse = inUse
 	}
 	for i := range s.providers {
 		p := &s.providers[i]
-		q.mu.Lock()
-		free := p.MaxConnections - q.active[p.ID]
-		resting := time.Now().Before(q.rests[p.ID].until)
-		if q.active[p.ID] > 0 && q.rests[p.ID].reason != "" {
-			free = 0 // after a pause, one mail finds out whether it works again
-		} else if q.rests[p.ID].reason != "" {
-			free = min(free, 1)
-		}
-		q.mu.Unlock()
-		if !p.Enabled || resting || free <= 0 {
+		if !p.Enabled || slices.Contains(resting, p.ID) {
 			continue
 		}
-		ids, err := q.r.Mail.Take(ctx, p.ID, p.Name, p.Default, inUse, free)
+		q.mu.Lock()
+		free := min(p.MaxConnections-q.active[p.ID], q.limits.room(ctx, p.ID, providerLimits(p)...))
+		if q.rests[p.ID].reason != "" {
+			free = min(free, 1) // after a pause, one mail finds out whether it works again
+		}
+		q.mu.Unlock()
+		if free <= 0 {
+			continue
+		}
+		ids, err := q.r.Mail.Take(ctx, store.Claim{Provider: p.ID, Name: p.Name, Turn: turn[p.ID], Default: p.Default, Groups: groups, InUse: inUse, Limit: free})
 		if err != nil {
-			if ctx.Err() == nil {
-				q.r.Log.Error("queue can't be read", "error", err)
-			}
+			failed(err)
 			return
 		}
 		q.mu.Lock()
 		q.active[p.ID] += len(ids)
+		q.limits.add(p.ID, len(ids))
 		q.mu.Unlock()
 		for _, id := range ids {
 			wg.Go(func() {
@@ -135,7 +184,10 @@ func (q *queue) one(ctx context.Context, p *store.Provider, id int64) {
 	} else {
 		q.resume(p)
 	}
-	res.Wait = waitAfter(j.Tries, res.Outcome)
+	s := r.state.Load()
+	inUse, resting := q.look(keep, s)
+	settle(j, s.group(j.Group), p.ID, inUse, resting, &res, bad != nil)
+	r.suppress(keep, p, &res)
 	state, err := r.Mail.Finish(keep, j, res, message.Redact)
 	if err != nil {
 		// It stays "sending" and is taken up again at the next start.

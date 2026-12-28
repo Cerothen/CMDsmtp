@@ -153,6 +153,18 @@ func newWorld(t *testing.T) *world {
 	if err != nil {
 		t.Fatal(err)
 	}
+	ls, err := core.Listeners(ctx)
+	if err != nil || len(ls) != 3 {
+		t.Fatal("first listeners:", ls, err)
+	}
+	for _, l := range ls { // the tests make their own, on free ports
+		if err := core.DeleteListener(ctx, l.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := r.load(ctx); err != nil {
+		t.Fatal(err)
+	}
 	done := make(chan error)
 	go func() { done <- r.Run(ctx) }()
 	t.Cleanup(func() {

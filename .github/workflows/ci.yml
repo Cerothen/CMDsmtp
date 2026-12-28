@@ -58,7 +58,7 @@ jobs:
         run: |
           docker build -t cmdsmtp .
           docker run -d --name cmdsmtp cmdsmtp
-          for _ in $(seq 20); do docker exec cmdsmtp /cmdsmtp healthcheck --data-dir /data --ui-bind 0.0.0.0:8025 && exit 0; sleep 1; done
+          for _ in $(seq 20); do docker exec cmdsmtp /cmdsmtp healthcheck --data-dir /data && exit 0; sleep 1; done
           docker logs cmdsmtp; exit 1
       # Only for a run by hand: the account has little room for files. A full account doesn't fail the checks.
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

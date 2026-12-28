@@ -25,7 +25,8 @@ const (
 type directory struct {
 	all     []store.Client
 	users   map[string]*store.Client
-	nets    []clientNet // smallest networks first
+	certs   map[string]*store.Client // by fingerprint
+	nets    []clientNet              // smallest networks first
 	waiting int
 }
 
@@ -35,7 +36,7 @@ type clientNet struct {
 }
 
 func newDirectory(cs []store.Client) directory {
-	d := directory{all: cs, users: map[string]*store.Client{}}
+	d := directory{all: cs, users: map[string]*store.Client{}, certs: map[string]*store.Client{}}
 	for i := range cs {
 		c := &cs[i]
 		if c.Username != "" {
@@ -43,6 +44,9 @@ func newDirectory(cs []store.Client) directory {
 		}
 		if c.State == pending {
 			d.waiting++
+		}
+		for _, f := range c.Certificates {
+			d.certs[f] = c
 		}
 		for _, n := range c.Networks {
 			if p, err := netip.ParsePrefix(n); err == nil {
@@ -52,6 +56,15 @@ func newDirectory(cs []store.Client) directory {
 	}
 	slices.SortStableFunc(d.nets, func(a, b clientNet) int { return b.prefix.Bits() - a.prefix.Bits() })
 	return d
+}
+
+func (d *directory) byID(id int64) *store.Client {
+	for i := range d.all {
+		if d.all[i].ID == id {
+			return &d.all[i]
+		}
+	}
+	return nil
 }
 
 func (d *directory) byIP(ip netip.Addr) *store.Client {
@@ -150,7 +163,14 @@ func (r *Relay) Settle(ctx context.Context, id int64, state string) error {
 	if state == pending {
 		return nil
 	}
-	if err := r.Mail.Release(ctx, id, state == approved, GiveUp); err != nil {
+	to := store.Failed
+	if state == approved {
+		to = store.Queued
+		if c := r.state.Load().clients.byID(id); c != nil && c.Capture {
+			to = store.Captured
+		}
+	}
+	if err := r.Mail.Release(ctx, id, to, GiveUp); err != nil {
 		return err
 	}
 	r.queue.wake()

@@ -59,6 +59,9 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request, u *User) erro
 			warnings = append(warnings, warning{code, p.Name, t, p.ID})
 		}
 	}
+	if s.Relay.Settings().AutoApprove {
+		warnings = append(warnings, warning{Code: "auto_approve"})
+	}
 	if len(providers) > 0 && !s.Relay.Ready() {
 		warnings = append(warnings, warning{Code: "default_provider_off"})
 	}

@@ -139,12 +139,18 @@ func (r *Relay) listen(ctx context.Context, l store.Listener, certs []store.Cert
 			return nil, err
 		}
 		srv.TLSConfig = &tls.Config{Certificates: []tls.Certificate{*cert}, MinVersion: tls.VersionTLS12}
+		switch l.ClientCerts { // who it is, is decided by the fingerprint, not by who signed it
+		case "optional":
+			srv.TLSConfig.ClientAuth = tls.RequestClientCert
+		case "required":
+			srv.TLSConfig.ClientAuth = tls.RequireAnyClientCert
+		}
 	}
 	raw, err := net.Listen("tcp", l.Bind)
 	if err != nil {
 		return nil, err
 	}
-	ln := netutil.LimitListener(raw, l.MaxConnections)
+	ln := behindProxy(netutil.LimitListener(raw, l.MaxConnections), l.TrustedProxies)
 	if l.TLSMode == "implicit" {
 		ln = tls.NewListener(ln, srv.TLSConfig)
 	}
@@ -163,12 +169,7 @@ const selfMadeName = "Self-signed"
 func (r *Relay) certificate(ctx context.Context, l store.Listener, certs []store.Certificate) (*tls.Certificate, error) {
 	for _, c := range certs {
 		if l.CertificateID != nil && c.ID == *l.CertificateID || l.CertificateID == nil && c.SelfMade {
-			key, err := r.Box.Open(c.KeySealed, "certificates", fmt.Sprint(c.ID), "key")
-			if err != nil {
-				return nil, fmt.Errorf("certificate %s: %w", c.Name, err)
-			}
-			pair, err := tls.X509KeyPair([]byte(c.CertPEM), []byte(key.Reveal()))
-			return &pair, err
+			return r.openPair(&c)
 		}
 	}
 	certPEM, key, err := selfSigned(r.state.Load().host)
@@ -185,6 +186,28 @@ func (r *Relay) certificate(ctx context.Context, l store.Listener, certs []store
 	}
 	pair, err := tls.X509KeyPair([]byte(certPEM), []byte(key.Reveal()))
 	return &pair, err
+}
+
+func (r *Relay) openPair(c *store.Certificate) (*tls.Certificate, error) {
+	key, err := r.Box.Open(c.KeySealed, "certificates", fmt.Sprint(c.ID), "key")
+	if err != nil {
+		return nil, fmt.Errorf("certificate %s: %w", c.Name, err)
+	}
+	pair, err := tls.X509KeyPair([]byte(c.CertPEM), []byte(key.Reveal()))
+	return &pair, err
+}
+
+func (r *Relay) keyPair(ctx context.Context, id int64) (*tls.Certificate, error) {
+	cs, err := r.Core.Certificates(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for i := range cs {
+		if cs[i].ID == id {
+			return r.openPair(&cs[i])
+		}
+	}
+	return nil, errors.New("its client certificate is gone")
 }
 
 func selfSigned(host string) (certPEM string, key secret.Text, err error) {
@@ -228,6 +251,9 @@ var (
 	errTooMany    = say(454, smtp.EnhancedCode{4, 7, 0}, "Too many wrong passwords, try again later")
 	errAddress    = say(501, smtp.EnhancedCode{5, 1, 3}, "This address can't be used")
 	errLoop       = say(554, smtp.EnhancedCode{5, 4, 6}, "Mail loop: this message was here before")
+	errQuota      = say(451, smtp.EnhancedCode{4, 7, 0}, "This client has reached its limit, try again later")
+	errQuotaRcpt  = say(452, smtp.EnhancedCode{4, 5, 3}, "This client has reached its limit of recipients for now")
+	errNeedCert   = say(550, smtp.EnhancedCode{5, 7, 1}, "This certificate belongs to no client")
 	errHeldFull   = say(452, smtp.EnhancedCode{4, 3, 1}, "Too much mail of this client waits for approval")
 )
 
@@ -238,6 +264,7 @@ type session struct {
 	l        store.Listener
 	ip       netip.Addr
 	user     *store.Client // set by SMTP AUTH
+	cert     bool          // known by its certificate
 	client   *store.Client
 	from     string
 	utf8     bool
@@ -320,15 +347,22 @@ func (s *session) Mail(from string, o *smtp.MailOptions) error {
 	if s.l.TLSMode == "starttls_required" && !s.tls() {
 		return errNeedTLS
 	}
-	if s.l.AuthMode == "required" && s.user == nil {
-		return errNeedAuth
-	}
 	if from != "" && !message.ValidAddress(from) {
 		return errAddress
 	}
 	st := s.r.state.Load()
 	c := s.user
-	if c != nil {
+	known := s.byCertificate(st)
+	s.cert = c == nil && known != nil
+	switch {
+	case s.l.ClientCerts == "required" && known == nil:
+		return errNeedCert
+	case s.l.AuthMode == "required" && c == nil && known == nil:
+		return errNeedAuth
+	}
+	if s.cert {
+		c = known
+	} else if c != nil {
 		// Somebody may have changed or deleted the client since it signed in.
 		now := st.clients.users[lower(c.Username)]
 		if now == nil || now.ID != c.ID {
@@ -360,8 +394,12 @@ func (s *session) Mail(from string, o *smtp.MailOptions) error {
 			return errHeldFull
 		}
 	}
-	if st.provider(0) == nil {
+	if !st.ready() && !c.Capture {
 		return errNoProvider
+	}
+	if s.r.quotas.room(context.Background(), c.ID, clientLimits(c)...) <= 0 {
+		s.r.Log.Warn("client reached its limit", "client", c.Name)
+		return errQuota
 	}
 	s.r.seen(c, 0)
 	s.client, s.from, s.utf8 = c, from, o != nil && o.UTF8
@@ -371,6 +409,9 @@ func (s *session) Mail(from string, o *smtp.MailOptions) error {
 func (s *session) Rcpt(to string, _ *smtp.RcptOptions) error {
 	if !message.ValidAddress(to) {
 		return errAddress
+	}
+	if s.r.quotas.room(context.Background(), s.client.ID, clientLimits(s.client)...) <= len(s.to) {
+		return errQuotaRcpt
 	}
 	s.to = append(s.to, to)
 	return nil
@@ -412,14 +453,14 @@ func (s *session) accept(original []byte) error {
 	auth, state := "address", store.Queued
 	if s.user != nil {
 		auth = "password"
+	} else if s.cert {
+		auth = "certificate"
 	}
 	// The client may have been approved or denied while the mail came in.
 	c := s.client
-	for _, x := range r.state.Load().clients.all {
-		if x.ID == c.ID {
-			c = &x
-			break
-		}
+	st := r.state.Load()
+	if now := st.clients.byID(c.ID); now != nil {
+		c = now
 	}
 	switch c.State {
 	case denied:
@@ -427,14 +468,31 @@ func (s *session) accept(original []byte) error {
 	case pending:
 		state = store.Held
 	}
-	added, id := message.Added(info, message.Hop{Helo: s.conn.Hostname(), IP: s.ip.String(), Host: r.state.Load().host, Trace: r.instance, TLS: s.tls(), Auth: s.user != nil, At: at})
+	way := store.Way{State: state, GiveUp: GiveUp, Refused: map[string]string{}}
+	if g := st.defaultGroup(); g != nil {
+		way.Group = g.ID
+	}
+	if c.Capture && state == store.Queued {
+		way.State = store.Captured
+	} else {
+		for _, to := range s.to {
+			if x, ok := st.suppressedFor(to); ok {
+				way.Refused[to] = "On the suppression list: " + x.Reason
+			}
+		}
+	}
+	if !r.quotas.take(context.Background(), c.ID, len(s.to), clientLimits(c)...) {
+		return errQuota
+	}
+	added, id := message.Added(info, message.Hop{Helo: s.conn.Hostname(), IP: s.ip.String(), Host: r.state.Load().host, Trace: r.instance, TLS: s.tls(), Auth: s.user != nil || s.cert, At: at})
 	m := store.Message{ReceivedAt: at.UnixMilli(), ListenerName: s.l.Name, ClientID: c.ID, ClientName: c.Name, ClientIP: s.ip.String(), Auth: auth, Helo: clip(s.conn.Hostname()),
 		MailFrom: s.from, HeaderFrom: info.From, Subject: info.Subject, MessageID: id, Size: int64(len(original)), UTF8: s.utf8, Added: added, HasSecrets: info.Secrets}
-	if err := r.Mail.AddMessage(context.Background(), &m, original, s.to, state, 0, GiveUp); err != nil {
+	if err := r.Mail.AddMessage(context.Background(), &m, original, s.to, way); err != nil {
+		r.quotas.add(c.ID, -len(s.to))
 		r.Log.Error("mail not stored", "client", c.Name, "error", err)
 		return errLater
 	}
-	r.Log.Info("mail accepted", "id", m.ID, "client", c.Name, "from", s.from, "recipients", len(s.to), "size", m.Size, "state", state)
+	r.Log.Info("mail accepted", "id", m.ID, "client", c.Name, "from", s.from, "recipients", len(s.to), "size", m.Size, "state", way.State, "suppressed", len(way.Refused))
 	r.queue.wake()
 	r.Changed("mail")
 	return nil

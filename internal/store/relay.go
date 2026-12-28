@@ -32,8 +32,11 @@ func taken(err error) error {
 	if i := strings.IndexAny(col, ", ("); i >= 0 {
 		col = col[:i]
 	}
-	if col == "network" {
+	switch col {
+	case "network":
 		col = "networks"
+	case "fingerprint":
+		col = "certificates"
 	}
 	return &Taken{col}
 }
@@ -51,6 +54,10 @@ type Listener struct {
 	MaxRecipients  int    `json:"maxRecipients"`
 	MaxConnections int    `json:"maxConnections"`
 	TimeoutSeconds int    `json:"timeoutSeconds"`
+	// ClientCerts: none, optional or required. The certificate counts as a sign-in.
+	ClientCerts string `json:"clientCerts"`
+	// TrustedProxies are networks, separated by spaces, that must start each connection with a PROXY header.
+	TrustedProxies string `json:"trustedProxies"`
 	UpdatedAt      int64  `json:"updatedAt"`
 	Version        int64  `json:"version"`
 }
@@ -77,30 +84,41 @@ type Provider struct {
 	Username       string `json:"username"`
 	PasswordSealed []byte `json:"-"`
 	// Kind is the service, which settles where to sign in with OAuth. Auth: none, password, oauth (as a person) or oauth_app.
-	Kind           string `json:"kind"`
-	Auth           string `json:"auth"`
-	ClientID       string `json:"clientId"`
-	SecretSealed   []byte `json:"-"`
-	Tenant         string `json:"tenant"`
-	AuthURL        string `json:"authUrl"`
-	TokenURL       string `json:"tokenUrl"`
-	Scope          string `json:"scope"`
+	Kind         string `json:"kind"`
+	Auth         string `json:"auth"`
+	ClientID     string `json:"clientId"`
+	SecretSealed []byte `json:"-"`
+	Tenant       string `json:"tenant"`
+	AuthURL      string `json:"authUrl"`
+	TokenURL     string `json:"tokenUrl"`
+	Scope        string `json:"scope"`
+	// CertificateID is what CMDsmtp shows to a server that asks for a certificate.
+	CertificateID  *int64 `json:"certificateId"`
+	PerMinute      int    `json:"perMinute"`
+	PerDay         int    `json:"perDay"`
 	MaxConnections int    `json:"maxConnections"`
 	UpdatedAt      int64  `json:"updatedAt"`
 	Version        int64  `json:"version"`
 }
 
 type Client struct {
-	ID         int64            `json:"id"`
-	Name       string           `json:"name"`
-	State      string           `json:"state"`
-	Username   string           `json:"username"`
-	Networks   []string         `json:"networks"`
-	Note       string           `json:"note"`
-	Passwords  []ClientPassword `json:"passwords"`
-	LastSeenAt *int64           `json:"lastSeenAt"`
-	UpdatedAt  int64            `json:"updatedAt"`
-	Version    int64            `json:"version"`
+	ID        int64            `json:"id"`
+	Name      string           `json:"name"`
+	State     string           `json:"state"`
+	Username  string           `json:"username"`
+	Networks  []string         `json:"networks"`
+	Note      string           `json:"note"`
+	Passwords []ClientPassword `json:"passwords"`
+	// Certificates are SHA-256 fingerprints.
+	Certificates []string `json:"certificates"`
+	// Capture keeps the client's mail here instead of sending it.
+	Capture    bool   `json:"capture"`
+	PerMinute  int    `json:"perMinute"`
+	PerHour    int    `json:"perHour"`
+	PerDay     int    `json:"perDay"`
+	LastSeenAt *int64 `json:"lastSeenAt"`
+	UpdatedAt  int64  `json:"updatedAt"`
+	Version    int64  `json:"version"`
 }
 
 type ClientPassword struct {
@@ -172,17 +190,20 @@ func all[T any](ctx context.Context, d *DB, query string, scan func(func(...any)
 }
 
 func (d *DB) Listeners(ctx context.Context) ([]Listener, error) {
-	return all(ctx, d, "SELECT id, name, enabled, bind, tls_mode, auth_mode, unknown_clients, certificate_id, max_size_mb, max_recipients, max_connections, timeout_seconds, updated_at, version FROM listeners ORDER BY name",
+	return all(ctx, d, "SELECT id, name, enabled, bind, tls_mode, auth_mode, unknown_clients, certificate_id, max_size_mb, max_recipients, max_connections, timeout_seconds, client_certs, trusted_proxies, updated_at, version FROM listeners ORDER BY name",
 		func(scan func(...any) error, l *Listener) error {
-			return scan(&l.ID, &l.Name, &l.Enabled, &l.Bind, &l.TLSMode, &l.AuthMode, &l.UnknownClients, &l.CertificateID, &l.MaxSizeMB, &l.MaxRecipients, &l.MaxConnections, &l.TimeoutSeconds, &l.UpdatedAt, &l.Version)
+			return scan(&l.ID, &l.Name, &l.Enabled, &l.Bind, &l.TLSMode, &l.AuthMode, &l.UnknownClients, &l.CertificateID, &l.MaxSizeMB, &l.MaxRecipients, &l.MaxConnections, &l.TimeoutSeconds, &l.ClientCerts, &l.TrustedProxies, &l.UpdatedAt, &l.Version)
 		})
 }
 
 func (d *DB) SaveListener(ctx context.Context, l *Listener) error {
+	if l.ClientCerts == "" {
+		l.ClientCerts = "none"
+	}
 	return d.Tx(ctx, func(tx *sql.Tx) error {
 		return save(ctx, tx, "listeners", &l.ID, l.Version,
-			[]string{"name", "enabled", "bind", "tls_mode", "auth_mode", "unknown_clients", "certificate_id", "max_size_mb", "max_recipients", "max_connections", "timeout_seconds"},
-			[]any{l.Name, l.Enabled, l.Bind, l.TLSMode, l.AuthMode, l.UnknownClients, l.CertificateID, l.MaxSizeMB, l.MaxRecipients, l.MaxConnections, l.TimeoutSeconds})
+			[]string{"name", "enabled", "bind", "tls_mode", "auth_mode", "unknown_clients", "certificate_id", "max_size_mb", "max_recipients", "max_connections", "timeout_seconds", "client_certs", "trusted_proxies"},
+			[]any{l.Name, l.Enabled, l.Bind, l.TLSMode, l.AuthMode, l.UnknownClients, l.CertificateID, l.MaxSizeMB, l.MaxRecipients, l.MaxConnections, l.TimeoutSeconds, l.ClientCerts, l.TrustedProxies})
 	})
 }
 
@@ -222,9 +243,9 @@ func (d *DB) DeleteCertificate(ctx context.Context, id int64) error {
 }
 
 func (d *DB) Providers(ctx context.Context) ([]Provider, error) {
-	return all(ctx, d, "SELECT id, name, enabled, is_default, host, port, tls_mode, cert_sha256, username, password_sealed, kind, auth, client_id, secret_sealed, tenant, auth_url, token_url, scope, max_connections, updated_at, version FROM providers ORDER BY name",
+	return all(ctx, d, "SELECT id, name, enabled, is_default, host, port, tls_mode, cert_sha256, username, password_sealed, kind, auth, client_id, secret_sealed, tenant, auth_url, token_url, scope, certificate_id, per_minute, per_day, max_connections, updated_at, version FROM providers ORDER BY name",
 		func(scan func(...any) error, p *Provider) error {
-			return scan(&p.ID, &p.Name, &p.Enabled, &p.Default, &p.Host, &p.Port, &p.TLSMode, &p.CertSHA256, &p.Username, &p.PasswordSealed, &p.Kind, &p.Auth, &p.ClientID, &p.SecretSealed, &p.Tenant, &p.AuthURL, &p.TokenURL, &p.Scope, &p.MaxConnections, &p.UpdatedAt, &p.Version)
+			return scan(&p.ID, &p.Name, &p.Enabled, &p.Default, &p.Host, &p.Port, &p.TLSMode, &p.CertSHA256, &p.Username, &p.PasswordSealed, &p.Kind, &p.Auth, &p.ClientID, &p.SecretSealed, &p.Tenant, &p.AuthURL, &p.TokenURL, &p.Scope, &p.CertificateID, &p.PerMinute, &p.PerDay, &p.MaxConnections, &p.UpdatedAt, &p.Version)
 		})
 }
 
@@ -245,8 +266,8 @@ func (d *DB) SaveProvider(ctx context.Context, p *Provider, new ProviderSecrets)
 			}
 		}
 		if err := save(ctx, tx, "providers", &p.ID, p.Version,
-			[]string{"name", "enabled", "is_default", "host", "port", "tls_mode", "cert_sha256", "username", "kind", "auth", "client_id", "tenant", "auth_url", "token_url", "scope", "max_connections"},
-			[]any{p.Name, p.Enabled, p.Default, p.Host, p.Port, p.TLSMode, p.CertSHA256, p.Username, p.Kind, p.Auth, p.ClientID, p.Tenant, p.AuthURL, p.TokenURL, p.Scope, p.MaxConnections}); err != nil {
+			[]string{"name", "enabled", "is_default", "host", "port", "tls_mode", "cert_sha256", "username", "kind", "auth", "client_id", "tenant", "auth_url", "token_url", "scope", "certificate_id", "per_minute", "per_day", "max_connections"},
+			[]any{p.Name, p.Enabled, p.Default, p.Host, p.Port, p.TLSMode, p.CertSHA256, p.Username, p.Kind, p.Auth, p.ClientID, p.Tenant, p.AuthURL, p.TokenURL, p.Scope, p.CertificateID, p.PerMinute, p.PerDay, p.MaxConnections}); err != nil {
 			return err
 		}
 		oauth := p.Auth == "oauth" || p.Auth == "oauth_app"
@@ -295,10 +316,10 @@ func ensureDefault(ctx context.Context, tx *sql.Tx) error {
 }
 
 func (d *DB) Clients(ctx context.Context) ([]Client, error) {
-	out, err := all(ctx, d, "SELECT id, name, state, coalesce(username, ''), note, last_seen_at, updated_at, version FROM clients ORDER BY name",
+	out, err := all(ctx, d, "SELECT id, name, state, coalesce(username, ''), note, capture, per_minute, per_hour, per_day, last_seen_at, updated_at, version FROM clients ORDER BY name",
 		func(scan func(...any) error, c *Client) error {
-			c.Networks, c.Passwords = []string{}, []ClientPassword{}
-			return scan(&c.ID, &c.Name, &c.State, &c.Username, &c.Note, &c.LastSeenAt, &c.UpdatedAt, &c.Version)
+			c.Networks, c.Certificates, c.Passwords = []string{}, []string{}, []ClientPassword{}
+			return scan(&c.ID, &c.Name, &c.State, &c.Username, &c.Note, &c.Capture, &c.PerMinute, &c.PerHour, &c.PerDay, &c.LastSeenAt, &c.UpdatedAt, &c.Version)
 		})
 	if err != nil {
 		return nil, err
@@ -319,6 +340,16 @@ func (d *DB) Clients(ctx context.Context) ([]Client, error) {
 	for _, n := range nets {
 		if c := at[n.client]; c != nil {
 			c.Networks = append(c.Networks, n.value)
+		}
+	}
+	certs, err := all(ctx, d, "SELECT client_id, fingerprint FROM client_certificates ORDER BY fingerprint",
+		func(scan func(...any) error, n *network) error { return scan(&n.client, &n.value) })
+	if err != nil {
+		return nil, err
+	}
+	for _, n := range certs {
+		if c := at[n.client]; c != nil {
+			c.Certificates = append(c.Certificates, n.value)
 		}
 	}
 	type password struct {
@@ -347,7 +378,7 @@ func (d *DB) SaveClient(ctx context.Context, c *Client) error {
 		if c.Username != "" {
 			user = c.Username
 		}
-		if err := save(ctx, tx, "clients", &c.ID, c.Version, []string{"name", "state", "username", "note"}, []any{c.Name, c.State, user, c.Note}); err != nil {
+		if err := save(ctx, tx, "clients", &c.ID, c.Version, []string{"name", "state", "username", "note", "capture", "per_minute", "per_hour", "per_day"}, []any{c.Name, c.State, user, c.Note, c.Capture, c.PerMinute, c.PerHour, c.PerDay}); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, "DELETE FROM client_networks WHERE client_id = ?", c.ID); err != nil {
@@ -355,6 +386,14 @@ func (d *DB) SaveClient(ctx context.Context, c *Client) error {
 		}
 		for _, n := range c.Networks {
 			if _, err := tx.ExecContext(ctx, "INSERT INTO client_networks (network, client_id) VALUES (?, ?)", n, c.ID); err != nil {
+				return taken(err)
+			}
+		}
+		if _, err := tx.ExecContext(ctx, "DELETE FROM client_certificates WHERE client_id = ?", c.ID); err != nil {
+			return err
+		}
+		for _, f := range c.Certificates {
+			if _, err := tx.ExecContext(ctx, "INSERT INTO client_certificates (fingerprint, client_id) VALUES (?, ?)", f, c.ID); err != nil {
 				return taken(err)
 			}
 		}

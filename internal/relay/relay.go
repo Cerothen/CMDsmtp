@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -35,9 +36,12 @@ type Settings struct {
 	BodyDays    int    `json:"bodyDays"`
 	LogDays     int    `json:"logDays"`
 	MaxBodyMB   int    `json:"maxBodyMb"`
+	// AutoSuppress stops mail to addresses that a provider reported as not existing, for SuppressDays.
+	AutoSuppress bool `json:"autoSuppress"`
+	SuppressDays int  `json:"suppressDays"`
 }
 
-var defaults = Settings{BodyDays: 30, LogDays: 180, MaxBodyMB: 10}
+var defaults = Settings{BodyDays: 30, LogDays: 180, MaxBodyMB: 10, AutoSuppress: true, SuppressDays: 90}
 
 type Options struct {
 	Core, Mail *store.DB
@@ -46,7 +50,7 @@ type Options struct {
 	Limiter    *guard.Limiter
 	// Changed tells open pages what to fetch again.
 	Changed func(kind string)
-	// FirstListener is the address of the listener that the first start makes.
+	// FirstListener is the address of the only listener that the first start makes. Empty: the usual ports.
 	FirstListener string
 }
 
@@ -60,15 +64,18 @@ type Relay struct {
 	status   map[int64]string // listener: what is wrong, "" if it works
 	queue    *queue
 	tokens   *tokens
+	quotas   *meter // of clients, in recipients
 }
 
 // state is everything that sessions and workers read. A change makes a new one.
 type state struct {
-	settings  Settings
-	host      string
-	listeners map[int64]store.Listener
-	providers []store.Provider
-	clients   directory
+	settings   Settings
+	host       string
+	listeners  map[int64]store.Listener
+	providers  []store.Provider
+	clients    directory
+	groups     []store.Group
+	suppressed map[string]store.Suppression
 }
 
 func New(ctx context.Context, o Options) (*Relay, error) {
@@ -89,23 +96,37 @@ func New(ctx context.Context, o Options) (*Relay, error) {
 	}
 	r.queue = newQueue(r)
 	r.tokens = newTokens(r)
+	r.quotas = newMeter(o.Mail.ClientMinutes)
 	if err := r.load(ctx); err != nil {
 		return nil, err
 	}
 	return r, nil
 }
 
-// seed makes the first listener, once: also somebody who deleted it keeps none.
+// usual are the ports where mail programs and devices look for a mail server.
+var usual = []store.Listener{
+	{Name: "SMTP", Bind: ":25", TLSMode: "starttls"},
+	{Name: "Submission", Bind: ":587", TLSMode: "starttls_required"},
+	{Name: "Submission over TLS", Bind: ":465", TLSMode: "implicit"},
+}
+
+// seed makes the first listeners, once: also somebody who deleted them keeps none.
 func (r *Relay) seed(ctx context.Context) error {
 	done, err := r.Core.Meta(ctx, seededKey)
-	if err != nil || done != nil || r.FirstListener == "" {
+	if err != nil || done != nil {
 		return err
 	}
-	l := store.Listener{Name: "Main", Enabled: true, Bind: r.FirstListener, TLSMode: "starttls", AuthMode: "optional", UnknownClients: "refuse",
-		MaxSizeMB: 25, MaxRecipients: 100, MaxConnections: 50, TimeoutSeconds: 300}
-	var t *store.Taken
-	if err := r.Core.SaveListener(ctx, &l); err != nil && !errors.As(err, &t) {
-		return err
+	first := usual
+	if r.FirstListener != "" {
+		first = []store.Listener{{Name: "Main", Bind: r.FirstListener, TLSMode: "starttls"}}
+	}
+	for _, l := range first {
+		l.Enabled, l.AuthMode, l.UnknownClients = true, "optional", "refuse"
+		l.MaxSizeMB, l.MaxRecipients, l.MaxConnections, l.TimeoutSeconds = 25, 100, 50, 300
+		var t *store.Taken
+		if err := r.Core.SaveListener(ctx, &l); err != nil && !errors.As(err, &t) {
+			return err
+		}
 	}
 	return r.Core.SetMeta(ctx, seededKey, []byte("1"))
 }
@@ -139,6 +160,17 @@ func (r *Relay) load(ctx context.Context) error {
 	if s.providers, err = r.Core.Providers(ctx); err != nil {
 		return err
 	}
+	if s.groups, err = r.Core.Groups(ctx); err != nil {
+		return err
+	}
+	list, err := r.Core.Suppressions(ctx)
+	if err != nil {
+		return err
+	}
+	s.suppressed = make(map[string]store.Suppression, len(list))
+	for _, x := range list {
+		s.suppressed[x.Address] = x
+	}
 	cs, err := r.Core.Clients(ctx)
 	if err != nil {
 		return err
@@ -162,12 +194,21 @@ func (r *Relay) Reload(ctx context.Context) error {
 
 // Run works until ctx ends, then stops taking mail in, finishes what is being sent and returns.
 func (r *Relay) Run(ctx context.Context) error {
-	n, err := r.Mail.Recover(ctx)
+	var never, same []int64
+	for _, g := range r.state.Load().groups {
+		switch g.Uncertain {
+		case "never":
+			never = append(never, g.ID)
+		case "same":
+			same = append(same, g.ID)
+		}
+	}
+	n, err := r.Mail.Recover(ctx, never, same)
 	if err != nil {
 		return fmt.Errorf("queue: %w", err)
 	}
 	if n > 0 {
-		r.Log.Warn("mail was being sent when the program ended; it is sent again", "messages", n)
+		r.Log.Warn("mail was being sent when the program ended; it is sent again unless its group forbids that", "messages", n)
 	}
 	r.reload.Lock()
 	r.applyListeners(ctx)
@@ -214,6 +255,9 @@ func (r *Relay) Tidy(ctx context.Context) error {
 	if err := r.Mail.ExpireHeld(ctx, time.Now().Add(-heldFor).UnixMilli()); err != nil {
 		return err
 	}
+	if err := r.Core.ExpireSuppressions(ctx); err != nil {
+		return err
+	}
 	n, err := r.Mail.Prune(ctx, ago(s.BodyDays), ago(s.LogDays), int64(s.MaxBodyMB)<<20)
 	if n > 0 {
 		r.Log.Info("old mail deleted", "rows", n)
@@ -246,4 +290,21 @@ func (s *state) provider(id int64) *store.Provider {
 }
 
 // Ready says whether there is a provider to send with.
-func (r *Relay) Ready() bool { return r.state.Load().provider(0) != nil }
+func (r *Relay) Ready() bool { return r.state.Load().ready() }
+
+// defaultGroup is the chain that all mail goes through, or nil.
+func (s *state) defaultGroup() *store.Group {
+	for i := range s.groups {
+		if s.groups[i].Default {
+			return &s.groups[i]
+		}
+	}
+	return nil
+}
+
+func (s *state) ready() bool {
+	if g := s.defaultGroup(); g != nil {
+		return slices.ContainsFunc(g.Providers, func(id int64) bool { return s.provider(id) != nil })
+	}
+	return s.provider(0) != nil
+}

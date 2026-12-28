@@ -29,7 +29,7 @@ type Options struct {
 	DataDir    string
 	ConfigPath string // empty: config.yaml in the data directory
 	UIBind     string // empty: as in the config
-	SMTPBind   string // where the first start listens for mail
+	SMTPBind   string // where the first start listens for mail, instead of the usual ports
 	Version    string
 	Stderr     io.Writer
 	// Ready is called with the address of the web interface once it answers.
