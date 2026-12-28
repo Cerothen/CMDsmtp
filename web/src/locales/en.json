@@ -1,0 +1,41 @@
+{
+  "app": "CMDsmtp",
+  "page": { "dashboard": "Dashboard", "audit": "Audit log" },
+  "group": { "reports": "Reports" },
+  "common": { "cancel": "Cancel", "save": "Save", "edit": "Edit", "delete": "Delete", "back": "Back", "whatIsThis": "What is this?", "close": "Close", "help": "Help", "menu": "Menu", "account": "Account", "notFound": "Page not found", "retry": "Try again", "csv": "CSV", "rows": "Rows per page", "previous": "Previous page", "next": "Next page", "first": "First page", "last": "Last page", "of": "{{from}} to {{to}} of {{total}}" },
+  "confirm": { "alsoAffects": "This also affects", "type": "Type to confirm:", "confirm": "Confirm" },
+  "editor": { "discardTitle": "Discard changes?", "discardText": "You have unsaved changes. They will be lost.", "discard": "Discard changes" },
+  "table": { "more": "More actions", "selected": "{{n}} selected", "clear": "Clear", "clearAll": "Clear all", "clearSelection": "Clear selection", "select": "Select" },
+  "signIn": {
+    "title": "Sign in", "name": "Name", "password": "Password", "submit": "Sign in",
+    "hint": "After the first start, the password is in initial-password.txt in the data folder."
+  },
+  "password": {
+    "title": "Change password", "first": "Choose a password", "firstHint": "This replaces the one that CMDsmtp made at its first start.",
+    "current": "Current password", "new": "New password", "newHint": "At least 12 characters. A few unrelated words work well.", "repeat": "New password again",
+    "submit": "Change password", "done": "Password changed", "mismatch": "Type the same password in both fields.", "signOut": "Sign out"
+  },
+  "account": { "theme": "Theme", "password": "Change password", "signOut": "Sign out" },
+  "warning": {
+    "title": "Needs your attention",
+    "key_not_backed_up": "Copy the master key to a safe place",
+    "key_not_backed_up_text": "Without {{file}}, the provider passwords and sign-ins you store here can't be recovered.",
+    "key_done": "I have a copy",
+    "no_tls": "This connection isn't encrypted",
+    "no_tls_text": "Other devices can reach this page over plain HTTP, so passwords can be read on the way. Set a certificate in config.yaml or put a proxy with HTTPS in front."
+  },
+  "dashboard": { "system": "System", "version": "Version", "running": "Running since", "core": "Settings database", "mail": "Mail database", "recent": "Recent activity", "all": "Open audit log" },
+  "audit": {
+    "time": "Time", "actor": "Who", "ip": "From", "action": "Action", "summary": "What happened", "search": "Search", "searchHint": "Name, address or text", "any": "Any",
+    "actions": { "session.start": "Sign-in", "session.end": "Sign-out", "session.refused": "Refused sign-in", "password.change": "Password change", "password.reset": "Password reset", "key.backed_up": "Key backup" }
+  },
+  "help": {
+    "dashboard": ["Warnings at the top need something from you. Each one says how to settle it.", "System shows which version runs, since when, and how much space the two databases take. The mail database holds messages and the queue; the settings database holds everything else."],
+    "audit": ["Every sign-in and every change made here or on the command line is listed, newest first. Passwords and keys are never part of an entry.", "CSV saves all entries that fit the filters, not just this page."]
+  },
+  "error": {
+    "offline": "CMDsmtp doesn't answer. Check that it is running.", "internal": "Something went wrong. The log says more.", "wrong_password": "The name or the password is wrong.", "too_many_attempts": "Too many wrong passwords. Wait a little and try again.", "cross_origin": "This request came from another website.", "other": "That didn't work.",
+    "field": { "new.too_short": "Use at least 12 characters.", "new.too_long": "Use at most 256 characters.", "new.same": "Choose a password that differs from the current one.", "current.wrong": "This isn't your current password." }
+  },
+  "empty": "Nothing here yet."
+}

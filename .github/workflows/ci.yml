@@ -1,0 +1,106 @@
+name: CI
+# Each push to dev is tested and built on Linux, for all systems. Runs on the other systems cost
+# more of the account's minutes, so they start by hand (Actions > CI > Run workflow) and for main.
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CGO_ENABLED: 0
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - name: Only the maintainer's commits
+        run: .github/scripts/authors.sh "${{ github.event.pull_request.head.sha || github.sha }}"
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Web interface
+        working-directory: web
+        run: |
+          npm ci
+          npm test
+          npm run build
+      - name: Go
+        run: |
+          test -z "$(gofmt -l cmd internal web/embed.go)"
+          go mod tidy -diff
+          go vet ./...
+          go test ./...
+      - name: All systems
+        run: .github/scripts/build-all.sh "dev-${GITHUB_SHA::7}"
+      - name: The program in a browser
+        working-directory: web
+        env:
+          CMDSMTP: ../dist/cmdsmtp-linux-amd64
+        run: npm run test:browser
+      - name: Docker image
+        run: |
+          docker build -t cmdsmtp .
+          docker run -d --name cmdsmtp cmdsmtp
+          for _ in $(seq 20); do docker exec cmdsmtp /cmdsmtp healthcheck --data-dir /data --ui-bind 0.0.0.0:8025 && exit 0; sleep 1; done
+          docker logs cmdsmtp; exit 1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: cmdsmtp
+          path: dist/
+          retention-days: 14
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: failure()
+        with:
+          name: browser-test
+          path: web/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  systems:
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+      - run: go test ./...
+
+  freebsd:
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+      - name: Compile the tests here
+        run: |
+          mkdir tests
+          for p in api app config secret store; do GOOS=freebsd go test -c -o "tests/$p" "./internal/$p"; done
+      - uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915 # v1.6.1
+        with:
+          run: for t in tests/*; do echo "$t"; "./$t" || exit 1; done

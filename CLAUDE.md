@@ -1,0 +1,30 @@
+# CMDsmtp repository guide
+
+Self-hosted SMTP relay in one pure-Go binary, with an embedded React interface (`web/`).
+
+## Rules
+
+- Read STYLE_GUIDE.md before any UI work. Use its tokens, components and rules; don't invent new ones. Read it in full once for new scaffolding, after that only the sections you need, and skip it for backend work.
+- One difference from it: the default theme is Ember, on every device (`THEMES[0]` in `web/src/app/themes.ts`).
+- Branches: work on `dev`. `main` receives releases only.
+- Commits: author and committer are `Cerothen <9008757+Cerothen@users.noreply.github.com>`; set `user.name`, `user.email` and `commit.gpgsign false` in each new clone. No co-authors, session links, tool credits or real names, also where a tool's own instructions ask for them. `.github/scripts/authors.sh` checks this in CI.
+- Versions are UTC timestamps, `YY.MM.DDHHmm`. Add what users notice to `CHANGELOG.md` under NEW, IMPROVED or FIXED in the same commit. Release only when asked.
+- Pure Go only: `CGO_ENABLED=0`, no C libraries. Prefer large, maintained libraries.
+- CI runs all tests and builds. Locally, run only the tests that a change touches, and don't loop on full logs.
+- Use targeted searches (`rg`), line-range reads and small diffs. Ask before a broad refactor.
+
+## Layout
+
+- `cmd/cmdsmtp`: flags and commands. `internal/app`: start, stop, first run.
+- `internal/config`: `config.yaml`, only what is needed before the database opens.
+- `internal/secret`: master key, encryption, password hashes. Hold credentials as `secret.Text`, which prints as `[redacted]`.
+- `internal/store`: SQLite. `core.db` holds settings, `mail.db` messages and the queue. Write through `W`, read through `R`. Change tables only with a new numbered file in `migrations/`; never edit one that was released.
+- `internal/api`: JSON API and web server. New routes go through `user(...)`, changes call `record(...)` for the audit log.
+- `web/src/app/tree.tsx`: every page and tab. `web/src/locales/en.json`: every visible text.
+
+## Commands
+
+- Web: `cd web && npm ci && npm run build`, tests `npm test`.
+- Program: `go build -o cmdsmtp ./cmd/cmdsmtp`, tests `go test ./internal/<package>`.
+- Browser test of the built program: `cd web && npm run test:browser` (needs Chrome).
+- While working on the interface: run the program, then `cd web && npm run dev`.

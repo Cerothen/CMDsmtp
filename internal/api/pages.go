@@ -1,0 +1,100 @@
+package api
+
+import (
+	"encoding/csv"
+	"net/http"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/Cerothen/CMDsmtp/internal/store"
+)
+
+type warning struct {
+	Code string `json:"code"`
+}
+
+const keyBackupSetting = "master_key_backed_up"
+
+func (s *Server) dashboard(w http.ResponseWriter, r *http.Request, u *User) error {
+	var backedUp int64
+	if err := s.Core.Setting(r.Context(), keyBackupSetting, &backedUp); err != nil {
+		return err
+	}
+	warnings := []warning{}
+	if backedUp == 0 {
+		warnings = append(warnings, warning{"key_not_backed_up"})
+	}
+	if !s.Config.UI.Loopback() && !s.https(r) {
+		warnings = append(warnings, warning{"no_tls"})
+	}
+	recent, _, err := s.Core.Audit(r.Context(), store.AuditQuery{Limit: 5})
+	if err != nil {
+		return err
+	}
+	return reply(w, http.StatusOK, map[string]any{
+		"warnings":  warnings,
+		"masterKey": s.Config.MasterKey(),
+		"version":   s.Version,
+		"startedAt": s.started.UnixMilli(),
+		"sizes":     map[string]int64{"core": s.Core.Size(), "mail": s.Mail.Size()},
+		"recent":    recent,
+	})
+}
+
+// keyBackup notes that somebody has put a copy of the master key in a safe place.
+func (s *Server) keyBackup(w http.ResponseWriter, r *http.Request, u *User) error {
+	if err := s.Core.SetSetting(r.Context(), keyBackupSetting, time.Now().UnixMilli()); err != nil {
+		return err
+	}
+	s.record(r, u.Name, "key.backed_up", "Confirmed a copy of the master key", nil)
+	return done(w)
+}
+
+var pageSizes = []int{10, 25, 50, 100, 250}
+
+func auditQuery(r *http.Request) store.AuditQuery {
+	v := r.URL.Query()
+	num := func(k string) int64 { n, _ := strconv.ParseInt(v.Get(k), 10, 64); return n }
+	return store.AuditQuery{Action: v.Get("action"), Text: v.Get("text"), From: num("from"), To: num("to"), Sort: v.Get("sort"), Asc: v.Get("dir") == "asc"}
+}
+
+func (s *Server) audit(w http.ResponseWriter, r *http.Request, u *User) error {
+	q := auditQuery(r)
+	q.Limit, _ = strconv.Atoi(r.URL.Query().Get("size"))
+	if !slices.Contains(pageSizes, q.Limit) {
+		q.Limit = 25
+	}
+	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+	q.Offset = min(max(page, 1)-1, 1_000_000) * q.Limit
+	rows, total, err := s.Core.Audit(r.Context(), q)
+	if err != nil {
+		return err
+	}
+	return reply(w, http.StatusOK, map[string]any{"rows": rows, "total": total})
+}
+
+func (s *Server) auditCSV(w http.ResponseWriter, r *http.Request, u *User) error {
+	rows, _, err := s.Core.Audit(r.Context(), auditQuery(r))
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	w.Header().Set("Content-Disposition", `attachment; filename="audit-log.csv"`)
+	c := csv.NewWriter(w)
+	c.Write([]string{"time", "actor", "ip", "action", "summary"})
+	for _, e := range rows {
+		c.Write([]string{time.UnixMilli(e.At).UTC().Format(time.RFC3339), cell(e.Actor), e.IP, e.Action, cell(e.Summary)})
+	}
+	c.Flush()
+	return nil
+}
+
+// cell keeps a spreadsheet from running text that somebody typed as a formula.
+func cell(s string) string {
+	if s != "" && strings.ContainsRune("=+-@\t\r", rune(s[0])) {
+		return "'" + s
+	}
+	return s
+}

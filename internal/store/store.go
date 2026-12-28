@@ -1,0 +1,139 @@
+// Package store opens the SQLite databases: core.db for settings, mail.db for messages and the queue.
+package store
+
+import (
+	"context"
+	"database/sql"
+	"embed"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+
+	_ "modernc.org/sqlite"
+)
+
+//go:embed migrations
+var migrations embed.FS
+
+// DB is one database: a single connection for writing and several for reading.
+type DB struct {
+	W, R *sql.DB
+	Path string
+}
+
+const (
+	CoreFile = "core.db"
+	MailFile = "mail.db"
+)
+
+// Open opens or creates a database and brings its tables up to date. kind is "core" or "mail".
+func Open(ctx context.Context, path, kind string) (*DB, error) {
+	// SQLite gives its own files the rights of the database, so that one is made first.
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	f.Close()
+
+	const base = "?_txlock=immediate&_pragma=busy_timeout(10000)&_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=synchronous(FULL)&_pragma=journal_size_limit(67108864)"
+	w, err := sql.Open("sqlite", path+base)
+	if err != nil {
+		return nil, err
+	}
+	w.SetMaxOpenConns(1)
+	if err := migrate(ctx, w, path, kind); err != nil {
+		w.Close()
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	r, err := sql.Open("sqlite", path+"?_pragma=busy_timeout(10000)&_pragma=query_only(1)")
+	if err != nil {
+		w.Close()
+		return nil, err
+	}
+	r.SetMaxOpenConns(4)
+	return &DB{W: w, R: r, Path: path}, nil
+}
+
+// Close moves everything from the write-ahead log into the database.
+func (d *DB) Close() error {
+	err := d.R.Close()
+	_, e := d.W.Exec("PRAGMA wal_checkpoint(TRUNCATE)")
+	return errors.Join(err, e, d.W.Close())
+}
+
+// Size is the space on disk, with the write-ahead log.
+func (d *DB) Size() int64 {
+	var n int64
+	for _, p := range []string{d.Path, d.Path + "-wal"} {
+		if st, err := os.Stat(p); err == nil {
+			n += st.Size()
+		}
+	}
+	return n
+}
+
+// Tx runs f in a transaction for writing.
+func (d *DB) Tx(ctx context.Context, f func(*sql.Tx) error) error {
+	tx, err := d.W.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := f(tx); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func migrate(ctx context.Context, db *sql.DB, path, kind string) error {
+	files, err := fs.Glob(migrations, "migrations/"+kind+"/*.sql")
+	if err != nil || len(files) == 0 {
+		return fmt.Errorf("no migrations for %q", kind)
+	}
+	var have int
+	if err := db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&have); err != nil {
+		return err
+	}
+	if have > len(files) {
+		return fmt.Errorf("the database was made by a newer version of CMDsmtp (step %d, this one knows %d)", have, len(files))
+	}
+	if have > 0 && have < len(files) && kind == "core" {
+		copyTo := fmt.Sprintf("%s.before-step-%d", path, have+1)
+		if _, err := os.Stat(copyTo); errors.Is(err, os.ErrNotExist) {
+			if err := SnapshotTo(ctx, db, copyTo); err != nil {
+				return fmt.Errorf("copy before the update: %w", err)
+			}
+		}
+	}
+	for i := have; i < len(files); i++ {
+		text, err := migrations.ReadFile(files[i])
+		if err != nil {
+			return err
+		}
+		tx, err := db.BeginTx(ctx, nil)
+		if err != nil {
+			return err
+		}
+		_, err = tx.ExecContext(ctx, string(text)+fmt.Sprintf("\n;PRAGMA user_version = %d;", i+1))
+		if err == nil {
+			err = tx.Commit()
+		} else {
+			tx.Rollback()
+		}
+		if err != nil {
+			return fmt.Errorf("step %s: %w", strings.TrimSuffix(filepath.Base(files[i]), ".sql"), err)
+		}
+	}
+	return nil
+}
+
+// SnapshotTo writes a consistent copy of a database in use. The target must not exist.
+func SnapshotTo(ctx context.Context, db *sql.DB, target string) error {
+	if _, err := db.ExecContext(ctx, "VACUUM INTO ?", target); err != nil {
+		return err
+	}
+	return os.Chmod(target, 0o600)
+}
