@@ -101,6 +101,14 @@ func (r *Relay) prepare(st *state, original []byte, env rules.Envelope, hop mess
 			b, _ := json.Marshal(record{x.Edits, x.Notes})
 			w.Edits = string(b)
 		}
+		content := x.Content
+		if content == nil {
+			content = original
+		}
+		var err error
+		if w.Signature, err = st.signature(content, p.added); err != nil {
+			r.Log.Error("mail not signed", "error", err) // better without a signature than not at all
+		}
 		p.ways = append(p.ways, w)
 	}
 	return p
@@ -163,7 +171,7 @@ func (r *Relay) Try(x Sample) ([]Outcome, error) {
 		if content == nil {
 			content = x.Original
 		}
-		o := Outcome{To: w.To, Route: w.Route, State: w.State, MailFrom: w.MailFrom, Refused: w.Refused, Edits: w.parcel.Edits, Notes: slices.Clone(w.parcel.Notes), Bytes: message.Outgoing(content, p.added)}
+		o := Outcome{To: w.To, Route: w.Route, State: w.State, MailFrom: w.MailFrom, Refused: w.Refused, Edits: w.parcel.Edits, Notes: slices.Clone(w.parcel.Notes), Bytes: message.Outgoing(content, w.Signature+p.added)}
 		if w.State != store.Captured {
 			first := st.provider(w.Provider)
 			if first == nil {

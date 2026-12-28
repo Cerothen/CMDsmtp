@@ -8,7 +8,7 @@ Self-hosted SMTP relay in one pure-Go binary, with an embedded React interface (
 - One difference from it: the default theme is Ember, on every device (`THEMES[0]` in `web/src/app/themes.ts`).
 - Branches: work on `dev`. `main` receives releases only.
 - Commits: author and committer are `Cerothen <9008757+Cerothen@users.noreply.github.com>`; set `user.name`, `user.email` and `commit.gpgsign false` in each new clone. No co-authors, session links, tool credits or real names, also where a tool's own instructions ask for them. `.github/scripts/authors.sh` checks this in CI.
-- Versions are UTC timestamps, `YY.MM.DDHHmm`. Add what users notice to `CHANGELOG.md` under NEW, IMPROVED or FIXED in the same commit. Release only when asked.
+- Versions are UTC timestamps, `YY.MM.DDHHmm`. For a release, that replaces "Unreleased" in `CHANGELOG.md` on `main`, then the workflow Release makes a draft. Add what users notice to `CHANGELOG.md` under NEW, IMPROVED or FIXED in the same commit. Release only when asked.
 - Pure Go only: `CGO_ENABLED=0`, no C libraries. Prefer large, maintained libraries.
 - CI runs all tests and builds. Locally, run only the tests that a change touches, and don't loop on full logs.
 - Use targeted searches (`rg`), line-range reads and small diffs. Ask before a broad refactor.
@@ -28,6 +28,8 @@ Self-hosted SMTP relay in one pure-Go binary, with an embedded React interface (
 - `internal/api/content.go`: everything that shows a mail's content goes through `readMail`, which hides secrets and writes the audit log. HTML is cleaned in `web/src/lib/mailHtml.ts` and again held back by the policy in `showFrame`; `web/e2e/rules.spec.ts` tests both with hostile mail.
 - OAuth is in `internal/relay/oauth.go`; `serviceOf` is the one place with the addresses and permissions of each service. Presets and setup steps are in `web/src/pages/Providers.tsx`.
 - `internal/relay/notify.go`: notifications; `notify` groups repeats. `internal/store/stats.go`: counters by hour, written in the same transaction as the mail.
+- `internal/service`: installs CMDsmtp as a service. The systemd unit is in `service.go`; after a change, test it on a system with systemd.
+- `internal/relay/acme.go` fetches certificates, `dkim.go` signs. A signature is stored with its delivery and goes on top of the added lines. `internal/neighbor` finds MAC addresses in the system's table, with one file for each system.
 - `internal/backup`: writes and restores backups. A new table or file that has to survive a move must be covered by `TestBackupOnAnotherComputer`.
 - `internal/api/access.go`: roles, API tokens and single sign-on. `internal/api`: JSON API and web server. New routes go through `user(permission, ...)` with the smallest permission that fits, changes call `record(...)` for the audit log. `relay.go` holds everything about relaying.
 - `web/src/app/tree.tsx`: every page and tab. `web/src/locales/en.json`: every visible text.
@@ -38,4 +40,5 @@ Self-hosted SMTP relay in one pure-Go binary, with an embedded React interface (
 - Program: `go build -o cmdsmtp ./cmd/cmdsmtp`, tests `go test ./internal/<package>`.
 - Kill test (1,000 mails while the program is killed again and again): `go test -run Killed -v ./cmd/cmdsmtp`. Run it after changes to the queue.
 - Browser test of the built program: `cd web && npm run test:browser` (needs Chrome).
+- `web/e2e/pages.spec.ts` opens every page and window, wide and on a phone, and checks names, contrast (all themes) and width. Add new pages to its list.
 - While working on the interface: run the program, then `cd web && npm run dev`.

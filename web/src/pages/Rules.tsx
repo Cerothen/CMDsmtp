@@ -56,7 +56,7 @@ function RuleList<T extends Route | Transform>({ kind, editor: name, result }: {
         content: (
           <Group gap="sm" wrap="nowrap">
             <Switch size="sm" aria-label={t('rules.enable', { name: r.name })} checked={r.enabled} onChange={() => toggle(r)} />
-            <Stack gap={0} style={{ flex: 1, minWidth: 0, cursor: 'pointer' }} role="button" tabIndex={0} aria-label={t('rules.open', { name: r.name })} onClick={() => editor.open(name, String(r.id))} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); editor.open(name, String(r.id)); } }}>
+            <Stack gap={0} style={{ flex: 1, minWidth: 0, cursor: 'pointer' }} role="button" tabIndex={0} onClick={() => editor.open(name, String(r.id))} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); editor.open(name, String(r.id)); } }}>
               <Text size="sm" fw={600} truncate c={r.enabled ? undefined : 'dimmed'}>{r.name}</Text>
               <Text size="xs" c="dimmed" lineClamp={2}>{describe(r.conditions)}</Text>
               <Text size="xs" lineClamp={2}>{result(r)}</Text>

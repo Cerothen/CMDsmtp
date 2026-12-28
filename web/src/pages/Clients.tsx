@@ -58,6 +58,13 @@ const PEM = /-----BEGIN CERTIFICATE-----[^-]+-----END CERTIFICATE-----/g;
 /** Whole certificates, or one fingerprint in each line. */
 const prints = (text: string) => [...(text.match(PEM) ?? []), ...text.replace(PEM, '').split('\n').map((x) => x.trim()).filter(Boolean)];
 
+/** A network of the internet that is too large for one owner's devices. The dashboard warns by the same rule. */
+export function wide(n: string) {
+  const [ip, size] = n.trim().split('/'), bits = Number(size ?? 128);
+  if (ip.includes(':')) return bits < 32 && !(bits >= 8 && /^f[cd]/i.test(ip));
+  return bits < 16 && !(bits >= 8 && /^(10\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.)/.test(ip));
+}
+
 /** A single address needs no "/32". */
 const short = (n: string) => n.replace(n.includes(':') ? /\/128$/ : /\/32$/, '');
 
@@ -69,17 +76,26 @@ function ClientEditor(p: EditorProps) {
 registerEditor('client', ClientEditor);
 
 function ClientForm({ row, onClose, onSaved }: EditorProps & { row?: Client }) {
-  const { d, set, error, save, dirty } = useForm({ name: row?.name ?? '', state: row?.state ?? 'approved', username: row?.username ?? '', networks: row?.networks.map(short) ?? [], certificates: row?.certificates ?? [], certText: row?.certificates.join('\n') ?? '', capture: row?.capture ?? false, perMinute: row?.perMinute ?? 0, perHour: row?.perHour ?? 0, perDay: row?.perDay ?? 0, note: row?.note ?? '', version: row?.version ?? 0 });
-  const submit = () => save.mutate(() => api(row ? 'PUT' : 'POST', row ? `/clients/${row.id}` : '/clients', { ...d, certText: undefined }), { onSuccess: (r) => { onSaved?.(String(r.id)); onClose(); } });
+  const { d, set, error, save, dirty } = useForm({ name: row?.name ?? '', state: row?.state ?? 'approved', username: row?.username ?? '', networks: row?.networks.map(short) ?? [], certificates: row?.certificates ?? [], certText: row?.certificates.join('\n') ?? '', macs: row?.macs ?? [], capture: row?.capture ?? false, perMinute: row?.perMinute ?? 0, perHour: row?.perHour ?? 0, perDay: row?.perDay ?? 0, note: row?.note ?? '', version: row?.version ?? 0 });
+  const confirm = useConfirm();
+  const submit = async () => {
+    const open = d.networks.filter((n) => wide(n) && !(row?.state === 'approved' && row.networks.map(short).includes(n)));
+    if (d.state === 'approved' && open.length && !(await confirm({ title: t('clients.openTitle'), body: t('clients.openText'), list: open, listTitle: t('clients.openList'), confirmLabel: t('common.save'), danger: true, typed: t('clients.openWord') }))) return;
+    save.mutate(() => api(row ? 'PUT' : 'POST', row ? `/clients/${row.id}` : '/clients', { ...d, certText: undefined }), { onSuccess: (r) => { onSaved?.(String(r.id)); onClose(); } });
+  };
   const number = (key: 'perMinute' | 'perHour' | 'perDay') => <NumberInput label={t(`clients.${key}`)} min={0} max={10_000_000} allowDecimal={false} value={d[key]} error={error(key)} onChange={(v) => set({ [key]: Number(v) })} />;
   return (
-    <EditorWindow title={d.name || t('clients.new')} dirty={dirty} saving={save.isPending} onSave={submit}>
+    <EditorWindow title={d.name || t('clients.new')} dirty={dirty} saving={save.isPending} onSave={() => void submit()}>
       <Stack gap="sm">
         <TextInput label={t('common.name')} required data-autofocus maxLength={100} value={d.name} error={error('name')} onChange={(e) => set({ name: e.currentTarget.value })} />
         <Input.Wrapper label={t('clients.state')} labelElement="div">
           <div><SegmentedControl aria-label={t('clients.state')} data={(['approved', 'denied', ...(row?.state === 'pending' ? ['pending' as const] : [])] as const).map((value) => ({ value, label: t(`clients.states.${value}`) }))} value={d.state} onChange={(v) => set({ state: v as Client['state'] })} /></div>
         </Input.Wrapper>
         <TagsInput label={t('clients.networks')} description={t('clients.networksHint')} inputWrapperOrder={['label', 'input', 'description', 'error']} placeholder={d.networks.length ? undefined : t('clients.networksAdd')} splitChars={[',', ' ', ';']} value={d.networks} error={error('networks')} onChange={(networks) => set({ networks })} />
+        <div>
+          <TagsInput {...info(t('clients.macs'), t('clients.macsHint'))} splitChars={[',', ' ', ';']} value={d.macs} error={error('macs')} onChange={(macs) => set({ macs })} />
+          {row?.near && !d.macs.includes(row.near) && <Group gap="xs" mt={4}><Text size="xs" c="dimmed">{t('clients.near', { mac: row.near })}</Text><Button size="compact-xs" variant="subtle" onClick={() => set({ macs: [...d.macs, row.near] })}>{t('clients.useMac')}</Button></Group>}
+        </div>
         <TextInput label={t('clients.user')} autoComplete="off" description={t('clients.userHint')} inputWrapperOrder={['label', 'input', 'description', 'error']} maxLength={100} value={d.username} error={error('username')} onChange={(e) => set({ username: e.currentTarget.value })} />
         {row?.username && <Passwords client={row} />}
         <Textarea {...info(t('clients.certificates'), t('clients.certificatesHint'))} autosize minRows={1} maxRows={6} spellCheck={false} value={d.certText} error={error('certificates')} onChange={(e) => set({ certText: e.currentTarget.value, certificates: prints(e.currentTarget.value) })} />

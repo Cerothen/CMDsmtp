@@ -26,7 +26,8 @@ type directory struct {
 	all     []store.Client
 	users   map[string]*store.Client
 	certs   map[string]*store.Client // by fingerprint
-	nets    []clientNet              // smallest networks first
+	macs    map[string]*store.Client
+	nets    []clientNet // smallest networks first
 	waiting int
 }
 
@@ -36,7 +37,7 @@ type clientNet struct {
 }
 
 func newDirectory(cs []store.Client) directory {
-	d := directory{all: cs, users: map[string]*store.Client{}, certs: map[string]*store.Client{}}
+	d := directory{all: cs, users: map[string]*store.Client{}, certs: map[string]*store.Client{}, macs: map[string]*store.Client{}}
 	for i := range cs {
 		c := &cs[i]
 		if c.Username != "" {
@@ -47,6 +48,9 @@ func newDirectory(cs []store.Client) directory {
 		}
 		for _, f := range c.Certificates {
 			d.certs[f] = c
+		}
+		for _, m := range c.MACs {
+			d.macs[m] = c
 		}
 		for _, n := range c.Networks {
 			if p, err := netip.ParsePrefix(n); err == nil {
@@ -74,6 +78,17 @@ func (d *directory) byIP(ip netip.Addr) *store.Client {
 		}
 	}
 	return nil
+}
+
+// byDevice prefers the MAC address, which names one device, to the address, which may be somebody else's by now.
+// Both can be forged by somebody in the same network, so neither counts as a sign-in.
+func (r *Relay) byDevice(st *state, ip netip.Addr) *store.Client {
+	if len(st.clients.macs) > 0 {
+		if c := st.clients.macs[r.Neighbors.MAC(ip)]; c != nil {
+			return c
+		}
+	}
+	return st.clients.byIP(ip)
 }
 
 // byPassword returns the client and the id of the password that fits.
@@ -117,7 +132,7 @@ func (r *Relay) meet(ctx context.Context, ip netip.Addr) (*store.Client, error) 
 	r.reload.Lock()
 	defer r.reload.Unlock()
 	s := r.state.Load()
-	if c := s.clients.byIP(ip); c != nil {
+	if c := r.byDevice(s, ip); c != nil {
 		return c, nil // another connection was faster
 	}
 	state := pending

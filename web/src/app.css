@@ -1,4 +1,14 @@
-:root[data-mantine-color-scheme='light'] { --mantine-color-dimmed: #666d75; }
+:root[data-mantine-color-scheme='light'] {
+  --mantine-color-dimmed: #666d75;
+  /* Text on a badge or a message in these colours, darkened until it reaches 4.5:1. */
+  --mantine-color-green-light-color: color-mix(in srgb, var(--mantine-color-green-9) 75%, black);
+  --mantine-color-teal-light-color: color-mix(in srgb, var(--mantine-color-teal-9) 70%, black);
+  --mantine-color-orange-light-color: color-mix(in srgb, var(--mantine-color-orange-9) 75%, black);
+  --mantine-color-yellow-light-color: color-mix(in srgb, var(--mantine-color-yellow-9) 60%, black);
+  --mantine-color-red-light-color: color-mix(in srgb, var(--mantine-color-red-9) 85%, black);
+}
+
+:root[data-mantine-color-scheme='dark'] { --mantine-color-dimmed: color-mix(in srgb, var(--mantine-color-dark-2) 80%, white); }
 
 /* Fields and buttons in one row start at the same height, whether or not they have a label. */
 .ui-row { --ui-label: calc(var(--mantine-font-size-md) * var(--mantine-line-height)); }

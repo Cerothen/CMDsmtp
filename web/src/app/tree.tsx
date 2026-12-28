@@ -7,6 +7,7 @@ import { Clients, WaitingClients } from '../pages/Clients';
 import { Dashboard } from '../pages/Dashboard';
 import { Certificates, Listeners } from '../pages/Listeners';
 import { AllMail, Captured, Queue } from '../pages/Mail';
+import { Dkim } from '../pages/Dkim';
 import { Groups } from '../pages/Groups';
 import { Notifications } from '../pages/Notifications';
 import { Providers } from '../pages/Providers';
@@ -27,7 +28,7 @@ export const tree: PageGroup[] = [
     { id: 'mail', label: t('page.mail'), icon: IconMail, perm: 'view', tabs: [{ id: 'all', label: t('mail.all'), render: AllMail }, { id: 'queue', label: t('mail.queue'), render: Queue }, { id: 'captured', label: t('mail.captured'), render: Captured }] },
   ] },
   { id: 'setup', label: t('group.setup'), pages: [
-    { id: 'providers', label: t('page.providers'), icon: IconSend, perm: 'admin', tabs: [{ id: 'all', label: t('page.providers'), render: Providers }, { id: 'groups', label: t('groups.title'), render: Groups }] },
+    { id: 'providers', label: t('page.providers'), icon: IconSend, perm: 'admin', tabs: [{ id: 'all', label: t('page.providers'), render: Providers }, { id: 'groups', label: t('groups.title'), render: Groups }, { id: 'dkim', label: t('dkim.title'), render: Dkim }] },
     { id: 'rules', label: t('page.rules'), icon: IconRoute, perm: 'rules', tabs: [{ id: 'routing', label: t('routes.title'), render: Routes }, { id: 'transform', label: t('transforms.title'), render: Transforms }, { id: 'test', label: t('ruleTest.title'), render: RuleTest }] },
     { id: 'clients', label: t('page.clients'), icon: IconDevices, perm: 'clients', tabs: [{ id: 'all', label: t('clients.all'), render: Clients }, { id: 'waiting', label: t('clients.waiting'), render: WaitingClients }, { id: 'suppressions', label: t('suppressions.title'), render: Suppressions }] },
     { id: 'listeners', label: t('page.listeners'), icon: IconAntenna, perm: 'admin', tabs: [{ id: 'all', label: t('listeners.all'), render: Listeners }, { id: 'certificates', label: t('listeners.certificates'), render: Certificates }] },

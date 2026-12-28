@@ -28,9 +28,11 @@ const (
 	EventFailover = "failover"       // another provider than the first of a group sent
 	EventFailed   = "mail_failed"    // more mail than the limit wasn't delivered
 	EventLimit    = "client_limit"   // a client may not send more for now
+	// EventCertificate: one that CMDsmtp fetches by itself didn't come.
+	EventCertificate = "certificate"
 )
 
-var Events = []string{EventProvider, EventFailed, EventClient, EventLimit, EventFailover}
+var Events = []string{EventProvider, EventFailed, EventClient, EventLimit, EventFailover, EventCertificate}
 
 // telegramAPI is changed by tests only.
 var telegramAPI = "https://api.telegram.org"

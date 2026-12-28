@@ -42,7 +42,11 @@ export const PALETTE = ['#e03131', '#f08c00', '#fab005', '#2f9e44', '#12b886', '
 export const mantineTheme = (t: ThemeDef) => createTheme({
   colors: t.id === 'ember' ? { ...own, dark: EMBER } : t.id === 'nightfall' ? { ...own, dark: NIGHT } : own,
   primaryColor: t.primary,
-  ...(t.primary in own ? { primaryShade: { light: 6, dark: 5 } as const } : {}),
+  // Each theme is only light or only dark. Mantine picks the text colour by the shade for light ones, so both are the same.
+  primaryShade: t.scheme === 'light' ? 6 : t.primary in own ? 5 : 8,
+  // Black or white text on a filled button, whichever is easier to read; at this lightness both are equal.
+  autoContrast: true,
+  luminanceThreshold: 0.179,
   defaultRadius: 'md',
   radius: { md: '10px', lg: '16px' },
   fontFamily: SYSTEM,

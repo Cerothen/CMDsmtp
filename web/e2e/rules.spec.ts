@@ -75,9 +75,9 @@ test('rules and the viewer', async ({ page }) => {
     await page.getByRole('option', { name: 'Nobody, keep it here' }).click();
     await save();
     await page.getByRole('button', { name: 'Move Everything else up' }).click();
-    await expect(page.getByRole('button', { name: /^Open / }).first()).toHaveAccessibleName('Open Everything else');
+    await expect(page.getByRole('button', { name: /^Move .* up$/ }).first()).toHaveAccessibleName('Move Everything else up');
     await page.reload();
-    await expect(page.getByRole('button', { name: /^Open / }).first()).toHaveAccessibleName('Open Everything else');
+    await expect(page.getByRole('button', { name: /^Move .* up$/ }).first()).toHaveAccessibleName('Move Everything else up');
     await page.getByText('Everything else', { exact: true }).waitFor();
     await page.getByRole('switch', { name: 'Turn Everything else on' }).click({ force: true });
     await expect.poll(async () => (await (await page.request.get(`${base}/api/routes`)).json()).rows[0].enabled).toBe(false);

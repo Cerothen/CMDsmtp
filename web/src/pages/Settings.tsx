@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { ComponentType } from 'react';
 import { api, type Settings } from '../api/client';
 import { t } from '../i18n';
+import { useConfirm } from '../kit/Confirm';
 import { info } from '../kit/parts';
 import { useForm } from '../kit/useForm';
 
@@ -19,9 +20,13 @@ function Load({ part: Part }: { part: ComponentType<{ start: Settings }> }) {
 
 function useSettings(start: Settings) {
   const f = useForm(start), { d, set, error, save, dirty, restart } = f;
-  const submit = () => save.mutate(() => api<Settings>('PUT', '/settings', d).then((x) => { restart(x); return { id: 0 }; }));
+  const confirm = useConfirm();
+  const submit = async () => {
+    if (d.autoApprove && !start.autoApprove && !(await confirm({ title: t('settings.openTitle'), body: t('settings.autoApproveWarning'), confirmLabel: t('common.save'), danger: true, typed: t('clients.openWord') }))) return;
+    save.mutate(() => api<Settings>('PUT', '/settings', d).then((x) => { restart(x); return { id: 0 }; }));
+  };
   const number = (key: 'bodyDays' | 'logDays' | 'maxBodyMb' | 'suppressDays' | 'failedPerHour', name: string, max: number, suffix: string) => <NumberInput {...info(t(`settings.${name}`), t(`settings.${name}Hint`))} min={1} max={max} allowDecimal={false} suffix={suffix} value={d[key]} error={error(key)} onChange={(v) => set({ [key]: Number(v) })} />;
-  const button = <Group justify="flex-end"><Button disabled={!dirty} loading={save.isPending} onClick={submit}>{t('common.save')}</Button></Group>;
+  const button = <Group justify="flex-end"><Button disabled={!dirty} loading={save.isPending} onClick={() => void submit()}>{t('common.save')}</Button></Group>;
   return { ...f, number, button };
 }
 
@@ -48,6 +53,13 @@ function Relay({ start }: { start: Settings }) {
           <Switch label={t('settings.metricsOn')} description={t('settings.metricsHint')} checked={d.metrics} onChange={(e) => set({ metrics: e.currentTarget.checked })} />
           {d.metrics && <TagsInput label={t('settings.metricsNetworks')} description={t('settings.metricsNetworksHint')} inputWrapperOrder={ORDER} splitChars={[',', ' ', ';']} value={d.metricsNetworks} error={error('metricsNetworks')} onChange={(metricsNetworks) => set({ metricsNetworks })} />}
         </Stack>
+      </Fieldset>
+      <Fieldset legend={t('settings.acme')}>
+        <SimpleGrid cols={{ base: 1, sm: 2 }}>
+          <TextInput {...info(t('settings.acmeEmail'), t('settings.acmeEmailHint'))} type="email" value={d.acmeEmail} error={error('acmeEmail')} onChange={(e) => set({ acmeEmail: e.currentTarget.value })} />
+          <TextInput {...info(t('settings.acmeBind'), t('settings.acmeBindHint'))} value={d.acmeBind} error={error('acmeBind')} onChange={(e) => set({ acmeBind: e.currentTarget.value })} />
+          <TextInput {...info(t('settings.acmeDirectory'), t('settings.acmeDirectoryHint'))} value={d.acmeDirectory} error={error('acmeDirectory')} onChange={(e) => set({ acmeDirectory: e.currentTarget.value })} />
+        </SimpleGrid>
       </Fieldset>
       {button}
     </Stack>

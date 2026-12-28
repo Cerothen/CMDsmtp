@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -12,6 +13,7 @@ import (
 	"syscall"
 
 	"github.com/Cerothen/CMDsmtp/internal/app"
+	"github.com/Cerothen/CMDsmtp/internal/service"
 )
 
 // version is set by the build of a release.
@@ -23,6 +25,8 @@ Commands:
   run             Start the relay and its web interface (the default)
   backup          Write a backup to the file given with --file, also while CMDsmtp runs
   restore         Put a backup back; CMDsmtp must be stopped
+  install         Make CMDsmtp a service that starts with the computer, or update it
+  uninstall       Remove the service; the data stays
   reset-password  Give the superuser a new random password
   healthcheck     Exit with 0 if a running CMDsmtp works
   version         Print the version
@@ -38,7 +42,7 @@ func main() {
 }
 
 func run(args []string) error {
-	command := "run"
+	command, args := "run", service.Command(args)
 	if len(args) > 0 && args[0] != "" && args[0][0] != '-' {
 		command, args = args[0], args[1:]
 	}
@@ -48,10 +52,17 @@ func run(args []string) error {
 		fmt.Fprint(f.Output(), usage)
 		f.PrintDefaults()
 	}
-	f.StringVar(&o.DataDir, "data-dir", defaultDataDir(), "`folder` for the config, key and databases")
+	data := defaultDataDir()
+	if command == "install" {
+		data = service.DataDir()
+	}
+	f.StringVar(&o.DataDir, "data-dir", data, "`folder` for the config, key and databases")
 	f.StringVar(&o.ConfigPath, "config", "", "config `file` (default config.yaml in the data folder)")
 	f.StringVar(&o.UIBind, "ui-bind", "", "`address` of the web interface, instead of the one in the config")
 	f.StringVar(&o.SMTPBind, "smtp-bind", "", "`address` of a single listener for the first start to make, instead of those on ports 25, 587 and 465")
+	if command == "run" {
+		f.StringVar(&o.LogFile, "log-file", "", "log `file` in the data folder, if the config names none")
+	}
 	var b app.BackupOptions
 	if command == "backup" || command == "restore" {
 		f.StringVar(&b.File, "file", "", "the backup `file`")
@@ -74,13 +85,17 @@ func run(args []string) error {
 	defer stop()
 	switch command {
 	case "run":
-		return app.Run(ctx, o)
+		return service.Run(ctx, func(ctx context.Context) error { return app.Run(ctx, o) })
+	case "install":
+		return app.Install(ctx, o)
+	case "uninstall":
+		return service.Uninstall(o.Stderr)
 	case "backup":
-		return app.Backup(ctx, o, b)
+		return errors.Join(app.Backup(ctx, o, b), service.KeepOwner(o.DataDir))
 	case "restore":
-		return app.Restore(ctx, o, b)
+		return errors.Join(app.Restore(ctx, o, b), service.KeepOwner(o.DataDir))
 	case "reset-password":
-		return app.ResetPassword(ctx, o)
+		return errors.Join(app.ResetPassword(ctx, o), service.KeepOwner(o.DataDir))
 	case "healthcheck":
 		return app.HealthCheck(ctx, o)
 	case "version":
@@ -90,12 +105,18 @@ func run(args []string) error {
 	return fmt.Errorf("unknown command %q; see cmdsmtp --help", command)
 }
 
+// defaultDataDir is beside the program, unless this computer has CMDsmtp as a service.
 func defaultDataDir() string {
-	exe, err := os.Executable()
-	if err != nil {
-		return "data"
+	beside := "data"
+	if exe, err := os.Executable(); err == nil {
+		beside = filepath.Join(filepath.Dir(exe), "data")
 	}
-	return filepath.Join(filepath.Dir(exe), "data")
+	if _, err := os.Stat(beside); err != nil {
+		if _, err := os.Stat(service.DataDir()); err == nil {
+			return service.DataDir()
+		}
+	}
+	return beside
 }
 
 func buildVersion() string {

@@ -14,7 +14,10 @@ import (
 	"sync/atomic"
 	"time"
 
+	"golang.org/x/crypto/acme"
+
 	"github.com/Cerothen/CMDsmtp/internal/guard"
+	"github.com/Cerothen/CMDsmtp/internal/neighbor"
 	"github.com/Cerothen/CMDsmtp/internal/rules"
 	"github.com/Cerothen/CMDsmtp/internal/secret"
 	"github.com/Cerothen/CMDsmtp/internal/store"
@@ -45,9 +48,13 @@ type Settings struct {
 	// Metrics opens /metrics to these networks, and to API tokens that may read it.
 	Metrics         bool     `json:"metrics"`
 	MetricsNetworks []string `json:"metricsNetworks"`
+	// The service that certificates are fetched from, and where its check over HTTP is answered.
+	AcmeDirectory string `json:"acmeDirectory"`
+	AcmeEmail     string `json:"acmeEmail"`
+	AcmeBind      string `json:"acmeBind"`
 }
 
-var defaults = Settings{BodyDays: 30, LogDays: 180, MaxBodyMB: 10, AutoSuppress: true, SuppressDays: 90, FailedPerHour: 1, MetricsNetworks: []string{}}
+var defaults = Settings{BodyDays: 30, LogDays: 180, MaxBodyMB: 10, AutoSuppress: true, SuppressDays: 90, FailedPerHour: 1, MetricsNetworks: []string{}, AcmeDirectory: acme.LetsEncryptURL, AcmeBind: ":80"}
 
 type Options struct {
 	Core, Mail *store.DB
@@ -58,6 +65,8 @@ type Options struct {
 	Changed func(kind string)
 	// FirstListener is the address of the only listener that the first start makes. Empty: the usual ports.
 	FirstListener string
+	// Neighbors knows MAC addresses. Nil: the system's table.
+	Neighbors *neighbor.Table
 }
 
 type Relay struct {
@@ -73,6 +82,7 @@ type Relay struct {
 	quotas   *meter // of clients, in recipients
 	now      func() time.Time
 	notices  notices
+	fetch    chan struct{} // wakes fetchCertificates
 }
 
 // state is everything that sessions and workers read. A change makes a new one.
@@ -86,10 +96,14 @@ type state struct {
 	suppressed         map[string]store.Suppression
 	routes, transforms []*rules.Rule
 	routeOf            map[int64]store.Route
+	signers            map[string]signer // by domain
 }
 
 func New(ctx context.Context, o Options) (*Relay, error) {
-	r := &Relay{Options: o, servers: map[int64]*server{}, status: map[int64]string{}, now: time.Now, notices: notices{open: map[string]*notice{}, period: groupFor}}
+	r := &Relay{Options: o, servers: map[int64]*server{}, status: map[int64]string{}, fetch: make(chan struct{}, 1), now: time.Now, notices: notices{open: map[string]*notice{}, period: groupFor}}
+	if r.Neighbors == nil {
+		r.Neighbors = neighbor.New()
+	}
 	b, err := o.Core.Meta(ctx, instanceKey)
 	if err != nil {
 		return nil, err
@@ -179,6 +193,9 @@ func (r *Relay) load(ctx context.Context) error {
 	if err := r.loadRules(ctx, s); err != nil {
 		return err
 	}
+	if err := r.loadSigners(ctx, s); err != nil {
+		return err
+	}
 	list, err := r.Core.Suppressions(ctx)
 	if err != nil {
 		return err
@@ -205,6 +222,7 @@ func (r *Relay) Reload(ctx context.Context) error {
 	}
 	r.applyListeners(ctx)
 	r.queue.wake()
+	r.FetchSoon()
 	return nil
 }
 
@@ -230,6 +248,7 @@ func (r *Relay) Run(ctx context.Context) error {
 	var wg sync.WaitGroup
 	wg.Go(func() { r.queue.run(ctx, work) })
 	wg.Go(func() { r.housekeeping(ctx) })
+	wg.Go(func() { r.fetchCertificates(ctx) })
 	<-ctx.Done()
 
 	r.reload.Lock()

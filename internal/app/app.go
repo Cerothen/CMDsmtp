@@ -30,6 +30,7 @@ type Options struct {
 	DataDir    string
 	ConfigPath string // empty: config.yaml in the data directory
 	UIBind     string // empty: as in the config
+	LogFile    string // empty: only what the config names
 	SMTPBind   string // where the first start listens for mail, instead of the usual ports
 	Version    string
 	Stderr     io.Writer
@@ -71,6 +72,9 @@ func Run(ctx context.Context, o Options) (err error) {
 		return err
 	}
 	defer func() { err = errors.Join(err, unlock()) }()
+	if cfg.Log.File == "" {
+		cfg.Log.File = o.LogFile
+	}
 	log, closeLog := newLogger(cfg, o.Stderr)
 	defer closeLog()
 	if left, _ := filepath.Glob(filepath.Join(dir, backup.WorkPrefix+"*")); len(left) > 0 {

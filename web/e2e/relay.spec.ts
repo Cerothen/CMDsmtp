@@ -112,7 +112,7 @@ test('from an empty relay to a delivered mail', async ({ page }) => {
     await win.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByRole('row', { name: /Same port/ })).toContainText('Not working');
     await page.getByRole('tab', { name: 'Certificates' }).click();
-    await expect(page.getByRole('cell', { name: 'Self-signed' })).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'Self-signed' }).first()).toBeVisible();
     await open(page, 'Settings');
     await page.getByRole('tab', { name: 'Keeping mail' }).click();
     await page.getByRole('textbox', { name: 'Content', exact: true }).fill('400');

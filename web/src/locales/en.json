@@ -200,7 +200,10 @@
       "token.created": "New API token",
       "token.deleted": "API token deleted",
       "oidc.changed": "Single sign-on change",
-      "backup.made": "Backup made"
+      "backup.made": "Backup made",
+      "dkim.created": "New DKIM key",
+      "dkim.changed": "DKIM key change",
+      "dkim.deleted": "DKIM key deleted"
     }
   },
   "help": {
@@ -229,11 +232,14 @@
       "Test connection signs in without sending anything. Send test email goes the same way as any other mail.",
       "If a provider refuses the sign-in, CMDsmtp pauses it for 5 minutes, so that the account isn't locked. Mail waits in the queue. Under Notifications you can choose who hears about it.",
       "A failover group is a chain of providers. If the first can't be reached, refuses the sign-in or keeps putting mail off, the next one sends. After a provider got a mail without confirming it, no other one gets it, unless a routing rule allows that.",
-      "An address that doesn't exist is final. No other provider gets that mail."
+      "An address that doesn't exist is final. No other provider gets that mail.",
+      "DKIM is a signature that shows receivers that a mail really comes from your domain. Your provider usually adds it. If it doesn't, make a key on the DKIM tab, add its DNS record, check it, and turn it on. CMDsmtp signs after the transform rules.",
+      "SPF is another DNS record. It names the servers that may send for your domain, so it must include your provider; its help pages say how."
     ],
     "clients": [
       "A client is a device or a program that may send mail here. It is recognized by its address, or by a user name and a password.",
       "If several clients fit an address, the one with the smallest network counts. A sign-in counts before the address.",
+      "A device that changes its address can be recognized by its MAC address, if it is in the same network as CMDsmtp. That counts before the address.",
       "Make a password for each device. You can then delete one without touching the others.",
       "Capture keeps a client's mail here instead of sending it. You find it under Mail, Captured, and can still send it.",
       "The suppression list holds addresses that get no mail. CMDsmtp adds those that a provider reports as not existing. Send again, in a mail's window, goes past the list."
@@ -242,7 +248,8 @@
       "A listener is a port where CMDsmtp takes mail. The first start makes three: port 25 with STARTTLS if the device wants it, port 587 with STARTTLS required, and port 465 with TLS from the start.",
       "Port 25 also takes mail without encryption, for old devices, but never a password. If a listener doesn't work, another program may use its port, or the system may keep ports below 1024 for administrators.",
       "Changes work at once. A mail that is just coming in is finished first.",
-      "Behind a load balancer, enter its address under Trusted proxies. Anybody else who sends a PROXY header is cut off."
+      "Behind a load balancer, enter its address under Trusted proxies. Anybody else who sends a PROXY header is cut off.",
+      "The Certificates tab has what listeners show for encryption. The self-signed one that CMDsmtp makes is enough for most devices. If a device insists on a trusted one, let CMDsmtp fetch it from Let's Encrypt, or paste your own."
     ],
     "settings": [
       "The content of mail is kept for a while so that you can send it again. Larger mail and old mail is deleted by itself, once an hour. The databases don't shrink at once, but step by step.",
@@ -321,7 +328,10 @@
       "key.not_a_url": "Enter an address that starts with https:// or http://.",
       "key.required": "Fill this in.",
       "scopes.required": "Choose at least one.",
-      "passphrase.required": "The master key is only included with a passphrase."
+      "passphrase.required": "The master key is only included with a passphrase.",
+      "macs.taken": "One of these addresses belongs to another client.",
+      "acmeBind.not_an_address": "Enter a port such as 80.",
+      "name.not_a_domain": "Enter a domain such as example.com."
     },
     "changed_elsewhere": "Somebody else changed this in the meantime. Close it and open it again.",
     "in_use": "Something still uses this. Change that first.",
@@ -353,7 +363,12 @@
       "enter_again": "Enter this again. The stored one is only used with the service it was saved for.",
       "not_a_chat": "Enter a number such as -100123456, or a name such as @channel.",
       "not_a_token": "This doesn't look like a bot token.",
-      "wrong": "This isn't your current password."
+      "wrong": "This isn't your current password.",
+      "not_a_public_name": "Enter names such as mail.example.com, not addresses.",
+      "not_a_mac": "Enter addresses such as 00:1a:2b:3c:4d:5e.",
+      "not_a_domain": "Enter a domain such as example.com.",
+      "not_a_selector": "Use lower-case letters, digits, dots and hyphens.",
+      "not_an_rsa_key": "Paste an RSA key in PEM form with 1024 to 4096 bits."
     },
     "sign_in_address": "Paste the whole address of the page where the sign-in ended.",
     "sign_in_stale": "This sign-in is too old or was used already. Start it again.",
@@ -627,7 +642,15 @@
     "perMinute": "Per minute",
     "perHour": "Per hour",
     "perDay": "In 24 hours",
-    "limitsHint": "Counted in recipients. 0 is no limit. Above it, the client is asked to try again later."
+    "limitsHint": "Counted in recipients. 0 is no limit. Above it, the client is asked to try again later.",
+    "macs": "MAC addresses",
+    "macsHint": "Recognizes a device in the same network whatever its address is. It doesn't work behind a router or in Docker, and somebody in your network could copy it, so it never counts as a sign-in.",
+    "near": "This device has {{mac}} now.",
+    "useMac": "Use it",
+    "openTitle": "Let strangers send?",
+    "openText": "Networks this large belong to many people. Everybody there could send mail in your name, and your provider may block you for it.",
+    "openList": "Very large networks",
+    "openWord": "open"
   },
   "listeners": {
     "all": "Listeners",
@@ -697,7 +720,17 @@
     "keyKept": "Stored. Paste a new one to replace it.",
     "deleteTitle": "Delete {{count}} certificate?",
     "deleteTitle_other": "Delete {{count}} certificates?",
-    "deleteText": "A certificate that a listener or a provider uses can't be deleted."
+    "deleteText": "A certificate that a listener or a provider uses can't be deleted.",
+    "source": "Source",
+    "byItself": "Fetch it",
+    "paste": "Paste it",
+    "automatic": "Fetched",
+    "fetching": "Being fetched",
+    "failed": "Can't be fetched",
+    "pasted": "Pasted",
+    "fetchNow": "Try again now",
+    "namesHint": "Names such as mail.example.com that lead to this computer from the internet.",
+    "how": "CMDsmtp gets a free certificate from Let's Encrypt and renews it in time. To check the names, Let's Encrypt calls port 80, so your router must pass that port on to this computer. Until the certificate arrives, a self-signed one is used. By saving, you accept the terms of Let's Encrypt."
   },
   "settings": {
     "relay": "Relay",
@@ -724,7 +757,15 @@
     "metricsOn": "Offer metrics for Prometheus",
     "metricsHint": "At /metrics. It needs an API token that may read metrics, or an address from the list below.",
     "metricsNetworks": "Without a token from",
-    "metricsNetworksHint": "Addresses or networks of your Prometheus. Leave it empty to require a token."
+    "metricsNetworksHint": "Addresses or networks of your Prometheus. Leave it empty to require a token.",
+    "openTitle": "Let everybody send?",
+    "acme": "Let's Encrypt",
+    "acmeEmail": "Your email address",
+    "acmeEmailHint": "Optional. The service may write to you if something is wrong with your certificates.",
+    "acmeBind": "Port for the check",
+    "acmeBindHint": "Let's Encrypt always calls port 80. Change this only if your router or Docker passes port 80 on to another one. It is open only during a check.",
+    "acmeDirectory": "Service",
+    "acmeDirectoryHint": "The ACME directory. Change it only to use another service than Let's Encrypt."
   },
   "connect": {
     "title": "Sign-in",
@@ -802,7 +843,6 @@
     "and": "and",
     "or": "or",
     "enable": "Turn {{name}} on",
-    "open": "Open {{name}}",
     "delete": "Delete {{name}}",
     "enabled": "On",
     "conditions": "Conditions",
@@ -1000,14 +1040,16 @@
       "mail_failed": "Mail failed",
       "client_waiting": "A new client waits",
       "client_limit": "A client reached its limit",
-      "failover": "Another provider stepped in"
+      "failover": "Another provider stepped in",
+      "certificate": "A certificate can't be fetched"
     },
     "eventHint": {
       "provider": "Its sign-in is refused, or it can't be reached for about 10 minutes. Also when it works again.",
       "mail_failed": "More than the number per hour that you set under Settings.",
       "client_waiting": "Somebody unknown tried to send mail and needs your answer.",
       "client_limit": "It sent as much as it may in a minute, an hour or a day.",
-      "failover": "A group sent mail through its next provider."
+      "failover": "A group sent mail through its next provider.",
+      "certificate": "Only for certificates that CMDsmtp fetches by itself."
     },
     "test": "Send test notification",
     "testOk": "The notification was sent.",
@@ -1120,5 +1162,35 @@
     "restore": "Restore",
     "restoreHow": "Stop CMDsmtp on the computer that should get the data, then run this command there:",
     "restoreMore": "What was there before is kept in a folder beside it. Mail that waited in the queue is marked as failed instead of being sent, because the old CMDsmtp has probably sent it. With --send-queue it is sent."
+  },
+  "dkim": {
+    "title": "DKIM",
+    "new": "New DKIM key",
+    "empty": "Your provider usually signs your mail. Add a key only if yours doesn't, or if it passes on the mail of your own domain unsigned.",
+    "domain": "Domain",
+    "domainHint": "The part after the @ of your sender addresses. The key also signs for names below it.",
+    "selector": "Selector",
+    "selectorHint": "A word that sets this key apart from others of the same domain. It becomes part of the DNS record's name.",
+    "own": "Your own key",
+    "ownHint": "Leave this empty, and CMDsmtp makes a new key. Or paste an RSA key in PEM form that you already use.",
+    "make": "Make key",
+    "record": "DNS record",
+    "recordHint": "Add this TXT record where you manage the domain. It can take a few hours until everybody sees it.",
+    "recordName": "Name",
+    "recordNameHint": "Some services want it without the domain at the end.",
+    "recordText": "Text",
+    "recordTextHint": "If it is too long for one part, your service may want it split into parts of up to 255 characters.",
+    "enabled": "Sign mail",
+    "enabledHint": "Turn it on once the DNS record is found.",
+    "check": "Check DNS record",
+    "result": {
+      "ok": "The record is right.",
+      "missing": "There is no such record yet.",
+      "different": "There is a record with this name, but it has another key.",
+      "no_answer": "The DNS server didn't answer. Try again."
+    },
+    "deleteTitle": "Delete {{count}} DKIM key?",
+    "deleteTitle_other": "Delete {{count}} DKIM keys?",
+    "deleteText": "Mail of this domain is no longer signed. The key can't be restored."
   }
 }

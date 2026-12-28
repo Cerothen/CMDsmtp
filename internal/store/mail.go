@@ -175,6 +175,8 @@ type Way struct {
 	Content  []byte
 	// Route is the name of the routing rule, Edits what the others did, as JSON.
 	Route, Edits, Uncertain string
+	// Signature is a DKIM-Signature line that goes on top, or empty.
+	Signature string
 }
 
 func orNull(id int64) any {
@@ -240,9 +242,9 @@ func addDelivery(ctx context.Context, tx *sql.Tx, m *Message, w Way) error {
 	if w.Uncertain == "" {
 		w.Uncertain = "same"
 	}
-	res, err := tx.ExecContext(ctx, `INSERT INTO deliveries (message_id, provider_id, group_id, provider_name, state, reply, give_up_at, next_at, updated_at, version_id, mail_from, route, edits, on_uncertain)
-		VALUES (?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		m.ID, orNull(w.Provider), orNull(w.Group), state, reply, m.ReceivedAt+w.GiveUp.Milliseconds(), m.ReceivedAt, m.ReceivedAt, version, from, w.Route, w.Edits, w.Uncertain)
+	res, err := tx.ExecContext(ctx, `INSERT INTO deliveries (message_id, provider_id, group_id, provider_name, state, reply, give_up_at, next_at, updated_at, version_id, mail_from, route, edits, on_uncertain, signature)
+		VALUES (?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		m.ID, orNull(w.Provider), orNull(w.Group), state, reply, m.ReceivedAt+w.GiveUp.Milliseconds(), m.ReceivedAt, m.ReceivedAt, version, from, w.Route, w.Edits, w.Uncertain, w.Signature)
 	if err != nil {
 		return err
 	}
@@ -374,7 +376,7 @@ func (d *DB) NextDue(ctx context.Context) (at int64, err error) {
 func (d *DB) LoadJob(ctx context.Context, id int64) (*Job, error) {
 	j := &Job{ID: id}
 	var body []byte
-	err := d.R.QueryRowContext(ctx, `SELECT d.message_id, d.tries, d.give_up_at, coalesce(d.provider_id, 0), coalesce(d.group_id, 0), d.tries_here, d.uncertain, d.stay, d.on_uncertain, coalesce(d.mail_from, m.mail_from), m.added, m.utf8, coalesce(m.client_id, 0), m.client_name, coalesce(v.content, b.original)
+	err := d.R.QueryRowContext(ctx, `SELECT d.message_id, d.tries, d.give_up_at, coalesce(d.provider_id, 0), coalesce(d.group_id, 0), d.tries_here, d.uncertain, d.stay, d.on_uncertain, coalesce(d.mail_from, m.mail_from), d.signature || m.added, m.utf8, coalesce(m.client_id, 0), m.client_name, coalesce(v.content, b.original)
 		FROM deliveries d JOIN messages m ON m.id = d.message_id JOIN bodies b ON b.message_id = m.id LEFT JOIN versions v ON v.id = d.version_id WHERE d.id = ?`, id).
 		Scan(&j.MessageID, &j.Tries, &j.GiveUpAt, &j.Provider, &j.Group, &j.TriesHere, &j.Uncertain, &j.Stay, &j.OnUncertain, &j.MailFrom, &j.Added, &j.UTF8, &j.ClientID, &j.ClientName, &body)
 	if errors.Is(err, sql.ErrNoRows) {

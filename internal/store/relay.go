@@ -37,6 +37,8 @@ func taken(err error) error {
 		col = "networks"
 	case "fingerprint":
 		col = "certificates"
+	case "mac":
+		col = "macs"
 	}
 	return &Taken{col}
 }
@@ -70,8 +72,13 @@ type Certificate struct {
 	CertPEM   string `json:"certPem"`
 	KeySealed []byte `json:"-"`
 	SelfMade  bool   `json:"selfMade"`
-	UpdatedAt int64  `json:"updatedAt"`
-	Version   int64  `json:"version"`
+	// AcmeNames, separated by spaces, are what CMDsmtp fetches the certificate for by itself. The rest is how that went.
+	AcmeNames   string `json:"acmeNames"`
+	AcmeIssued  bool   `json:"acmeIssued"`
+	AcmeTriedAt int64  `json:"acmeTriedAt"`
+	AcmeProblem string `json:"acmeProblem"`
+	UpdatedAt   int64  `json:"updatedAt"`
+	Version     int64  `json:"version"`
 }
 
 type Provider struct {
@@ -115,6 +122,7 @@ type Client struct {
 	Passwords []ClientPassword `json:"passwords"`
 	// Certificates are SHA-256 fingerprints.
 	Certificates []string `json:"certificates"`
+	MACs         []string `json:"macs"`
 	// Capture keeps the client's mail here instead of sending it.
 	Capture    bool   `json:"capture"`
 	PerMinute  int    `json:"perMinute"`
@@ -216,9 +224,9 @@ func (d *DB) DeleteListener(ctx context.Context, id int64) error {
 }
 
 func (d *DB) Certificates(ctx context.Context) ([]Certificate, error) {
-	return all(ctx, d, "SELECT id, name, cert_pem, key_sealed, self_made, updated_at, version FROM certificates ORDER BY name",
+	return all(ctx, d, "SELECT id, name, cert_pem, key_sealed, self_made, acme_names, acme_issued, acme_tried_at, acme_problem, updated_at, version FROM certificates ORDER BY name",
 		func(scan func(...any) error, c *Certificate) error {
-			return scan(&c.ID, &c.Name, &c.CertPEM, &c.KeySealed, &c.SelfMade, &c.UpdatedAt, &c.Version)
+			return scan(&c.ID, &c.Name, &c.CertPEM, &c.KeySealed, &c.SelfMade, &c.AcmeNames, &c.AcmeIssued, &c.AcmeTriedAt, &c.AcmeProblem, &c.UpdatedAt, &c.Version)
 		})
 }
 
@@ -226,7 +234,7 @@ func (d *DB) Certificates(ctx context.Context) ([]Certificate, error) {
 // A nil seal keeps the key.
 func (d *DB) SaveCertificate(ctx context.Context, c *Certificate, seal func(id int64) []byte) error {
 	return d.Tx(ctx, func(tx *sql.Tx) error {
-		cols, args := []string{"name", "cert_pem", "self_made"}, []any{c.Name, c.CertPEM, c.SelfMade}
+		cols, args := []string{"name", "cert_pem", "self_made", "acme_names", "acme_issued", "acme_tried_at", "acme_problem"}, []any{c.Name, c.CertPEM, c.SelfMade, c.AcmeNames, c.AcmeIssued, c.AcmeTriedAt, c.AcmeProblem}
 		if c.ID == 0 {
 			cols, args = append(cols, "key_sealed"), append(args, []byte{})
 		}
@@ -239,6 +247,12 @@ func (d *DB) SaveCertificate(ctx context.Context, c *Certificate, seal func(id i
 		_, err := tx.ExecContext(ctx, "UPDATE certificates SET key_sealed = ? WHERE id = ?", seal(c.ID), c.ID)
 		return err
 	})
+}
+
+// AcmeTried notes a failed attempt. It is no change of the certificate, so the version stays.
+func (d *DB) AcmeTried(ctx context.Context, id, at int64, problem string) error {
+	_, err := d.W.ExecContext(ctx, "UPDATE certificates SET acme_tried_at = ?, acme_problem = ? WHERE id = ?", at, problem, id)
+	return err
 }
 
 // DeleteCertificate answers with Taken if a listener uses it.
@@ -322,7 +336,7 @@ func ensureDefault(ctx context.Context, tx *sql.Tx) error {
 func (d *DB) Clients(ctx context.Context) ([]Client, error) {
 	out, err := all(ctx, d, "SELECT id, name, state, coalesce(username, ''), note, capture, per_minute, per_hour, per_day, last_seen_at, updated_at, version FROM clients ORDER BY name",
 		func(scan func(...any) error, c *Client) error {
-			c.Networks, c.Certificates, c.Passwords = []string{}, []string{}, []ClientPassword{}
+			c.Networks, c.Certificates, c.MACs, c.Passwords = []string{}, []string{}, []string{}, []ClientPassword{}
 			return scan(&c.ID, &c.Name, &c.State, &c.Username, &c.Note, &c.Capture, &c.PerMinute, &c.PerHour, &c.PerDay, &c.LastSeenAt, &c.UpdatedAt, &c.Version)
 		})
 	if err != nil {
@@ -354,6 +368,16 @@ func (d *DB) Clients(ctx context.Context) ([]Client, error) {
 	for _, n := range certs {
 		if c := at[n.client]; c != nil {
 			c.Certificates = append(c.Certificates, n.value)
+		}
+	}
+	macs, err := all(ctx, d, "SELECT client_id, mac FROM client_macs ORDER BY mac",
+		func(scan func(...any) error, n *network) error { return scan(&n.client, &n.value) })
+	if err != nil {
+		return nil, err
+	}
+	for _, n := range macs {
+		if c := at[n.client]; c != nil {
+			c.MACs = append(c.MACs, n.value)
 		}
 	}
 	type password struct {
@@ -398,6 +422,14 @@ func (d *DB) SaveClient(ctx context.Context, c *Client) error {
 		}
 		for _, f := range c.Certificates {
 			if _, err := tx.ExecContext(ctx, "INSERT INTO client_certificates (fingerprint, client_id) VALUES (?, ?)", f, c.ID); err != nil {
+				return taken(err)
+			}
+		}
+		if _, err := tx.ExecContext(ctx, "DELETE FROM client_macs WHERE client_id = ?", c.ID); err != nil {
+			return err
+		}
+		for _, m := range c.MACs {
+			if _, err := tx.ExecContext(ctx, "INSERT INTO client_macs (mac, client_id) VALUES (?, ?)", m, c.ID); err != nil {
 				return taken(err)
 			}
 		}

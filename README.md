@@ -2,15 +2,25 @@
 
 A self-hosted SMTP relay in one file: devices and programs send mail to it, and it passes the mail on through your mail service.
 
-**Early version.** It relays mail through Google, Microsoft 365, Proton Mail, Exchange or any other SMTP server. If one provider can't send, the next one helps. Rules decide which provider sends what, and can change mail on the way. The sign-in with OAuth is tested against a simulated service, not yet against real Google and Microsoft accounts.
+**Early version.** The service has been tested on Linux with systemd only. It relays mail through Google, Microsoft 365, Proton Mail, Exchange or any other SMTP server. If one provider can't send, the next one helps. Rules decide which provider sends what, and can change mail on the way. The sign-in with OAuth is tested against a simulated service, not yet against real Google and Microsoft accounts.
 
 ## Start
+
+To try it out, just run the program:
 
 ```sh
 ./cmdsmtp
 ```
 
-The first start makes a `data` folder beside the program and prints a password for `admin`. Open http://localhost:8025 and sign in. Then:
+To keep it, install it as a service that starts with the computer:
+
+```sh
+sudo ./cmdsmtp --install
+```
+
+On Windows, open the terminal with "Run as administrator" and leave out `sudo`. The program is copied to `/usr/local/bin`, or to `Program Files\CMDsmtp`, and its data goes to `/var/lib/cmdsmtp` on Linux, `/Library/Application Support/CMDsmtp` on macOS, `/var/db/cmdsmtp` on FreeBSD and `C:\ProgramData\CMDsmtp` on Windows. On Linux with systemd the service has its own user with few rights; elsewhere it runs as the system. `--data-dir` chooses another folder. To update, run `--install` with the new version. `--uninstall` removes the service and leaves the data.
+
+Without `--install`, the first start makes a `data` folder beside the program and prints a password for `admin`. Open http://localhost:8025 and sign in. Then:
 
 1. Under **Providers**, choose the service that sends your mail and follow the steps there. Then send a test email.
 2. Point a device at this computer, port 25, 587 (STARTTLS) or 465 (TLS). Its first mail is refused for now, and the device appears on the dashboard.
@@ -25,7 +35,7 @@ The first start makes a `data` folder beside the program and prints a password f
 
 The web interface listens on all addresses, port 8025. To keep it to this computer, set `bind` under `ui` in `config.yaml` to `127.0.0.1:8025` and restart. Until you set a certificate there or put a proxy with HTTPS in front, passwords cross the network unencrypted, so change the first one from the same computer or in a network you trust.
 
-Some systems keep ports below 1024 for administrators. The dashboard then says that a listener doesn't work. On Linux, allow it with `sudo setcap cap_net_bind_service=+ep cmdsmtp`, or choose other ports under **Listeners**.
+Some systems keep ports below 1024 for administrators. The dashboard then says that a listener doesn't work. The service on Linux may use them. For a program that you start yourself, allow it with `sudo setcap cap_net_bind_service=+ep cmdsmtp`, or choose other ports under **Listeners**.
 
 With Docker:
 
@@ -52,9 +62,15 @@ The services send you back only to a public HTTPS address or to `localhost`. If 
 - An address that a provider reports as not existing goes on the suppression list for 90 days and gets no more mail. You can change that under **Settings**.
 - The content is kept for 30 days and the log for 180 days. Both can be changed under **Settings**. The content isn't encrypted on the disk, but only the user that runs CMDsmtp can read the files (on Windows, also administrators). Stored passwords are encrypted.
 
+## Certificates and DKIM
+
+For encrypted connections from devices, CMDsmtp makes a self-signed certificate. Under **Listeners, Certificates** it can also fetch one from Let's Encrypt and renew it, if port 80 leads from the internet to this computer, or you paste your own. The web interface takes its certificate from the files named in `config.yaml`.
+
+Most providers sign your mail with DKIM. If yours doesn't, make a key under **Providers, DKIM**, add the DNS record that is shown there, and turn it on.
+
 ## Notifications
 
-CMDsmtp can tell you by email, Telegram, Microsoft Teams, Slack, Discord, ntfy or webhook when a provider doesn't work, mail failed, a new client waits, a client reached its limit, or another provider stepped in. The same event is told at most once in 30 minutes. An email goes through your own providers, so add a channel of another kind beside it.
+CMDsmtp can tell you by email, Telegram, Microsoft Teams, Slack, Discord, ntfy or webhook when a provider doesn't work, mail failed, a new client waits, a client reached its limit, another provider stepped in, or a certificate can't be fetched. The same event is told at most once in 30 minutes. An email goes through your own providers, so add a channel of another kind beside it.
 
 ## Who may do what
 

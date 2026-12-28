@@ -1,11 +1,12 @@
 import { Alert, Badge, Button, Center, Fieldset, Group, Input, Loader, NumberInput, SegmentedControl, Select, SimpleGrid, Stack, Switch, TagsInput, Textarea, TextInput, Tooltip } from '@mantine/core';
 import { IconPlus } from '@tabler/icons-react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, useRows, type Certificate, type Listener } from '../api/client';
 import { t } from '../i18n';
 import { DataTable } from '../kit/DataTable';
 import { EditorWindow, registerEditor, useEditor, type EditorProps } from '../kit/EditorStack';
 import { Info, info } from '../kit/parts';
-import { useForm } from '../kit/useForm';
+import { failed, useForm } from '../kit/useForm';
 import { useRemove } from '../kit/useRemove';
 import { exact, when } from '../lib/format';
 
@@ -85,6 +86,8 @@ const Choice = <T extends string>({ label, hint, error, data, value, onChange }:
 const MONTH = 30 * 24 * 3600_000;
 const validity = (c: Certificate) => (c.expiresAt < Date.now() ? 'certificates.expired' : c.expiresAt < Date.now() + MONTH ? 'certificates.soon' : null);
 
+const source = (c: Certificate) => t(`certificates.${c.acmeNames ? (c.acmeProblem ? 'failed' : c.acmeIssued ? 'automatic' : 'fetching') : c.selfMade ? 'selfMade' : 'pasted'}`);
+
 export function Certificates() {
   const { data, error } = useRows<Certificate>('certificates');
   const editor = useEditor(), remove = useRemove('certificates');
@@ -95,8 +98,9 @@ export function Certificates() {
       <DataTable<Certificate> rows={data ?? []} loading={!data} id={(c) => String(c.id)} onOpen={(c) => editor.open('certificate', String(c.id))} onBulkDelete={(r) => void remove(r)}
         actions={[{ label: t('common.delete'), color: 'red', onClick: (c) => void remove([c]) }]}
         columns={[
-          { key: 'name', title: t('common.name'), card: 'title', filter: 'text', value: (c) => c.name, render: (c) => <Group gap="xs" wrap="nowrap">{c.name}{c.selfMade && c.name !== t('certificates.selfMade') && <Badge variant="light" color="gray" size="sm" tt="none">{t('certificates.selfMade')}</Badge>}</Group> },
+          { key: 'name', title: t('common.name'), card: 'title', filter: 'text', value: (c) => c.name },
           { key: 'names', title: t('certificates.names'), card: 'line', filter: 'text', value: (c) => [...new Set([c.subject, ...c.names])].filter(Boolean).join(', ') },
+          { key: 'source', title: t('certificates.source'), card: 'line', filter: 'select', value: source, render: (c) => <Tooltip label={c.acmeProblem} disabled={!c.acmeProblem} multiline maw={300}><Badge variant="light" color={c.acmeProblem ? 'red' : c.acmeNames && !c.acmeIssued ? 'blue' : 'gray'}>{source(c)}</Badge></Tooltip> },
           { key: 'expires', title: t('certificates.expires'), card: 'line', value: (c) => c.expiresAt, render: (c) => { const v = validity(c); return <Group gap="xs">{exact(c.expiresAt)}{v && <Badge variant="light" color="orange">{t(v)}</Badge>}</Group>; } },
         ]} />
     </Stack>
@@ -110,16 +114,33 @@ function CertificateEditor(p: EditorProps) {
 }
 registerEditor('certificate', CertificateEditor);
 
+const ORDER: ('label' | 'input' | 'description' | 'error')[] = ['label', 'input', 'description', 'error'];
+
 function CertificateForm({ row, onClose, onSaved }: EditorProps & { row?: Certificate }) {
-  const { d, set, error, save, dirty } = useForm({ name: row?.name ?? '', certPem: row?.certPem ?? '', keyPem: '', version: row?.version ?? 0 });
-  const submit = () => save.mutate(() => api(row ? 'PUT' : 'POST', row ? `/certificates/${row.id}` : '/certificates', d), { onSuccess: (r) => { onSaved?.(String(r.id)); onClose(); } });
-  const pem = { autosize: true, minRows: 4, maxRows: 10, spellCheck: false, styles: { input: { fontFamily: 'var(--mantine-font-family-monospace)' } }, inputWrapperOrder: ['label', 'input', 'description', 'error'] as ('label' | 'input' | 'description' | 'error')[] };
+  const { d, set, error, save, dirty } = useForm({ name: row?.name ?? '', fetch: !row || !!row.acmeNames, acmeNames: row?.acmeNames.split(' ').filter(Boolean) ?? [], certPem: row && !row.acmeNames ? row.certPem : '', keyPem: '', version: row?.version ?? 0 });
+  const body = { name: d.name, version: d.version, ...(d.fetch ? { acmeNames: d.acmeNames } : { certPem: d.certPem, keyPem: d.keyPem }) };
+  const submit = () => save.mutate(() => api(row ? 'PUT' : 'POST', row ? `/certificates/${row.id}` : '/certificates', body), { onSuccess: (r) => { onSaved?.(String(r.id)); onClose(); } });
+  const qc = useQueryClient();
+  const again = useMutation({ mutationFn: () => api('POST', `/certificates/${row!.id}/fetch`), onError: failed, onSuccess: () => qc.invalidateQueries({ queryKey: ['certificates'] }) });
+  const pem = { autosize: true, minRows: 4, maxRows: 10, spellCheck: false, styles: { input: { fontFamily: 'var(--mantine-font-family-monospace)' } }, inputWrapperOrder: ORDER };
   return (
-    <EditorWindow title={d.name || t('certificates.new')} dirty={dirty} saving={save.isPending} onSave={submit}>
+    <EditorWindow title={d.name || t('certificates.new')} dirty={dirty} saving={save.isPending} onSave={submit}
+      footer={row?.acmeProblem && <Button variant="light" disabled={dirty} title={dirty ? t('providers.testSaveFirst') : undefined} loading={again.isPending} onClick={() => again.mutate()}>{t('certificates.fetchNow')}</Button>}>
       <Stack gap="sm">
+        {row?.acmeProblem && <Alert color="red" title={t('certificates.failed')}>{row.acmeProblem} ({when(row.acmeTriedAt)})</Alert>}
         <TextInput label={t('common.name')} required data-autofocus maxLength={100} value={d.name} error={error('name')} onChange={(e) => set({ name: e.currentTarget.value })} />
-        <Textarea {...pem} label={t('certificates.cert')} required description={t('certificates.certHint')} value={d.certPem} error={error('certPem')} onChange={(e) => set({ certPem: e.currentTarget.value })} />
-        <Textarea {...pem} label={t('certificates.key')} required={!row} autoComplete="off" description={t(row ? 'certificates.keyKept' : 'certificates.keyHint')} value={d.keyPem} error={error('keyPem')} onChange={(e) => set({ keyPem: e.currentTarget.value })} />
+        <Input.Wrapper label={t('certificates.source')} labelElement="div"><div><SegmentedControl aria-label={t('certificates.source')} data={[{ value: 'fetch', label: t('certificates.byItself') }, { value: 'paste', label: t('certificates.paste') }]} value={d.fetch ? 'fetch' : 'paste'} onChange={(v) => set({ fetch: v === 'fetch' })} /></div></Input.Wrapper>
+        {d.fetch ? (
+          <>
+            <TagsInput label={t('certificates.names')} required description={t('certificates.namesHint')} inputWrapperOrder={ORDER} splitChars={[',', ' ', ';']} value={d.acmeNames} error={error('acmeNames')} onChange={(acmeNames) => set({ acmeNames })} />
+            <Alert color="blue">{t('certificates.how')}</Alert>
+          </>
+        ) : (
+          <>
+            <Textarea {...pem} label={t('certificates.cert')} required description={t('certificates.certHint')} value={d.certPem} error={error('certPem')} onChange={(e) => set({ certPem: e.currentTarget.value })} />
+            <Textarea {...pem} label={t('certificates.key')} required={!row || !!row.acmeNames} autoComplete="off" description={t(row && !row.acmeNames ? 'certificates.keyKept' : 'certificates.keyHint')} value={d.keyPem} error={error('keyPem')} onChange={(e) => set({ keyPem: e.currentTarget.value })} />
+          </>
+        )}
       </Stack>
     </EditorWindow>
   );

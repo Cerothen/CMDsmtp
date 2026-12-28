@@ -4,6 +4,11 @@
 
 ### NEW
 
+- `cmdsmtp --install` makes CMDsmtp a service that starts with the computer, on Linux, Windows, macOS and FreeBSD. `--uninstall` removes it and keeps the data.
+- Certificates from Let's Encrypt, fetched and renewed by CMDsmtp.
+- DKIM signatures for your own domains, with a check of the DNS record.
+- Devices in the same network can be recognized by their MAC address.
+- Before a client or a setting lets strangers send, you have to type a word, and the dashboard warns as long as it stays that way.
 - Notifications by email, Telegram, Microsoft Teams, Slack, Discord, ntfy or webhook: when a provider doesn't work, mail failed, a new client waits, a client reached its limit, or another provider stepped in. Repeats are grouped.
 - Statistics by day, provider, client and rule, also as CSV.
 - Single sign-on with OpenID Connect, with the roles Admin, Operator and Viewer.

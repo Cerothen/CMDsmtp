@@ -1,0 +1,39 @@
+package service
+
+import (
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+)
+
+func TestCommand(t *testing.T) {
+	for _, x := range [][2][]string{
+		{{"--install"}, {"install"}},
+		{{"--data-dir", "/x", "--install"}, {"install", "--data-dir", "/x"}},
+		{{"uninstall"}, {"uninstall"}},
+		{{"run", "--data-dir", "/x"}, {"run", "--data-dir", "/x"}},
+	} {
+		if got := Command(x[0]); !slices.Equal(got, x[1]) {
+			t.Errorf("%v became %v", x[0], got)
+		}
+	}
+}
+
+func TestPlace(t *testing.T) {
+	target := filepath.Join(t.TempDir(), "new", "cmdsmtp")
+	for range 2 { // also over an older one
+		if err := place(target); err != nil {
+			t.Fatal(err)
+		}
+	}
+	self, _ := os.Executable()
+	a, _ := os.Stat(self)
+	b, err := os.Stat(target)
+	if err != nil || a.Size() != b.Size() {
+		t.Fatal(b, err)
+	}
+	if left, _ := filepath.Glob(filepath.Join(filepath.Dir(target), ".cmdsmtp-*")); len(left) > 0 {
+		t.Error("left over:", left)
+	}
+}

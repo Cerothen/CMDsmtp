@@ -9,6 +9,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/netip"
 	"net/url"
@@ -34,6 +35,12 @@ func (s *Server) relayRoutes(user func(string, string, userHandler)) {
 	user(mayAdmin, "POST /api/certificates", s.saveCertificate)
 	user(mayAdmin, "PUT /api/certificates/{id}", s.saveCertificate)
 	user(mayAdmin, "DELETE /api/certificates/{id}", s.deleteCertificate)
+	user(mayAdmin, "POST /api/certificates/{id}/fetch", s.fetchCertificate)
+	user(mayAdmin, "GET /api/dkim", s.dkimKeys)
+	user(mayAdmin, "POST /api/dkim", s.saveDKIMKey)
+	user(mayAdmin, "PUT /api/dkim/{id}", s.saveDKIMKey)
+	user(mayAdmin, "DELETE /api/dkim/{id}", s.deleteDKIMKey)
+	user(mayAdmin, "POST /api/dkim/{id}/check", s.checkDKIMKey)
 	user(mayRules, "GET /api/providers", s.providers)
 	user(mayAdmin, "POST /api/providers", s.saveProvider)
 	user(mayAdmin, "PUT /api/providers/{id}", s.saveProvider)
@@ -144,6 +151,14 @@ func (s *Server) listeners(w http.ResponseWriter, r *http.Request, u *User) erro
 	return reply(w, http.StatusOK, map[string]any{"rows": out})
 }
 
+// bindOf also takes only a port, which means all addresses.
+func bindOf(v string) string {
+	if v = strings.TrimSpace(v); !strings.Contains(v, ":") {
+		v = ":" + v
+	}
+	return v
+}
+
 func (s *Server) saveListener(w http.ResponseWriter, r *http.Request, u *User) error {
 	var l store.Listener
 	if err := body(w, r, &l); err != nil {
@@ -152,10 +167,7 @@ func (s *Server) saveListener(w http.ResponseWriter, r *http.Request, u *User) e
 	l.ID = number(r, "id")
 	var c checks
 	c.name(&l.Name)
-	l.Bind = strings.TrimSpace(l.Bind)
-	if !strings.Contains(l.Bind, ":") {
-		l.Bind = ":" + l.Bind // only a port: all addresses
-	}
+	l.Bind = bindOf(l.Bind)
 	c.that(config.CheckBind(l.Bind) == nil, "bind", "not_an_address")
 	c.that(slices.Contains([]string{"none", "starttls", "starttls_required", "implicit"}, l.TLSMode), "tlsMode", "not_usable")
 	c.that(slices.Contains([]string{"none", "optional", "required"}, l.AuthMode), "authMode", "not_usable")
@@ -247,13 +259,18 @@ func (s *Server) saveCertificate(w http.ResponseWriter, r *http.Request, u *User
 	var in struct {
 		Name, CertPEM string
 		KeyPEM        secret.Text
-		Version       int64
+		// AcmeNames: fetch it for these names instead of taking one.
+		AcmeNames []string
+		Version   int64
 	}
 	if err := body(w, r, &in); err != nil {
 		return err
 	}
 	var c checks
 	c.name(&in.Name)
+	if len(in.AcmeNames) > 0 {
+		return s.saveFetched(w, r, u, &c, in.Name, in.AcmeNames, in.Version)
+	}
 	row := store.Certificate{ID: number(r, "id"), Name: in.Name, CertPEM: strings.TrimSpace(in.CertPEM) + "\n", Version: in.Version}
 	key := in.KeyPEM
 	if row.ID != 0 {
@@ -299,6 +316,66 @@ func (s *Server) deleteCertificate(w http.ResponseWriter, r *http.Request, u *Us
 	if err := s.saved(r, u, "certificates", "certificate.deleted", "Deleted the certificate "+c.Name, nil); err != nil {
 		return err
 	}
+	return done(w)
+}
+
+// saveFetched keeps a certificate that CMDsmtp gets by itself. Until it arrives, a self-signed one stands in.
+func (s *Server) saveFetched(w http.ResponseWriter, r *http.Request, u *User, c *checks, name string, names []string, version int64) error {
+	for i, n := range names {
+		n = strings.ToLower(strings.TrimSpace(n))
+		_, err := netip.ParseAddr(n)
+		if err == nil || len(n) > 253 || !hostName.MatchString(n) || !strings.Contains(n, ".") {
+			c.that(false, "acmeNames", "not_a_public_name")
+		}
+		names[i] = n
+	}
+	slices.Sort(names)
+	names = slices.Compact(names)
+	c.that(len(names) <= 50, "acmeNames", "too_many")
+	if err := c.err(); err != nil {
+		return err
+	}
+	row := store.Certificate{ID: number(r, "id"), Name: name, AcmeNames: strings.Join(names, " "), Version: version}
+	if row.ID != 0 {
+		rows, err := s.Core.Certificates(r.Context())
+		old, err := find(rows, err, func(x *store.Certificate) bool { return x.ID == row.ID })
+		if err != nil {
+			return err
+		}
+		if old.AcmeNames == row.AcmeNames {
+			row.CertPEM, row.AcmeIssued, row.AcmeTriedAt, row.AcmeProblem = old.CertPEM, old.AcmeIssued, old.AcmeTriedAt, old.AcmeProblem
+		}
+	}
+	var seal func(id int64) []byte
+	if row.CertPEM == "" {
+		text, key, err := relay.StandIn(names[0])
+		if err != nil {
+			return err
+		}
+		row.CertPEM = text
+		seal = func(id int64) []byte { return s.Box.Seal(key, "certificates", fmt.Sprint(id), "key") }
+	}
+	if err := s.Core.SaveCertificate(r.Context(), &row, seal); err != nil {
+		return err
+	}
+	action, text := verb(r)
+	if err := s.saved(r, u, "certificates", "certificate."+action, text+" the certificate "+row.Name, map[string]any{"fetchedFor": names}); err != nil {
+		return err
+	}
+	return reply(w, http.StatusOK, map[string]any{"id": row.ID})
+}
+
+func (s *Server) fetchCertificate(w http.ResponseWriter, r *http.Request, u *User) error {
+	rows, err := s.Core.Certificates(r.Context())
+	x, err := find(rows, err, func(x *store.Certificate) bool { return x.ID == number(r, "id") && x.AcmeNames != "" })
+	if err != nil {
+		return err
+	}
+	if err := s.Core.AcmeTried(r.Context(), x.ID, 0, ""); err != nil {
+		return err
+	}
+	s.Relay.FetchSoon()
+	s.Changed("certificates")
 	return done(w)
 }
 
@@ -594,7 +671,21 @@ func (s *Server) clients(w http.ResponseWriter, r *http.Request, u *User) error 
 	if err != nil {
 		return err
 	}
-	return reply(w, http.StatusOK, map[string]any{"rows": rows})
+	type row struct {
+		store.Client
+		// Near is the MAC address of the device that has the client's only address right now.
+		Near string `json:"near"`
+	}
+	out := make([]row, len(rows))
+	for i, c := range rows {
+		out[i].Client = c
+		if len(c.Networks) == 1 {
+			if p, err := netip.ParsePrefix(c.Networks[0]); err == nil && p.IsSingleIP() {
+				out[i].Near = s.Relay.Neighbors.MAC(p.Addr())
+			}
+		}
+	}
+	return reply(w, http.StatusOK, map[string]any{"rows": out})
 }
 
 var userName = regexp.MustCompile(`^[A-Za-z0-9._@+-]{1,100}$`)
@@ -606,6 +697,7 @@ func (s *Server) saveClient(w http.ResponseWriter, r *http.Request, u *User) err
 		Username     string   `json:"username"`
 		Networks     []string `json:"networks"`
 		Certificates []string `json:"certificates"`
+		MACs         []string `json:"macs"`
 		Capture      bool     `json:"capture"`
 		PerMinute    int      `json:"perMinute"`
 		PerHour      int      `json:"perHour"`
@@ -634,14 +726,26 @@ func (s *Server) saveClient(w http.ResponseWriter, r *http.Request, u *User) err
 		}
 	}
 	c.that(len(certs) <= 50, "certificates", "too_many")
-	c.that(len(in.Networks) > 0 || in.Username != "" || len(in.Certificates) > 0, "networks", "address_or_name")
+	macs := []string{}
+	for _, v := range in.MACs {
+		m, err := net.ParseMAC(strings.TrimSpace(v))
+		if err != nil || len(m) != 6 || m[0]&1 != 0 {
+			c.that(false, "macs", "not_a_mac")
+			break
+		}
+		if !slices.Contains(macs, m.String()) {
+			macs = append(macs, m.String())
+		}
+	}
+	c.that(len(macs) <= 50, "macs", "too_many")
+	c.that(len(in.Networks) > 0 || len(in.MACs) > 0 || in.Username != "" || len(in.Certificates) > 0, "networks", "address_or_name")
 	for path, n := range map[string]int{"perMinute": in.PerMinute, "perHour": in.PerHour, "perDay": in.PerDay} {
 		c.that(between(n, 0, 10_000_000), path, "out_of_range")
 	}
 	if err := c.err(); err != nil {
 		return err
 	}
-	row := store.Client{ID: number(r, "id"), Name: in.Name, State: in.State, Username: in.Username, Networks: nets, Certificates: certs, Capture: in.Capture, PerMinute: in.PerMinute, PerHour: in.PerHour, PerDay: in.PerDay, Note: in.Note, Version: in.Version}
+	row := store.Client{ID: number(r, "id"), Name: in.Name, State: in.State, Username: in.Username, Networks: nets, Certificates: certs, MACs: macs, Capture: in.Capture, PerMinute: in.PerMinute, PerHour: in.PerHour, PerDay: in.PerDay, Note: in.Note, Version: in.Version}
 	if err := s.Core.SaveClient(r.Context(), &row); err != nil {
 		return err
 	}
@@ -891,6 +995,10 @@ func (s *Server) saveSettings(w http.ResponseWriter, r *http.Request, u *User) e
 	c.that(between(in.MaxBodyMB, 1, 200), "maxBodyMb", "out_of_range")
 	c.that(between(in.FailedPerHour, 1, 100_000), "failedPerHour", "out_of_range")
 	in.MetricsNetworks = c.networks("metricsNetworks", in.MetricsNetworks)
+	in.AcmeDirectory, in.AcmeEmail, in.AcmeBind = strings.TrimSpace(in.AcmeDirectory), strings.TrimSpace(in.AcmeEmail), bindOf(in.AcmeBind)
+	c.that(serviceURL(in.AcmeDirectory), "acmeDirectory", "not_a_url")
+	c.that(in.AcmeEmail == "" || message.ValidAddress(in.AcmeEmail), "acmeEmail", "not_an_address")
+	c.that(config.CheckBind(in.AcmeBind) == nil, "acmeBind", "not_an_address")
 	if err := c.err(); err != nil {
 		return err
 	}

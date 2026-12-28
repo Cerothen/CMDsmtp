@@ -138,7 +138,7 @@ func (d *DB) order(ctx context.Context, table string, ids []int64) error {
 // header lines that the relay added.
 func (d *DB) Content(ctx context.Context, message, delivery int64) (original, changed []byte, added string, err error) {
 	var a, b []byte
-	err = d.R.QueryRowContext(ctx, `SELECT b.original, m.added, (SELECT v.content FROM deliveries d JOIN versions v ON v.id = d.version_id WHERE d.message_id = m.id AND (d.id = ?2 OR ?2 = 0) ORDER BY d.id LIMIT 1)
+	err = d.R.QueryRowContext(ctx, `SELECT b.original, coalesce((SELECT signature FROM deliveries WHERE message_id = m.id AND (id = ?2 OR ?2 = 0) ORDER BY id LIMIT 1), '') || m.added, (SELECT v.content FROM deliveries d JOIN versions v ON v.id = d.version_id WHERE d.message_id = m.id AND (d.id = ?2 OR ?2 = 0) ORDER BY d.id LIMIT 1)
 		FROM messages m JOIN bodies b ON b.message_id = m.id WHERE m.id = ?1`, message, delivery).Scan(&a, &added, &b)
 	if err == sql.ErrNoRows {
 		return nil, nil, "", ErrNotFound

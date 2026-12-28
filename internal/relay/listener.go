@@ -372,7 +372,7 @@ func (s *session) Mail(from string, o *smtp.MailOptions) error {
 			return errDenied
 		}
 		c = now
-	} else if c = st.clients.byIP(s.ip); c == nil {
+	} else if c = s.r.byDevice(st, s.ip); c == nil {
 		var err error
 		if c, err = s.r.meet(context.Background(), s.ip); err != nil {
 			s.r.Log.Error("new client not saved", "ip", s.ip, "error", err)
