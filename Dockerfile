@@ -22,8 +22,8 @@ FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=build /out/cmdsmtp /cmdsmtp
 COPY --from=build --chown=65532:65532 --chmod=700 /out/data /data
 VOLUME /data
-# The web interface. The mail ports arrive with the relay: 2525, 2587 and 2465.
-EXPOSE 8025
+# The web interface, and mail. 2587 and 2465 are for listeners that you add.
+EXPOSE 8025 2525 2587 2465
 USER 65532:65532
 HEALTHCHECK --interval=30s --timeout=6s --start-period=10s CMD ["/cmdsmtp", "healthcheck", "--data-dir", "/data", "--ui-bind", "0.0.0.0:8025"]
 ENTRYPOINT ["/cmdsmtp"]

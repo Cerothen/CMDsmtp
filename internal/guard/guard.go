@@ -1,4 +1,5 @@
-package api
+// Package guard slows down guessing of passwords.
+package guard
 
 import (
 	"net/netip"
@@ -6,8 +7,8 @@ import (
 	"time"
 )
 
-// limiter slows down guessing: after five wrong passwords an address waits, longer each time.
-type limiter struct {
+// Limiter slows down guessing: after five wrong passwords an address waits, longer each time.
+type Limiter struct {
 	mu   sync.Mutex
 	seen map[string]*attempts
 	now  func() time.Time
@@ -26,7 +27,7 @@ const (
 	mostSeen     = 10_000
 )
 
-func newLimiter() *limiter { return &limiter{seen: map[string]*attempts{}, now: time.Now} }
+func New() *Limiter { return &Limiter{seen: map[string]*attempts{}, now: time.Now} }
 
 // key puts a whole IPv6 network together, since one person has all of its addresses.
 func key(ip string) string {
@@ -38,7 +39,7 @@ func key(ip string) string {
 	return p.String()
 }
 
-func (l *limiter) wait(ip string) time.Duration {
+func (l *Limiter) Wait(ip string) time.Duration {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if a := l.seen[key(ip)]; a != nil {
@@ -47,7 +48,7 @@ func (l *limiter) wait(ip string) time.Duration {
 	return 0
 }
 
-func (l *limiter) failed(ip string) {
+func (l *Limiter) Failed(ip string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	now := l.now()
@@ -70,7 +71,7 @@ func (l *limiter) failed(ip string) {
 	}
 }
 
-func (l *limiter) succeeded(ip string) {
+func (l *Limiter) Succeeded(ip string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	delete(l.seen, key(ip))

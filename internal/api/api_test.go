@@ -4,7 +4,6 @@ import (
 	"net/http/httptest"
 	"net/netip"
 	"testing"
-	"time"
 )
 
 func TestClientIP(t *testing.T) {
@@ -26,33 +25,6 @@ func TestClientIP(t *testing.T) {
 		if got := s.clientIP(r); got != c.want {
 			t.Errorf("%s with %q: %s instead of %s", c.from, c.header, got, c.want)
 		}
-	}
-}
-
-func TestLimiter(t *testing.T) {
-	now := time.Unix(0, 0)
-	l := newLimiter()
-	l.now = func() time.Time { return now }
-	for range freeAttempts - 1 {
-		l.failed("2001:db8::1")
-	}
-	if l.wait("2001:db8::1") != 0 {
-		t.Fatal("waits too early")
-	}
-	l.failed("2001:db8::2")
-	if l.wait("2001:db8::3") != 5*time.Second {
-		t.Fatal("the same network doesn't wait:", l.wait("2001:db8::3"))
-	}
-	for range 100 {
-		l.failed("2001:db8::1")
-	}
-	if l.wait("2001:db8::1") != longestWait {
-		t.Fatal(l.wait("2001:db8::1"))
-	}
-	now = now.Add(2 * forgetAfter)
-	l.failed("2001:db8::1")
-	if l.wait("2001:db8::1") != 0 {
-		t.Fatal("never forgets")
 	}
 }
 

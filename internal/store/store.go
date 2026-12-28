@@ -44,6 +44,12 @@ func Open(ctx context.Context, path, kind string) (*DB, error) {
 		return nil, err
 	}
 	w.SetMaxOpenConns(1)
+	if kind == "mail" {
+		if err := giveBackSpace(ctx, w); err != nil {
+			w.Close()
+			return nil, fmt.Errorf("%s: %w", path, err)
+		}
+	}
 	if err := migrate(ctx, w, path, kind); err != nil {
 		w.Close()
 		return nil, fmt.Errorf("%s: %w", path, err)
@@ -86,6 +92,31 @@ func (d *DB) Tx(ctx context.Context, f func(*sql.Tx) error) error {
 		return err
 	}
 	return tx.Commit()
+}
+
+// giveBackSpace lets deleted mail make the file smaller. For a database made without it, that takes one rewrite.
+func giveBackSpace(ctx context.Context, w *sql.DB) error {
+	var mode int
+	if err := w.QueryRowContext(ctx, "PRAGMA auto_vacuum").Scan(&mode); err != nil || mode == 2 {
+		return err
+	}
+	_, err := w.ExecContext(ctx, "PRAGMA auto_vacuum = 2; VACUUM")
+	return err
+}
+
+// Lock keeps a second CMDsmtp away from the same data folder. The system frees it when the program ends.
+func Lock(ctx context.Context, dir string) (unlock func() error, err error) {
+	db, err := sql.Open("sqlite", filepath.Join(dir, "lock.db")+"?_txlock=exclusive&_pragma=busy_timeout(2000)")
+	if err != nil {
+		return nil, err
+	}
+	db.SetMaxOpenConns(1)
+	tx, err := db.BeginTx(context.WithoutCancel(ctx), nil)
+	if err != nil {
+		db.Close()
+		return nil, fmt.Errorf("%s is in use by another CMDsmtp", dir)
+	}
+	return func() error { tx.Rollback(); return db.Close() }, nil
 }
 
 func migrate(ctx context.Context, db *sql.DB, path, kind string) error {

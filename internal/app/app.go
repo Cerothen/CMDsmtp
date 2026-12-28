@@ -18,6 +18,8 @@ import (
 
 	"github.com/Cerothen/CMDsmtp/internal/api"
 	"github.com/Cerothen/CMDsmtp/internal/config"
+	"github.com/Cerothen/CMDsmtp/internal/guard"
+	"github.com/Cerothen/CMDsmtp/internal/relay"
 	"github.com/Cerothen/CMDsmtp/internal/secret"
 	"github.com/Cerothen/CMDsmtp/internal/store"
 	"github.com/Cerothen/CMDsmtp/web"
@@ -27,6 +29,7 @@ type Options struct {
 	DataDir    string
 	ConfigPath string // empty: config.yaml in the data directory
 	UIBind     string // empty: as in the config
+	SMTPBind   string // where the first start listens for mail
 	Version    string
 	Stderr     io.Writer
 	// Ready is called with the address of the web interface once it answers.
@@ -62,6 +65,11 @@ func Run(ctx context.Context, o Options) (err error) {
 		}
 		cfg.UI.Bind = o.UIBind
 	}
+	unlock, err := store.Lock(ctx, dir)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, unlock()) }()
 	log, closeLog := newLogger(cfg, o.Stderr)
 	defer closeLog()
 
@@ -84,7 +92,14 @@ func Run(ctx context.Context, o Options) (err error) {
 		return err
 	}
 
-	server, err := api.New(api.Options{
+	var server *api.Server
+	limiter := guard.New()
+	mails, err := relay.New(ctx, relay.Options{Core: core, Mail: mail, Box: box, Log: log, Limiter: limiter, FirstListener: o.SMTPBind, Changed: func(kind string) { server.Changed(kind) }})
+	if err != nil {
+		return err
+	}
+	server, err = api.New(api.Options{
+		Relay: mails, Limiter: limiter,
 		Config: cfg, Core: core, Mail: mail, Box: box, UI: web.Dist(), Log: log, Version: o.Version,
 		PasswordChanged: func() {
 			if err := os.Remove(filepath.Join(dir, passwordFile)); err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -95,10 +110,10 @@ func Run(ctx context.Context, o Options) (err error) {
 	if err != nil {
 		return err
 	}
-	return serve(ctx, cfg, server, log, o)
+	return serve(ctx, cfg, server, mails, log, o)
 }
 
-func serve(ctx context.Context, cfg *config.Config, server *api.Server, log *slog.Logger, o Options) error {
+func serve(ctx context.Context, cfg *config.Config, server *api.Server, mails *relay.Relay, log *slog.Logger, o Options) error {
 	h := &http.Server{
 		Handler:           server.Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
@@ -127,12 +142,20 @@ func serve(ctx context.Context, cfg *config.Config, server *api.Server, log *slo
 			failed <- h.Serve(l)
 		}
 	}()
+	relayCtx, stopRelay := context.WithCancel(ctx)
+	defer stopRelay()
+	relayDone := make(chan error, 1)
+	go func() { relayDone <- mails.Run(relayCtx) }()
 	log.Info("started", "version", o.Version, "web", scheme+"://"+l.Addr().String(), "data", o.DataDir)
 	if o.Ready != nil {
 		o.Ready(l.Addr())
 	}
 	select {
 	case err := <-failed:
+		stopRelay()
+		return errors.Join(err, <-relayDone)
+	case err := <-relayDone:
+		h.Close()
 		return err
 	case <-ctx.Done():
 	}
@@ -143,6 +166,10 @@ func serve(ctx context.Context, cfg *config.Config, server *api.Server, log *slo
 	if err := h.Shutdown(stop); err != nil {
 		h.Close()
 		log.Warn("some requests were cut off", "error", err)
+	}
+	// The databases stay open until nothing is being sent any more.
+	if err := <-relayDone; err != nil {
+		return err
 	}
 	log.Info("stopped")
 	return nil

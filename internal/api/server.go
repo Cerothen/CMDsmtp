@@ -16,6 +16,8 @@ import (
 	"time"
 
 	"github.com/Cerothen/CMDsmtp/internal/config"
+	"github.com/Cerothen/CMDsmtp/internal/guard"
+	"github.com/Cerothen/CMDsmtp/internal/relay"
 	"github.com/Cerothen/CMDsmtp/internal/secret"
 	"github.com/Cerothen/CMDsmtp/internal/store"
 )
@@ -27,6 +29,9 @@ type Options struct {
 	Box    *secret.Box
 	UI     fs.FS
 	Log    *slog.Logger
+	Relay  *relay.Relay
+	// Limiter slows down password guessing, here and on the listeners together.
+	Limiter *guard.Limiter
 	// Version is shown in the interface.
 	Version string
 	// PasswordChanged is called after the superuser chose a password.
@@ -37,7 +42,6 @@ type Server struct {
 	Options
 	started time.Time
 	proxies []netip.Prefix
-	limiter *limiter
 	live    *hub
 	mux     *http.ServeMux
 }
@@ -47,7 +51,7 @@ func New(o Options) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Server{Options: o, started: time.Now(), proxies: proxies, limiter: newLimiter(), live: newHub(), mux: http.NewServeMux()}
+	s := &Server{Options: o, started: time.Now(), proxies: proxies, live: newHub(), mux: http.NewServeMux()}
 	s.mux.HandleFunc("GET /healthz", s.health)
 
 	open := func(pattern string, h handler) { s.mux.Handle(pattern, s.wrap(h, nil)) }
@@ -71,6 +75,7 @@ func New(o Options) (*Server, error) {
 	user("GET /api/audit", s.audit)
 	user("GET /api/audit.csv", s.auditCSV)
 	user("GET /api/ws", s.socket)
+	s.relayRoutes(user)
 	open("/api/", func(http.ResponseWriter, *http.Request) error { return errNotFound })
 	s.mux.Handle("/", s.files())
 	return s, nil
@@ -88,8 +93,8 @@ func (s *Server) Handler() http.Handler {
 // Close ends the live connections, which a graceful shutdown doesn't wait for.
 func (s *Server) Close() { s.live.close() }
 
-// Changed tells open pages to fetch one kind of thing again.
-func (s *Server) Changed(kind string) { s.live.send(kind) }
+// Changed tells open pages to fetch one kind of thing again. News of the same kind within a moment is sent once.
+func (s *Server) Changed(kind string) { s.live.soon(kind) }
 
 // Error is an answer that the interface can show.
 type Error struct {
@@ -141,7 +146,18 @@ func (s *Server) wrap(h handler, uh userHandler) http.Handler {
 
 func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
 	var e *Error
-	if !errors.As(err, &e) {
+	var t *store.Taken
+	switch {
+	case errors.As(err, &e):
+	case errors.Is(err, store.ErrNotFound):
+		e = errNotFound
+	case errors.Is(err, store.ErrChanged):
+		e = &Error{Status: http.StatusConflict, Code: "changed_elsewhere", Message: "Somebody else changed this in the meantime."}
+	case errors.As(err, &t) && t.Field == "id":
+		e = &Error{Status: http.StatusConflict, Code: "in_use", Message: "This is still in use."}
+	case errors.As(err, &t):
+		e = invalid(t.Field, "taken")
+	default:
 		if errors.Is(err, context.Canceled) {
 			return
 		}

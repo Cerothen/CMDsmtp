@@ -49,6 +49,7 @@ func run(args []string) error {
 	f.StringVar(&o.DataDir, "data-dir", defaultDataDir(), "`folder` for the config, key and databases")
 	f.StringVar(&o.ConfigPath, "config", "", "config `file` (default config.yaml in the data folder)")
 	f.StringVar(&o.UIBind, "ui-bind", "", "`address` of the web interface, instead of the one in the config")
+	f.StringVar(&o.SMTPBind, "smtp-bind", ":2525", "`address` of the listener that the first start makes")
 	f.Parse(args)
 	if f.NArg() > 0 {
 		return fmt.Errorf("unexpected %q; see cmdsmtp --help", f.Arg(0))

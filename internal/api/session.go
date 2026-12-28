@@ -70,7 +70,7 @@ func (s *Server) signIn(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	ip := s.clientIP(r)
-	if wait := s.limiter.wait(ip); wait > 0 {
+	if wait := s.Limiter.Wait(ip); wait > 0 {
 		w.Header().Set("Retry-After", strconv.Itoa(int(wait.Seconds())+1))
 		return &Error{Status: http.StatusTooManyRequests, Code: "too_many_attempts", Message: "Too many wrong passwords. Wait a little and try again."}
 	}
@@ -84,11 +84,11 @@ func (s *Server) signIn(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 	if !ok || in.Username != admin.Username {
-		s.limiter.failed(ip)
+		s.Limiter.Failed(ip)
 		s.record(r, limit(in.Username, 60), "session.refused", "Wrong name or password", nil)
 		return &Error{Status: http.StatusUnauthorized, Code: "wrong_password", Message: "The name or the password is wrong."}
 	}
-	s.limiter.succeeded(ip)
+	s.Limiter.Succeeded(ip)
 	if err := s.startSession(w, r, admin.Username); err != nil {
 		return err
 	}
@@ -154,7 +154,7 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request, u *User)
 		return invalid("new", "same")
 	}
 	ip := s.clientIP(r)
-	if s.limiter.wait(ip) > 0 {
+	if s.Limiter.Wait(ip) > 0 {
 		return &Error{Status: http.StatusTooManyRequests, Code: "too_many_attempts", Message: "Too many wrong passwords. Wait a little and try again."}
 	}
 	ok, err := secret.CheckPassword(r.Context(), s.Config.Superuser().PasswordHash, in.Current)
@@ -162,7 +162,7 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request, u *User)
 		return err
 	}
 	if !ok {
-		s.limiter.failed(ip)
+		s.Limiter.Failed(ip)
 		return invalid("current", "wrong")
 	}
 	hash, err := secret.HashPassword(r.Context(), in.New)

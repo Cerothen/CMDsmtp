@@ -26,7 +26,7 @@ func start(t *testing.T, dir string) *running {
 	ctx, cancel := context.WithCancel(t.Context())
 	ready, ended := make(chan net.Addr, 1), make(chan error, 1)
 	go func() {
-		ended <- Run(ctx, Options{DataDir: dir, UIBind: "127.0.0.1:0", Version: "test", Stderr: t.Output(), Ready: func(a net.Addr) { ready <- a }})
+		ended <- Run(ctx, Options{DataDir: dir, UIBind: "127.0.0.1:0", SMTPBind: "127.0.0.1:0", Version: "test", Stderr: t.Output(), Ready: func(a net.Addr) { ready <- a }})
 	}()
 	var addr net.Addr
 	select {
@@ -165,7 +165,7 @@ func TestRefusesToStartWithoutItsKey(t *testing.T) {
 	key := filepath.Join(dir, "master.key")
 	os.Rename(key, key+".away")
 	run := func() error {
-		return Run(t.Context(), Options{DataDir: dir, UIBind: "127.0.0.1:0", Stderr: io.Discard})
+		return Run(t.Context(), Options{DataDir: dir, UIBind: "127.0.0.1:0", SMTPBind: "127.0.0.1:0", Stderr: io.Discard})
 	}
 	if err := run(); err == nil || !strings.Contains(err.Error(), "restore it from your copy") {
 		t.Fatal("started without the key:", err)

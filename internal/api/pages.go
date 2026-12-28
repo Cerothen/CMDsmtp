@@ -13,6 +13,8 @@ import (
 
 type warning struct {
 	Code string `json:"code"`
+	Name string `json:"name,omitempty"`
+	Text string `json:"text,omitempty"`
 }
 
 const keyBackupSetting = "master_key_backed_up"
@@ -24,16 +26,57 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request, u *User) erro
 	}
 	warnings := []warning{}
 	if backedUp == 0 {
-		warnings = append(warnings, warning{"key_not_backed_up"})
+		warnings = append(warnings, warning{Code: "key_not_backed_up"})
 	}
 	if !s.Config.UI.Loopback() && !s.https(r) {
-		warnings = append(warnings, warning{"no_tls"})
+		warnings = append(warnings, warning{Code: "no_tls"})
 	}
 	recent, _, err := s.Core.Audit(r.Context(), store.AuditQuery{Limit: 5})
 	if err != nil {
 		return err
 	}
+	listeners, err := s.Core.Listeners(r.Context())
+	if err != nil {
+		return err
+	}
+	for _, l := range listeners {
+		if p := s.Relay.ListenerProblem(l.ID); p != "" {
+			warnings = append(warnings, warning{"listener_down", l.Name, p})
+		}
+	}
+	providers, err := s.Core.Providers(r.Context())
+	if err != nil {
+		return err
+	}
+	for _, p := range providers {
+		if t := s.Relay.ProviderProblem(p.ID); t != "" && p.Enabled {
+			warnings = append(warnings, warning{"provider_down", p.Name, t})
+		}
+	}
+	if len(providers) > 0 && !s.Relay.Ready() {
+		warnings = append(warnings, warning{Code: "default_provider_off"})
+	}
+	clients, err := s.Core.Clients(r.Context())
+	if err != nil {
+		return err
+	}
+	waiting, approved := []store.Client{}, 0
+	for _, c := range clients {
+		switch c.State {
+		case "pending":
+			waiting = append(waiting, c)
+		case "approved":
+			approved++
+		}
+	}
+	counts, err := s.Mail.Counts(r.Context(), time.Now().Add(-24*time.Hour).UnixMilli())
+	if err != nil {
+		return err
+	}
 	return reply(w, http.StatusOK, map[string]any{
+		"counts":    counts,
+		"waiting":   waiting,
+		"setup":     map[string]bool{"provider": len(providers) > 0, "client": approved > 0, "mail": s.Mail.HasSent(r.Context())},
 		"warnings":  warnings,
 		"masterKey": s.Config.MasterKey(),
 		"version":   s.Version,

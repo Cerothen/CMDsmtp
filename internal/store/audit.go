@@ -40,6 +40,11 @@ type AuditQuery struct {
 // Only these reach the ORDER BY.
 var auditColumns = map[string]string{"": "at", "at": "at", "actor": "actor", "ip": "ip", "action": "action"}
 
+// like finds a text anywhere, with its % and _ taken literally.
+func like(s string) string {
+	return "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(s) + "%"
+}
+
 func (d *DB) Audit(ctx context.Context, q AuditQuery) (rows []Entry, total int, err error) {
 	where, args := []string{"1"}, []any{}
 	add := func(s string, v ...any) { where, args = append(where, s), append(args, v...) }
@@ -47,8 +52,8 @@ func (d *DB) Audit(ctx context.Context, q AuditQuery) (rows []Entry, total int, 
 		add("action = ?", q.Action)
 	}
 	if q.Text != "" {
-		like := "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(q.Text) + "%"
-		add(`(actor LIKE ? ESCAPE '\' OR ip LIKE ? ESCAPE '\' OR summary LIKE ? ESCAPE '\')`, like, like, like)
+		l := like(q.Text)
+		add(`(actor LIKE ? ESCAPE '\' OR ip LIKE ? ESCAPE '\' OR summary LIKE ? ESCAPE '\')`, l, l, l)
 	}
 	if q.From > 0 {
 		add("at >= ?", q.From)

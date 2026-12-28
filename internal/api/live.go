@@ -14,16 +14,33 @@ import (
 type hub struct {
 	mu     sync.Mutex
 	pages  map[chan string]struct{}
+	timers map[string]bool // kinds that are about to be sent
 	ctx    context.Context
 	cancel context.CancelFunc
 }
 
 func newHub() *hub {
 	ctx, cancel := context.WithCancel(context.Background())
-	return &hub{pages: map[chan string]struct{}{}, ctx: ctx, cancel: cancel}
+	return &hub{pages: map[chan string]struct{}{}, timers: map[string]bool{}, ctx: ctx, cancel: cancel}
 }
 
 func (h *hub) close() { h.cancel() }
+
+// soon sends after a short while, so that a thousand mails don't make a thousand messages.
+func (h *hub) soon(kind string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.timers[kind] {
+		return
+	}
+	h.timers[kind] = true
+	time.AfterFunc(300*time.Millisecond, func() {
+		h.mu.Lock()
+		delete(h.timers, kind)
+		h.mu.Unlock()
+		h.send(kind)
+	})
+}
 
 func (h *hub) send(kind string) {
 	h.mu.Lock()
