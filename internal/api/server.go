@@ -13,6 +13,7 @@ import (
 	"path"
 	"runtime/debug"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Cerothen/CMDsmtp/internal/config"
@@ -40,11 +41,13 @@ type Options struct {
 
 type Server struct {
 	Options
-	started time.Time
-	proxies []netip.Prefix
-	live    *hub
-	mux     *http.ServeMux
-	frames  *frames
+	started  time.Time
+	proxies  []netip.Prefix
+	live     *hub
+	mux      *http.ServeMux
+	frames   *frames
+	arrivals arrivals
+	backups  sync.Map // key: file and name of a backup to fetch
 }
 
 func New(o Options) (*Server, error) {
@@ -52,14 +55,23 @@ func New(o Options) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Server{Options: o, started: time.Now(), proxies: proxies, live: newHub(), mux: http.NewServeMux()}
+	s := &Server{Options: o, started: time.Now(), proxies: proxies, live: newHub(), mux: http.NewServeMux(), arrivals: arrivals{list: map[string]arrival{}}}
 	s.mux.HandleFunc("GET /healthz", s.health)
+
+	s.mux.Handle("GET /metrics", s.metricsPage())
 
 	open := func(pattern string, h handler) { s.mux.Handle(pattern, s.wrap(h, nil)) }
 	// first: also for somebody who still has to choose a password.
-	first := func(pattern string, h userHandler) { s.mux.Handle(pattern, s.wrap(nil, h)) }
-	user := func(pattern string, h userHandler) {
-		first(pattern, func(w http.ResponseWriter, r *http.Request, u *User) error {
+	first := func(what, pattern string, h userHandler) {
+		s.mux.Handle(pattern, s.wrap(nil, func(w http.ResponseWriter, r *http.Request, u *User) error {
+			if !u.may(what) {
+				return errForbidden
+			}
+			return h(w, r, u)
+		}))
+	}
+	user := func(what, pattern string, h userHandler) {
+		first(what, pattern, func(w http.ResponseWriter, r *http.Request, u *User) error {
 			if u.MustChangePassword {
 				return &Error{Status: http.StatusForbidden, Code: "password_change_needed", Message: "Choose a new password first."}
 			}
@@ -67,15 +79,32 @@ func New(o Options) (*Server, error) {
 		})
 	}
 	open("POST /api/session", s.signIn)
-	first("GET /api/session", s.session)
-	first("DELETE /api/session", s.signOut)
-	first("PUT /api/password", s.changePassword)
-	user("PUT /api/preferences", s.savePreferences)
-	user("GET /api/dashboard", s.dashboard)
-	user("PUT /api/key-backup", s.keyBackup)
-	user("GET /api/audit", s.audit)
-	user("GET /api/audit.csv", s.auditCSV)
-	user("GET /api/ws", s.socket)
+	first(isPerson, "GET /api/session", s.session)
+	first(isPerson, "DELETE /api/session", s.signOut)
+	first(isSuper, "PUT /api/password", s.changePassword)
+	user(isPerson, "PUT /api/preferences", s.savePreferences)
+	user(mayView, "GET /api/dashboard", s.dashboard)
+	user(mayAdmin, "PUT /api/key-backup", s.keyBackup)
+	user(mayAdmin, "GET /api/audit", s.audit)
+	user(mayAdmin, "GET /api/audit.csv", s.auditCSV)
+	user(isPerson, "GET /api/ws", s.socket)
+	open("GET /api/sign-in", s.signInWays)
+	open("GET /api/oidc/start", s.startOIDC)
+	open("GET /api/oidc/return", s.finishOIDC)
+	user(mayOwn, "GET /api/oidc", s.oidc)
+	user(mayOwn, "PUT /api/oidc", s.saveOIDC)
+	user(mayOwn, "GET /api/tokens", s.apiTokens)
+	user(mayOwn, "POST /api/tokens", s.addAPIToken)
+	user(mayOwn, "DELETE /api/tokens/{id}", s.deleteAPIToken)
+	user(mayAdmin, "GET /api/channels", s.channels)
+	user(mayAdmin, "POST /api/channels", s.saveChannel)
+	user(mayAdmin, "PUT /api/channels/{id}", s.saveChannel)
+	user(mayAdmin, "DELETE /api/channels/{id}", s.deleteChannel)
+	user(mayAdmin, "POST /api/channels/{id}/test", s.testChannel)
+	user(mayView, "GET /api/stats", s.stats)
+	user(mayView, "GET /api/stats.csv", s.statsCSV)
+	user(isSuper, "POST /api/backup", s.backup)
+	user(isSuper, "GET /api/backup/{key}", s.fetchBackup)
 	s.relayRoutes(user)
 	s.ruleRoutes(user)
 	s.contentRoutes(user)

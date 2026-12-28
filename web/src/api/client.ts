@@ -1,7 +1,11 @@
 import { useQuery, type QueryClient } from '@tanstack/react-query';
 import { known, t } from '../i18n';
 
-export interface Session { user: string; mustChangePassword: boolean; preferences: { theme: string }; version: string }
+export interface Session { user: string; mustChangePassword: boolean; role: 'superuser' | 'admin' | 'operator' | 'viewer'; /** What the server allows. */ can: string[]; preferences: { theme: string }; version: string }
+export interface Channel { id: number; name: string; kind: string; enabled: boolean; target: string; sender: string; events: string[]; secretSet: boolean; updatedAt: number; version: number }
+export interface ApiToken { id: number; name: string; scopes: string[]; networks: string[]; createdBy: string; createdAt: number; expiresAt: number | null; lastUsedAt: number | null }
+export interface Oidc { settings: { enabled: boolean; label: string; issuer: string; clientId: string; scopes: string; claim: string; admins: string[]; operators: string[]; viewers: string[] }; secretSet: boolean; returnAddress: string }
+export interface StatRow { name: string; at: number; counts: Record<string, number> }
 export interface AuditEntry { id: number; at: number; actor: string; ip: string; action: string; summary: string }
 export interface Listener { id: number; name: string; enabled: boolean; bind: string; tlsMode: 'none' | 'starttls' | 'starttls_required' | 'implicit'; authMode: 'none' | 'optional' | 'required'; unknownClients: 'refuse' | 'hold'; clientCerts: 'none' | 'optional' | 'required'; trustedProxies: string; tag: string; certificateId: number | null; maxSizeMb: number; maxRecipients: number; maxConnections: number; timeoutSeconds: number; updatedAt: number; version: number; problem: string }
 export interface Certificate { id: number; name: string; certPem: string; selfMade: boolean; subject: string; names: string[]; expiresAt: number; updatedAt: number; version: number }
@@ -23,7 +27,7 @@ export interface Edit { rule: string; kind: string; header?: string; before?: st
 export interface Route { id: number; name: string; enabled: boolean; conditions: Conditions; destination: 'default' | 'provider' | 'group' | 'capture'; providerId: number | null; groupId: number | null; uncertain: 'same' | 'fallback' | 'never'; updatedAt: number; version: number }
 export interface Transform { id: number; name: string; enabled: boolean; conditions: Conditions; actions: Action[]; updatedAt: number; version: number }
 export interface TestResult { to: string[]; route: string; state: MailState; provider: string; group: string; mailFrom: string; refused: Record<string, string>; edits: Edit[] | null; notes: string[] | null; raw: string; cut: boolean; changes: Change[] }
-export interface Settings { hostname: string; autoApprove: boolean; bodyDays: number; logDays: number; maxBodyMb: number; autoSuppress: boolean; suppressDays: number }
+export interface Settings { hostname: string; autoApprove: boolean; bodyDays: number; logDays: number; maxBodyMb: number; autoSuppress: boolean; suppressDays: number; failedPerHour: number; metrics: boolean; metricsNetworks: string[] }
 export interface DashboardData { counts: Partial<Record<MailState, number>>; waiting: Client[]; setup: { provider: boolean; client: boolean; mail: boolean }; warnings: { code: string; id?: number; name?: string; text?: string }[]; masterKey: string; version: string; startedAt: number; sizes: { core: number; mail: number }; recent: AuditEntry[] }
 
 /** Says what to do: the text for exactly this field, or the general one for the kind of mistake. */
@@ -64,6 +68,11 @@ export const useSession = () => useQuery({
   queryKey: ['session'],
   queryFn: () => api<Session>('GET', '/session').catch((e: ApiError) => { if (e.status === 401) return null; throw e; }),
 });
+/** Asks what the person who is signed in may do. */
+export function useCan() {
+  const all = useSession().data?.can ?? [];
+  return (perm?: string) => !perm || all.includes(perm);
+}
 /** All of one kind of thing: '/providers', '/clients', ... */
 export const useRows = <T>(kind: string) => useQuery({ queryKey: [kind], queryFn: () => api<{ rows: T[] }>('GET', `/${kind}`).then((r) => r.rows) });
 export const useDashboard = () => useQuery({ queryKey: ['dashboard'], queryFn: () => api<DashboardData>('GET', '/dashboard') });

@@ -5,11 +5,8 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
-	"slices"
-	"strings"
 
 	"github.com/Cerothen/CMDsmtp/internal/relay"
-	"github.com/Cerothen/CMDsmtp/internal/secret"
 	"github.com/Cerothen/CMDsmtp/internal/store"
 )
 
@@ -78,54 +75,4 @@ func (s *Server) finishSignIn(w http.ResponseWriter, r *http.Request, u *User) e
 	s.record(r, u.Name, "provider.connected", "Connected the provider "+p.Name+" as "+account, nil)
 	s.Changed("providers")
 	return reply(w, http.StatusOK, map[string]any{"ok": true, "text": account, "name": p.Name})
-}
-
-// Alerts
-
-func (s *Server) alert(w http.ResponseWriter, r *http.Request, u *User) error {
-	a, err := s.Relay.Alert(r.Context())
-	if err != nil {
-		return err
-	}
-	return reply(w, http.StatusOK, map[string]any{"kind": a.Kind, "urlSet": len(a.URL) > 0})
-}
-
-func (s *Server) saveAlert(w http.ResponseWriter, r *http.Request, u *User) error {
-	var in struct {
-		Kind string      `json:"kind"`
-		URL  secret.Text `json:"url"`
-	}
-	if err := body(w, r, &in); err != nil {
-		return err
-	}
-	in.URL = secret.Text(strings.TrimSpace(in.URL.Reveal()))
-	old, err := s.Relay.Alert(r.Context())
-	if err != nil {
-		return err
-	}
-	var c checks
-	c.that(in.Kind == "" || slices.Contains(relay.AlertKinds, in.Kind), "kind", "not_usable")
-	if in.Kind != "" {
-		c.that(in.URL != "" || len(old.URL) > 0 && old.Kind == in.Kind, "url", "required")
-	}
-	if in.URL != "" {
-		a, err := url.Parse(in.URL.Reveal())
-		c.that(err == nil && (a.Scheme == "https" || a.Scheme == "http") && a.Hostname() != "", "url", "not_a_url")
-	}
-	if err := c.err(); err != nil {
-		return err
-	}
-	if err := s.Relay.SaveAlert(r.Context(), in.Kind, in.URL); err != nil {
-		return err
-	}
-	s.record(r, u.Name, "alert.changed", "Changed where alerts go", map[string]any{"kind": in.Kind, "newAddress": in.URL != ""})
-	s.Changed("alert")
-	return done(w)
-}
-
-func (s *Server) testAlert(w http.ResponseWriter, r *http.Request, u *User) error {
-	if err := s.Relay.SendAlert(r.Context(), "CMDsmtp: test alert", "Alerts arrive here when a provider stops sending."); err != nil {
-		return reply(w, http.StatusOK, map[string]any{"ok": false, "text": err.Error()})
-	}
-	return reply(w, http.StatusOK, map[string]any{"ok": true, "text": ""})
 }

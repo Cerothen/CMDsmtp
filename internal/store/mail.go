@@ -116,6 +116,9 @@ type Job struct {
 	Stay            bool
 	// OnUncertain is what the routing rule says: fallback, same or never.
 	OnUncertain string
+	// The client it came from; 0 and Own for what CMDsmtp wrote itself.
+	ClientID   int64
+	ClientName string
 }
 
 // Plan says who gets a delivery next: Provider only, or whoever's turn it is when that is 0.
@@ -208,7 +211,7 @@ func (d *DB) AddMessage(ctx context.Context, m *Message, original []byte, ways .
 				return err
 			}
 		}
-		return nil
+		return countArrival(ctx, tx, m, n, ways)
 	})
 }
 
@@ -258,6 +261,23 @@ func addDelivery(ctx context.Context, tx *sql.Tx, m *Message, w Way) error {
 // HeldBy counts what waits for the approval of a client.
 func (d *DB) HeldBy(ctx context.Context, client int64) (n int, err error) {
 	err = d.R.QueryRowContext(ctx, "SELECT count(*) FROM deliveries d JOIN messages m ON m.id = d.message_id WHERE d.state = 'held' AND m.client_id = ?", client).Scan(&n)
+	return
+}
+
+// StopQueue gives up on everything that waits to be sent, or was just being sent.
+func (d *DB) StopQueue(ctx context.Context, why string) (n int64, err error) {
+	const waiting = " WHERE state IN ('queued', 'sending', 'deferred')"
+	err = d.Tx(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, "UPDATE delivery_recipients SET state = 'failed', reply = ? WHERE state = 'open' AND delivery_id IN (SELECT id FROM deliveries"+waiting+")", why); err != nil {
+			return err
+		}
+		res, err := tx.ExecContext(ctx, "UPDATE deliveries SET state = 'failed', reply = ?, updated_at = ?"+waiting, why, now())
+		if err != nil {
+			return err
+		}
+		n, err = res.RowsAffected()
+		return err
+	})
 	return
 }
 
@@ -354,9 +374,9 @@ func (d *DB) NextDue(ctx context.Context) (at int64, err error) {
 func (d *DB) LoadJob(ctx context.Context, id int64) (*Job, error) {
 	j := &Job{ID: id}
 	var body []byte
-	err := d.R.QueryRowContext(ctx, `SELECT d.message_id, d.tries, d.give_up_at, coalesce(d.provider_id, 0), coalesce(d.group_id, 0), d.tries_here, d.uncertain, d.stay, d.on_uncertain, coalesce(d.mail_from, m.mail_from), m.added, m.utf8, coalesce(v.content, b.original)
+	err := d.R.QueryRowContext(ctx, `SELECT d.message_id, d.tries, d.give_up_at, coalesce(d.provider_id, 0), coalesce(d.group_id, 0), d.tries_here, d.uncertain, d.stay, d.on_uncertain, coalesce(d.mail_from, m.mail_from), m.added, m.utf8, coalesce(m.client_id, 0), m.client_name, coalesce(v.content, b.original)
 		FROM deliveries d JOIN messages m ON m.id = d.message_id JOIN bodies b ON b.message_id = m.id LEFT JOIN versions v ON v.id = d.version_id WHERE d.id = ?`, id).
-		Scan(&j.MessageID, &j.Tries, &j.GiveUpAt, &j.Provider, &j.Group, &j.TriesHere, &j.Uncertain, &j.Stay, &j.OnUncertain, &j.MailFrom, &j.Added, &j.UTF8, &body)
+		Scan(&j.MessageID, &j.Tries, &j.GiveUpAt, &j.Provider, &j.Group, &j.TriesHere, &j.Uncertain, &j.Stay, &j.OnUncertain, &j.MailFrom, &j.Added, &j.UTF8, &j.ClientID, &j.ClientName, &body)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -373,10 +393,10 @@ func (d *DB) LoadJob(ctx context.Context, id int64) (*Job, error) {
 
 // Finish records an attempt and decides the next state. redact makes the archive copy once a mail is done.
 func (d *DB) Finish(ctx context.Context, j *Job, r Result, redact func([]byte) []byte) (state string, err error) {
-	t := now()
+	t, ms := now(), time.Since(r.Start).Milliseconds()
 	err = d.Tx(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, "INSERT INTO attempts (delivery_id, at, duration_ms, provider_name, outcome, reply, tls) VALUES (?, ?, ?, ?, ?, ?, ?)",
-			j.ID, r.Start.UnixMilli(), time.Since(r.Start).Milliseconds(), r.Provider, r.Outcome, r.Reply, r.TLS); err != nil {
+			j.ID, r.Start.UnixMilli(), ms, r.Provider, r.Outcome, r.Reply, r.TLS); err != nil {
 			return err
 		}
 		for _, to := range r.Recipients {
@@ -401,6 +421,9 @@ func (d *DB) Finish(ctx context.Context, j *Job, r Result, redact func([]byte) [
 		}
 		if _, err := tx.ExecContext(ctx, "UPDATE deliveries SET state = ?, next_at = ?, updated_at = ?, reply = ?, provider_id = ?, tries_here = ?, uncertain = ?, stay = ? WHERE id = ?",
 			state, next, t, r.Reply, orNull(r.Next.Provider), r.Next.TriesHere, r.Next.Uncertain, r.Next.Stay, j.ID); err != nil {
+			return err
+		}
+		if err := countAttempt(ctx, tx, j, r, state, t, ms, open); err != nil {
 			return err
 		}
 		return redactEnded(ctx, tx, j.MessageID, redact)
@@ -612,6 +635,9 @@ func (d *DB) Prune(ctx context.Context, bodiesBefore, messagesBefore int64, maxB
 		return
 	}
 	if err = step("DELETE FROM bodies WHERE message_id IN (SELECT messages.id FROM messages JOIN bodies ON bodies.message_id = messages.id WHERE (received_at < ? OR size > ? AND EXISTS (SELECT 1 FROM deliveries WHERE message_id = messages.id AND state = 'sent')) AND "+finished+" LIMIT 200)", bodiesBefore, maxBody); err != nil {
+		return
+	}
+	if err = step("DELETE FROM stats WHERE (hour, about, name, metric) IN (SELECT hour, about, name, metric FROM stats WHERE hour < ? LIMIT 200)", now()/hourMS-3*366*24); err != nil {
 		return
 	}
 	if n > 0 {

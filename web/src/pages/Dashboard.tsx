@@ -3,7 +3,7 @@ import { notifications } from '@mantine/notifications';
 import { IconAlertTriangle, IconCircle, IconCircleCheck } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { api, useDashboard, type MailState } from '../api/client';
+import { api, useCan, useDashboard, type MailState } from '../api/client';
 import { t } from '../i18n';
 import { useEditor } from '../kit/EditorStack';
 import { Bar, Line } from '../kit/parts';
@@ -17,6 +17,7 @@ export function Dashboard() {
   const editor = useEditor();
   const qc = useQueryClient();
   const decide = useDecide();
+  const admin = useCan()('admin');
   const keyDone = useMutation({
     mutationFn: () => api('PUT', '/key-backup'),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['dashboard'] }),
@@ -34,6 +35,7 @@ export function Dashboard() {
           <Stack gap="xs" align="flex-start">
             <Text size="sm" style={{ overflowWrap: 'anywhere' }}>{t(`warning.${w.code}_text`, { file: data.masterKey, text: w.text })}</Text>
             {w.code === 'provider_sign_in' && <Button size="compact-sm" onClick={() => editor.open('provider', String(w.id))}>{t('common.open')}</Button>}
+            {w.code === 'open_client' && <Button size="compact-sm" onClick={() => editor.open('client', String(w.id))}>{t('common.open')}</Button>}
             {w.code === 'key_not_backed_up' && <Button size="compact-sm" loading={keyDone.isPending} onClick={() => keyDone.mutate()}>{t('warning.key_done')}</Button>}
           </Stack>
         </Alert>
@@ -55,7 +57,7 @@ export function Dashboard() {
           {data.waiting.length > 5 && <Group mt="xs"><Button size="compact-xs" variant="subtle" onClick={go('clients', 'waiting')}>{t('dashboard.allWaiting', { n: data.waiting.length })}</Button></Group>}
         </Card>
       )}
-      {!Object.values(data.setup).every(Boolean) && (
+      {admin && !Object.values(data.setup).every(Boolean) && (
         <Card withBorder>
           <Title order={5} mb="xs">{t('dashboard.steps')}</Title>
           <Stack gap="xs">
@@ -86,13 +88,13 @@ export function Dashboard() {
             <Line label={t('dashboard.mail')}>{bytes(data.sizes.mail)}</Line>
           </Stack>
         </Card>
-        <Card withBorder>
+        {admin && <Card withBorder>
           <Title order={5} mb="xs">{t('dashboard.recent')}</Title>
           <Stack gap={6}>
             {data.recent.map((e) => <Line key={e.id} label={`${e.actor} · ${e.summary}`}><span title={exact(e.at)} style={{ whiteSpace: 'nowrap' }}>{when(e.at)}</span></Line>)}
           </Stack>
           <Group mt="xs"><Button size="compact-xs" variant="subtle" onClick={() => void nav({ to: '/$page', params: { page: 'audit' } })}>{t('dashboard.all')}</Button></Group>
-        </Card>
+        </Card>}
       </SimpleGrid>
     </Stack>
   );

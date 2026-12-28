@@ -39,7 +39,7 @@ CMDsmtp recognizes devices by their address. Some Docker setups, such as Docker 
 
 ## Sign-in with Google and Microsoft 365
 
-Both use OAuth with an app that you register yourself; the steps are in the provider's window. CMDsmtp stores the permission encrypted and renews it. If it is taken back, mail waits in the queue, the dashboard says so, and an alert goes to ntfy, Discord, Slack or a webhook if you set one under **Settings**.
+Both use OAuth with an app that you register yourself; the steps are in the provider's window. CMDsmtp stores the permission encrypted and renews it. If it is taken back, mail waits in the queue, the dashboard says so, and a notification goes to the channels you set under **Notifications**.
 
 The services send you back only to a public HTTPS address or to `localhost`. If you open CMDsmtp under another address, the last page of the sign-in doesn't load: copy its address and paste it into the provider's window.
 
@@ -51,6 +51,42 @@ The services send you back only to a public HTTPS address or to `localhost`. If 
 - With a failover group, the next provider sends when one can't be reached, refuses the sign-in, keeps putting a mail off or has reached its limit. A mailbox that doesn't exist is final.
 - An address that a provider reports as not existing goes on the suppression list for 90 days and gets no more mail. You can change that under **Settings**.
 - The content is kept for 30 days and the log for 180 days. Both can be changed under **Settings**. The content isn't encrypted on the disk, but only the user that runs CMDsmtp can read the files (on Windows, also administrators). Stored passwords are encrypted.
+
+## Notifications
+
+CMDsmtp can tell you by email, Telegram, Microsoft Teams, Slack, Discord, ntfy or webhook when a provider doesn't work, mail failed, a new client waits, a client reached its limit, or another provider stepped in. The same event is told at most once in 30 minutes. An email goes through your own providers, so add a channel of another kind beside it.
+
+## Who may do what
+
+The name and password from the first start always work. With single sign-on (OpenID Connect), the groups of your sign-in service decide the role:
+
+| Role | May |
+|---|---|
+| Admin | everything except backups |
+| Operator | read and resend mail, manage clients and rules |
+| Viewer | see the numbers and the list of mail, but no content |
+
+Programs use an API token in the header `Authorization: Bearer ...`. You choose what it may do, how long it is valid and from which addresses it works.
+
+Metrics for Prometheus are at `/metrics` once you turn them on under **Settings**. They need a token that may read metrics, or an address you allow.
+
+## Backup and restore
+
+Make a backup under **Settings, Backups**, or with a command while CMDsmtp runs:
+
+```sh
+cmdsmtp backup --file /backups/cmdsmtp.zip
+```
+
+Without the master key, nobody can read the stored passwords and sign-ins, not even you. Either keep a copy of `master.key` elsewhere, or add `--with-key`, which needs a passphrase of at least 12 characters in `CMDSMTP_PASSPHRASE` or in a file (`--passphrase-file`). `--no-mail` leaves the mail out.
+
+To restore, also on another computer, stop CMDsmtp there and run:
+
+```sh
+cmdsmtp restore --file cmdsmtp.zip --key-file master.key
+```
+
+`--key-file` isn't needed if the backup includes the key. The whole file is checked before anything changes, and the old data stays in a folder named `before-restore-` and the time. Mail that waited in the queue is marked as failed, because the old CMDsmtp has probably sent it; `--send-queue` sends it. Everybody has to sign in again.
 
 ## The data folder
 

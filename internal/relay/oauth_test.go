@@ -253,8 +253,8 @@ func TestWithdrawnConsent(t *testing.T) {
 		alerts <- r.Header.Get("Title") + "|" + string(b)
 	}))
 	defer hook.Close()
-	w.ok(w.SaveAlert(t.Context(), "ntfy", "x-not-used"))
-	w.ok(w.SaveAlert(t.Context(), "ntfy", secret.Text(hook.URL+"/topic")))
+	c0 := store.Channel{Name: "Me", Kind: "ntfy", Enabled: true, Events: Events}
+	w.ok(w.Core.SaveChannel(t.Context(), &c0, func(id int64) []byte { return w.ChannelSecret(secret.Text(hook.URL+"/topic"), id) }))
 	next := func() string {
 		select {
 		case s := <-alerts:

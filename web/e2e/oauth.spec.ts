@@ -101,13 +101,5 @@ test('connect a provider with OAuth', async ({ page }) => {
   await page.keyboard.press('Escape');
   await expect(win).toBeHidden();
 
-  await page.getByRole('navigation').getByRole('button', { name: 'Settings' }).click();
-  await page.getByRole('combobox', { name: 'Send to' }).click();
-  await page.getByRole('option', { name: 'Webhook' }).click();
-  await page.getByRole('textbox', { name: 'Address' }).fill(`http://127.0.0.1:${SERVICE}/alert`);
-  await page.getByRole('button', { name: 'Save alerts' }).click();
-  await page.getByRole('button', { name: 'Send test alert' }).click();
-  await expect(page.getByText('The alert was sent.')).toBeVisible();
-  expect(alerts[0]).toContain('CMDsmtp: test alert');
   expect(problems).toEqual([]);
 });

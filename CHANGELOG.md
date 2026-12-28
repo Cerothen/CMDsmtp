@@ -4,6 +4,12 @@
 
 ### NEW
 
+- Notifications by email, Telegram, Microsoft Teams, Slack, Discord, ntfy or webhook: when a provider doesn't work, mail failed, a new client waits, a client reached its limit, or another provider stepped in. Repeats are grouped.
+- Statistics by day, provider, client and rule, also as CSV.
+- Single sign-on with OpenID Connect, with the roles Admin, Operator and Viewer.
+- API tokens that may do only what you choose, with an end date and allowed addresses.
+- Metrics for Prometheus, off until you turn them on.
+- Backup while CMDsmtp runs, encrypted if you like, and restore on the same or another computer.
 - Routing rules choose a provider, a failover group or no sending at all by recipient, sender, subject, text, attachments, size, client, listener and more. The first that matches counts, separately for each recipient.
 - When a provider goes silent after getting a mail, no other provider gets that mail by itself. Only that one tries again, unless a routing rule says otherwise.
 - Transform rules change headers, addresses, subject and text, or send a copy. The mail as it came is kept.
@@ -20,7 +26,6 @@
 - The first start listens for mail on ports 25 (STARTTLS possible), 587 (STARTTLS required) and 465 (TLS). The web interface listens on all addresses, set in `config.yaml`.
 - Sign-in with OAuth for Google, Microsoft 365 (as a person or as an app) and other services. The permission is stored encrypted and renewed by itself.
 - Choose Google, Microsoft 365, Proton Mail or Exchange Server for a provider, and its settings are filled in, with the steps to set it up.
-- Alerts to ntfy, Discord, Slack or a webhook when a provider's sign-in is refused or it can't be reached, and when it works again.
 - Relays mail through any SMTP server, with STARTTLS, TLS or no encryption, and with or without a password.
 - Listeners on any number of ports, each with its own encryption, certificate, password and limit settings.
 - Clients are recognized by address or by user name and password. Unknown ones wait for approval; a listener can also take and hold their mail.

@@ -402,6 +402,7 @@ func (s *session) Mail(from string, o *smtp.MailOptions) error {
 	}
 	if s.r.quotas.room(context.Background(), c.ID, clientLimits(c)...) <= 0 {
 		s.r.Log.Warn("client reached its limit", "client", c.Name)
+		s.r.limited(c)
 		return errQuota
 	}
 	s.r.seen(c, 0)
@@ -472,12 +473,15 @@ func (s *session) accept(original []byte) error {
 		state = store.Held
 	}
 	if !r.quotas.take(context.Background(), c.ID, len(s.to), clientLimits(c)...) {
+		r.limited(c)
 		return errQuota
 	}
 	env := rules.Envelope{Listener: s.l.Name, Tag: s.l.Tag, Client: c.Name, Auth: auth, MailFrom: s.from, IP: s.ip, To: s.to}
 	p := r.prepare(st, original, env, message.Hop{Helo: s.conn.Hostname(), IP: s.ip.String(), Host: st.host, Trace: r.instance, TLS: s.tls(), Auth: s.user != nil || s.cert, At: at})
 	ways := make([]store.Way, len(p.ways))
-	refused, utf8 := 0, s.utf8
+	// Many programs ask for international letters without using any. A provider without them can take that mail.
+	head, _, _ := bytes.Cut(original, []byte("\r\n\r\n"))
+	refused, utf8 := 0, s.utf8 && foreign(string(head)) || foreign(s.from) || slices.ContainsFunc(s.to, foreign)
 	for i, w := range p.ways {
 		switch {
 		case state == store.Held:
@@ -504,6 +508,10 @@ func (s *session) accept(original []byte) error {
 	r.queue.wake()
 	r.Changed("mail")
 	return nil
+}
+
+func (r *Relay) limited(c *store.Client) {
+	r.notify(EventLimit, "limit "+c.Name, c.Name+" has reached its limit", "Its mail is put off until there is room again. The limits are in the window of the client.")
 }
 
 func foreign(s string) bool { return strings.ContainsFunc(s, func(r rune) bool { return r > '~' }) }

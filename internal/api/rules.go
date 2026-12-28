@@ -14,18 +14,18 @@ import (
 	"github.com/Cerothen/CMDsmtp/internal/store"
 )
 
-func (s *Server) ruleRoutes(user func(string, userHandler)) {
-	user("GET /api/routes", s.routes)
-	user("POST /api/routes", s.saveRoute)
-	user("PUT /api/routes/{id}", s.saveRoute)
-	user("DELETE /api/routes/{id}", s.deleteRoute)
-	user("PUT /api/routes-order", s.orderRules("routes", "Changed the order of the routing rules", s.Core.OrderRoutes))
-	user("GET /api/transforms", s.transforms)
-	user("POST /api/transforms", s.saveTransform)
-	user("PUT /api/transforms/{id}", s.saveTransform)
-	user("DELETE /api/transforms/{id}", s.deleteTransform)
-	user("PUT /api/transforms-order", s.orderRules("transforms", "Changed the order of the transform rules", s.Core.OrderTransforms))
-	user("POST /api/rule-test", s.testRules)
+func (s *Server) ruleRoutes(user func(string, string, userHandler)) {
+	user(mayRules, "GET /api/routes", s.routes)
+	user(mayRules, "POST /api/routes", s.saveRoute)
+	user(mayRules, "PUT /api/routes/{id}", s.saveRoute)
+	user(mayRules, "DELETE /api/routes/{id}", s.deleteRoute)
+	user(mayRules, "PUT /api/routes-order", s.orderRules("routes", "Changed the order of the routing rules", s.Core.OrderRoutes))
+	user(mayRules, "GET /api/transforms", s.transforms)
+	user(mayRules, "POST /api/transforms", s.saveTransform)
+	user(mayRules, "PUT /api/transforms/{id}", s.saveTransform)
+	user(mayRules, "DELETE /api/transforms/{id}", s.deleteTransform)
+	user(mayRules, "PUT /api/transforms-order", s.orderRules("transforms", "Changed the order of the transform rules", s.Core.OrderTransforms))
+	user(mayRules, "POST /api/rule-test", s.testRules)
 }
 
 func (s *Server) routes(w http.ResponseWriter, r *http.Request, u *User) error {

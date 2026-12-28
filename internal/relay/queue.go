@@ -3,7 +3,9 @@ package relay
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -196,6 +198,28 @@ func (q *queue) one(ctx context.Context, p *store.Provider, id int64) {
 	}
 	r.Log.Info("mail "+state, "id", j.MessageID, "provider", p.Name, "outcome", res.Outcome, "reply", res.Reply)
 	r.Changed("mail")
+	r.report(keep, s, p, j, res, state)
+}
+
+// report tells about mail that went another way than planned, or not at all.
+func (r *Relay) report(ctx context.Context, s *state, p *store.Provider, j *store.Job, res store.Result, state string) {
+	if j.ClientID == 0 && j.ClientName == store.Own {
+		return // a notification about a notification would go in circles
+	}
+	if g := s.group(j.Group); g != nil && res.Outcome == store.Sent && len(g.Providers) > 0 && g.Providers[0] != p.ID {
+		r.notify(EventFailover, "failover "+g.Name, g.Name+" uses "+p.Name, "The first provider of the failover group "+g.Name+" couldn't send, so "+p.Name+" did.")
+	}
+	if state != store.Failed && state != store.DeadLetter {
+		return
+	}
+	n, err := r.Mail.Troubled(ctx, time.Now().Add(-time.Hour).UnixMilli())
+	if err != nil {
+		r.Log.Error("failed mail not counted", "error", err)
+		return
+	}
+	if limit := max(s.settings.FailedPerHour, 1); n >= limit {
+		r.notify(EventFailed, "failed", "Mail wasn't delivered", clipText(fmt.Sprintf("From %s to %s: %s", j.ClientName, strings.Join(j.To, ", "), res.Reply), 400))
+	}
 }
 
 func (q *queue) pause(p *store.Provider, why *problem) {
@@ -212,7 +236,7 @@ func (q *queue) pause(p *store.Provider, why *problem) {
 	q.rests[p.ID] = x
 	q.mu.Unlock()
 	if tell {
-		q.r.alert("CMDsmtp: "+p.Name+" doesn't send", x.reason+"\nMail waits in the queue.")
+		q.r.notify(EventProvider, "down "+p.Name, p.Name+" doesn't send", x.reason+"\nMail waits in the queue, or goes to the next provider of its failover group.")
 	}
 	q.r.Log.Warn("provider paused", "provider", p.Name, "for", d, "reason", why.Error())
 	time.AfterFunc(d, q.wake)
@@ -225,7 +249,7 @@ func (q *queue) resume(p *store.Provider) {
 	delete(q.rests, p.ID)
 	q.mu.Unlock()
 	if x.told {
-		q.r.alert("CMDsmtp: "+p.Name+" sends again", "Waiting mail goes out now.")
+		q.r.notify(EventProvider, "up "+p.Name, p.Name+" sends again", "Waiting mail goes out now.")
 	}
 	if was {
 		q.r.Log.Info("provider works again", "provider", p.Name)

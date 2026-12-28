@@ -8,7 +8,9 @@
     "clients": "Clients",
     "listeners": "Listeners",
     "settings": "Settings",
-    "rules": "Rules"
+    "rules": "Rules",
+    "statistics": "Statistics",
+    "notifications": "Notifications"
   },
   "group": {
     "reports": "Reports",
@@ -111,7 +113,9 @@
     "provider_sign_in": "{{name}} refuses the sign-in",
     "provider_sign_in_text": "{{text}}. Mail waits in the queue until this is settled.",
     "auto_approve": "New clients are approved by themselves",
-    "auto_approve_text": "Anybody who can reach a listener can send mail in your name. Turn it off under Settings when your devices are set up."
+    "auto_approve_text": "Anybody who can reach a listener can send mail in your name. Turn it off under Settings when your devices are set up.",
+    "open_client": "{{name}} may send from almost anywhere",
+    "open_client_text": "This client is recognized by a very large network, so strangers can send mail in your name. Enter only the addresses that your devices use."
   },
   "dashboard": {
     "system": "System",
@@ -176,7 +180,6 @@
       "mail.stopped": "Mail stopped",
       "settings.changed": "Settings change",
       "provider.connected": "Provider connected",
-      "alert.changed": "Alert change",
       "group.created": "New failover group",
       "group.changed": "Failover group change",
       "group.deleted": "Failover group deleted",
@@ -190,7 +193,14 @@
       "transform.created": "New transform rule",
       "transform.changed": "Transform rule change",
       "transform.deleted": "Transform rule deleted",
-      "transforms.ordered": "Transform rules reordered"
+      "transforms.ordered": "Transform rules reordered",
+      "channel.created": "New notification channel",
+      "channel.changed": "Notification channel change",
+      "channel.deleted": "Notification channel deleted",
+      "token.created": "New API token",
+      "token.deleted": "API token deleted",
+      "oidc.changed": "Single sign-on change",
+      "backup.made": "Backup made"
     }
   },
   "help": {
@@ -210,13 +220,14 @@
       "No answer means that the provider got the whole mail but the connection broke before it confirmed. CMDsmtp waits 10 minutes and gives it to the same provider again, so in rare cases somebody gets a mail twice. A routing rule can forbid that, or allow the next provider of a group.",
       "Send again covers only recipients who haven't received the mail. The arrow beside it sends with a provider of your choice.",
       "Open a mail to read it. Scripts in it never run, links lead nowhere, and pictures from the internet load only when you ask for them. Every reading is noted in the audit log.",
-      "Changes compares the mail as it came with the mail as it goes out, including the header lines that CMDsmtp adds. Passwords and permissions in headers are hidden everywhere."
+      "Changes compares the mail as it came with the mail as it goes out, including the header lines that CMDsmtp adds. Passwords and permissions in headers are hidden everywhere.",
+      "Viewers see who sent what to whom, but not the content."
     ],
     "providers": [
       "A provider is the mail server that delivers for you: that of your mail service, your company or your own.",
       "Google and Microsoft 365 sign in with OAuth. CMDsmtp renews the permission by itself. If somebody takes it back at the service, open the provider and connect again.",
       "Test connection signs in without sending anything. Send test email goes the same way as any other mail.",
-      "If a provider refuses the sign-in, CMDsmtp pauses it for 5 minutes, so that the account isn't locked. Mail waits in the queue. Under Settings you can choose where an alert goes.",
+      "If a provider refuses the sign-in, CMDsmtp pauses it for 5 minutes, so that the account isn't locked. Mail waits in the queue. Under Notifications you can choose who hears about it.",
       "A failover group is a chain of providers. If the first can't be reached, refuses the sign-in or keeps putting mail off, the next one sends. After a provider got a mail without confirming it, no other one gets it, unless a routing rule allows that.",
       "An address that doesn't exist is final. No other provider gets that mail."
     ],
@@ -234,8 +245,12 @@
       "Behind a load balancer, enter its address under Trusted proxies. Anybody else who sends a PROXY header is cut off."
     ],
     "settings": [
-      "The content of mail is kept for a while so that you can send it again. Larger mail and old mail is deleted by itself, once an hour.",
-      "The databases don't shrink at once after a delete, but step by step."
+      "The content of mail is kept for a while so that you can send it again. Larger mail and old mail is deleted by itself, once an hour. The databases don't shrink at once, but step by step.",
+      "Single sign-on lets people in with the account they already have. Admins may do everything except backups. Operators read and resend mail and manage clients and rules. Viewers see the numbers and the list of mail, but no content.",
+      "The name and password from the first start always work, also when the sign-in service doesn't.",
+      "An API token lets a program use CMDsmtp without a password. Give it only what it needs. It can't make other tokens, change the sign-in or make a backup.",
+      "Metrics are for Prometheus, at /metrics.",
+      "A backup holds the settings and, if you like, the mail. The master key belongs to it, but is included only with a passphrase. Restore it with the command cmdsmtp restore, also on another computer."
     ],
     "rules": [
       "Routing rules decide who sends a mail. They are checked from the top, for each recipient, and the first one that matches counts. If none does, the mail goes the usual way.",
@@ -244,6 +259,17 @@
       "Test a message shows what would happen to a mail, without sending or storing it. It uses the same steps as real mail.",
       "Signed and encrypted parts are never changed, because that would break them.",
       "Rules apply to new mail. What is in the queue already keeps its way and content."
+    ],
+    "notifications": [
+      "A channel is a place where CMDsmtp tells you that something needs you. You can have several, each with its own events.",
+      "The same event about the same thing is told at most once in 30 minutes. If it happens again in between, the next message says how often.",
+      "An email goes through your own providers. If none of them works, it can't leave either, so add a second channel of another kind.",
+      "Tokens and addresses of webhooks are stored encrypted and never shown again."
+    ],
+    "statistics": [
+      "The numbers count recipients, except where it says mails or attempts. A mail to three people counts three times.",
+      "Days begin and end by the clock of your device. Today is included.",
+      "The numbers stay when the mail itself is deleted, for about 3 years."
     ]
   },
   "error": {
@@ -280,7 +306,6 @@
       "maxConnections.out_of_range": "Enter a smaller number, at least 1.",
       "secret.enter_again": "Enter the secret again. The stored one is only used with the service and app it was saved for.",
       "tlsMode.needs_encryption": "OAuth needs an encrypted connection.",
-      "url.not_a_url": "Enter an address that starts with https:// or http://.",
       "providers.required": "Add at least one provider.",
       "certificates.not_a_fingerprint": "Enter SHA-256 fingerprints with 64 characters, or a whole certificate.",
       "certificates.taken": "One of these certificates belongs to another client.",
@@ -292,7 +317,11 @@
       "groupId.required": "Choose a failover group.",
       "senders.not_an_address": "Enter addresses such as name@example.com, or *@example.com for a whole domain.",
       "to.required": "Enter at least one recipient.",
-      "mailFrom.not_an_address": "Enter an email address such as name@example.com."
+      "mailFrom.not_an_address": "Enter an email address such as name@example.com.",
+      "key.not_a_url": "Enter an address that starts with https:// or http://.",
+      "key.required": "Fill this in.",
+      "scopes.required": "Choose at least one.",
+      "passphrase.required": "The master key is only included with a passphrase."
     },
     "changed_elsewhere": "Somebody else changed this in the meantime. Close it and open it again.",
     "in_use": "Something still uses this. Change that first.",
@@ -316,12 +345,21 @@
       "use_bcc": "Use Send a copy to instead.",
       "not_a_pattern": "This pattern isn't valid.",
       "not_a_network": "Enter an address such as 192.168.1.20 or a network such as 192.168.1.0/24.",
-      "not_a_number": "Enter a whole number."
+      "not_a_number": "Enter a whole number.",
+      "too_short": "Use at least 12 characters.",
+      "needs_openid": "The scopes need openid.",
+      "needs_a_group": "Enter at least one group for a role, or nobody can sign in.",
+      "no_answer": "The service doesn't answer as expected. Check the address.",
+      "enter_again": "Enter this again. The stored one is only used with the service it was saved for.",
+      "not_a_chat": "Enter a number such as -100123456, or a name such as @channel.",
+      "not_a_token": "This doesn't look like a bot token.",
+      "wrong": "This isn't your current password."
     },
     "sign_in_address": "Paste the whole address of the page where the sign-in ended.",
     "sign_in_stale": "This sign-in is too old or was used already. Start it again.",
     "sign_in_no_refresh": "The service gave no lasting permission. Check that the app may ask for offline access.",
-    "sign_in_no_scope": "The permission to send mail is missing. Connect again and tick it."
+    "sign_in_no_scope": "The permission to send mail is missing. Connect again and tick it.",
+    "not_allowed": "You may not do this."
   },
   "empty": "Nothing here yet.",
   "mail": {
@@ -679,7 +717,14 @@
     "autoSuppress": "Remember addresses that don't exist",
     "autoSuppressHint": "When a provider answers that a mailbox doesn't exist, later mail to it isn't sent. That protects your reputation.",
     "suppressDays": "Remember for",
-    "suppressDaysHint": "After that, the address is tried again."
+    "suppressDaysHint": "After that, the address is tried again.",
+    "failedPerHour": "Failed mails per hour",
+    "failedPerHourHint": "From this number on, the event Mail failed is told.",
+    "metrics": "Metrics",
+    "metricsOn": "Offer metrics for Prometheus",
+    "metricsHint": "At /metrics. It needs an API token that may read metrics, or an address from the list below.",
+    "metricsNetworks": "Without a token from",
+    "metricsNetworksHint": "Addresses or networks of your Prometheus. Leave it empty to require a token."
   },
   "connect": {
     "title": "Sign-in",
@@ -705,30 +750,6 @@
     "refused": "The service refused: {{text}}",
     "close": "You can close this window.",
     "open": "Open CMDsmtp"
-  },
-  "alerts": {
-    "title": "Alerts",
-    "hint": "You get a message when a provider's sign-in is refused, when a provider can't be reached for about 10 minutes, and when it works again.",
-    "kind": "Send to",
-    "kinds": {
-      "none": "Nobody",
-      "ntfy": "ntfy",
-      "discord": "Discord",
-      "slack": "Slack",
-      "webhook": "Webhook"
-    },
-    "url": "Address",
-    "urlKept": "Stored. Enter a new one to replace it.",
-    "urlHints": {
-      "ntfy": "The address of your topic, such as https://ntfy.sh/a-name-nobody-guesses.",
-      "discord": "The address of a webhook, from the channel's settings.",
-      "slack": "The address of an incoming webhook.",
-      "webhook": "Gets a POST with title, text and time as JSON."
-    },
-    "test": "Send test alert",
-    "save": "Save alerts",
-    "testOk": "The alert was sent.",
-    "testFailed": "The alert didn't get through: {{text}}"
   },
   "order": {
     "drag": "Move {{name}}",
@@ -936,5 +957,168 @@
     "view": "View",
     "side": "Side by side",
     "one": "One column"
+  },
+  "role": {
+    "superuser": "Superuser",
+    "admin": "Admin",
+    "operator": "Operator",
+    "viewer": "Viewer"
+  },
+  "channels": {
+    "new": "New channel",
+    "empty": "Nobody hears about problems yet. Add a channel, and CMDsmtp tells you when something needs you.",
+    "kind": "Kind",
+    "kinds": {
+      "email": "Email",
+      "telegram": "Telegram",
+      "teams": "Microsoft Teams",
+      "slack": "Slack",
+      "discord": "Discord",
+      "ntfy": "ntfy",
+      "webhook": "Webhook"
+    },
+    "to": "To",
+    "from": "From",
+    "fromHint": "An address that your provider accepts as a sender.",
+    "url": "Address",
+    "bot": "Bot token",
+    "kept": "Stored. Enter a new one to replace it.",
+    "hints": {
+      "telegram": "From @BotFather, such as 123456:ABC.",
+      "teams": "The address of a workflow that posts to a channel when it gets a webhook request.",
+      "slack": "The address of an incoming webhook.",
+      "discord": "The address of a webhook, from the channel's settings.",
+      "ntfy": "The address of your topic, such as https://ntfy.sh/a-name-nobody-guesses.",
+      "webhook": "Gets a POST with event, title, text and time as JSON."
+    },
+    "chat": "Chat",
+    "chatHint": "The number of the chat, or the @name of a channel. Write to the bot once before.",
+    "emailNote": "This goes through your own providers. When they are the problem, a second channel of another kind still reaches you.",
+    "events": "Events",
+    "event": {
+      "provider": "A provider doesn't work",
+      "mail_failed": "Mail failed",
+      "client_waiting": "A new client waits",
+      "client_limit": "A client reached its limit",
+      "failover": "Another provider stepped in"
+    },
+    "eventHint": {
+      "provider": "Its sign-in is refused, or it can't be reached for about 10 minutes. Also when it works again.",
+      "mail_failed": "More than the number per hour that you set under Settings.",
+      "client_waiting": "Somebody unknown tried to send mail and needs your answer.",
+      "client_limit": "It sent as much as it may in a minute, an hour or a day.",
+      "failover": "A group sent mail through its next provider."
+    },
+    "test": "Send test notification",
+    "testOk": "The notification was sent.",
+    "testFailed": "The notification didn't get through: {{text}}",
+    "deleteTitle": "Delete {{count}} channel?",
+    "deleteTitle_other": "Delete {{count}} channels?",
+    "deleteText": "Nothing is sent there any more."
+  },
+  "stats": {
+    "traffic": "Traffic",
+    "period": "Period",
+    "periods": {
+      "1": "Last 24 hours",
+      "7": "Last 7 days",
+      "30": "Last 30 days",
+      "90": "Last 90 days",
+      "365": "Last 365 days"
+    },
+    "day": "Day",
+    "hour": "Hour",
+    "received": "Mails received",
+    "recipients": "Recipients",
+    "delivered": "Delivered",
+    "failed": "Failed",
+    "refused": "Refused",
+    "bytes": "Size",
+    "result": "Result",
+    "attempts": "Attempts",
+    "deferred": "Put off",
+    "uncertain": "No answer",
+    "duration": "Average time",
+    "seconds": "{{n}} s",
+    "transform": "Transform rule",
+    "ofAll": "{{n}} of {{total}}",
+    "empty": "No mail in this time.",
+    "noRules": "No rule matched in this time."
+  },
+  "oidc": {
+    "title": "Single sign-on",
+    "how": "People sign in with the account of a service that speaks OpenID Connect, such as Microsoft Entra ID, Google, Keycloak or Authentik. The groups there decide what they may do here.",
+    "enabled": "Let people sign in through a service",
+    "service": "Service",
+    "label": "Name on the button",
+    "labelHint": "What people know the service as, for example the name of your company.",
+    "issuer": "Issuer",
+    "issuerHint": "The address of the service. CMDsmtp finds everything else from it.",
+    "clientId": "Client ID",
+    "secret": "Client secret",
+    "roles": "Roles",
+    "rolesHint": "Enter the names of groups as the service sends them. Somebody in several gets the highest role. Somebody in none can't sign in.",
+    "admins": "Admins",
+    "adminsHint": "May do everything except backups.",
+    "operators": "Operators",
+    "operatorsHint": "Read and resend mail, manage clients and rules.",
+    "viewers": "Viewers",
+    "viewersHint": "See the numbers and the list of mail, but no content.",
+    "claim": "Claim with the groups",
+    "claimHint": "The name under which the service sends the groups. A dot leads further in, for example realm_access.roles.",
+    "scopes": "Scopes",
+    "scopesHint": "What CMDsmtp asks the service for, with spaces between. Some services refuse a scope they don't know, often groups.",
+    "or": "or",
+    "button": "Sign in with {{name}}",
+    "failed": {
+      "no_answer": "The sign-in service doesn't answer or refused. Try again, or use your password.",
+      "stale": "This sign-in took too long or was used already. Try again.",
+      "refused": "The sign-in service didn't let you in.",
+      "no_role": "Your account has no role here. Ask whoever runs CMDsmtp."
+    }
+  },
+  "tokens": {
+    "title": "API tokens",
+    "new": "New API token",
+    "empty": "With a token, a program can use CMDsmtp without a password.",
+    "token": "Token",
+    "scopes": "May",
+    "by": "Made by",
+    "used": "Last used",
+    "scope": {
+      "view": "See numbers and the list of mail",
+      "mail": "Read, resend and stop mail",
+      "clients": "Manage clients",
+      "rules": "Manage rules",
+      "admin": "Change everything else",
+      "metrics": "Read metrics"
+    },
+    "days": "Valid for",
+    "daysHint": "0 means for ever.",
+    "networks": "Only from",
+    "networksHint": "Addresses or networks. Leave it empty to allow all.",
+    "make": "Make token",
+    "once": "Copy the token now. It isn't shown again.",
+    "use": "The program sends it in the Authorization header.",
+    "deleteTitle": "Delete {{count}} API token?",
+    "deleteTitle_other": "Delete {{count}} API tokens?",
+    "deleteText": "Programs that use it lose their access at once."
+  },
+  "backup": {
+    "title": "Backups",
+    "how": "A backup is one file with all settings. Make it while CMDsmtp runs.",
+    "superuser": "Only the superuser can make a backup, because it holds everything.",
+    "make": "Make a backup",
+    "mail": "Include mail",
+    "mailHint": "The list of mail, its content and the numbers. The file gets as large as the mail database.",
+    "key": "Include the master key",
+    "keyHint": "Without the key, stored passwords and sign-ins can't be read. If you leave it out, keep a copy of master.key elsewhere.",
+    "passphrase": "Passphrase",
+    "passphraseHint": "Encrypts the file. At least 12 characters. Nobody can open the file without it.",
+    "password": "Your password",
+    "download": "Download backup",
+    "restore": "Restore",
+    "restoreHow": "Stop CMDsmtp on the computer that should get the data, then run this command there:",
+    "restoreMore": "What was there before is kept in a folder beside it. Mail that waited in the queue is marked as failed instead of being sent, because the old CMDsmtp has probably sent it. With --send-queue it is sent."
   }
 }

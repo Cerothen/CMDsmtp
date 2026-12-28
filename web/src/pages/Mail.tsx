@@ -4,7 +4,7 @@ import { notifications } from '@mantine/notifications';
 import { IconChevronDown } from '@tabler/icons-react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
-import { api, useRows, type Content, type Delivery, type Mail, type MailDetail, type Provider } from '../api/client';
+import { api, useCan, useRows, type Content, type Delivery, type Mail, type MailDetail, type Provider } from '../api/client';
 import { t } from '../i18n';
 import { useConfirm } from '../kit/Confirm';
 import { Diff } from '../kit/Diff';
@@ -65,7 +65,7 @@ type TabId = (typeof TABS)[number];
 function MailWindow({ id }: EditorProps) {
   const { data: m, error } = useMail(id);
   const qc = useQueryClient(), confirm = useConfirm();
-  const providers = useRows<Provider>('providers').data ?? [];
+  const may = useCan()('mail');
   const [tab, setTab] = useState<TabId>('summary');
   const [chosen, setChosen] = useState<number | null>(null);
   const act = useMutation({
@@ -87,23 +87,23 @@ function MailWindow({ id }: EditorProps) {
   return (
     <EditorWindow title={m.subject || t('mail.noSubject')} dirty={false} footer={(
       <Group gap="xs">
-        {unsent && m.hasBody && (
+        {may && unsent && m.hasBody && (
           <Button.Group>
             <Button variant="light" loading={act.isPending} onClick={() => act.mutate({ what: 'retry' })}>{again}</Button>
             <Menu position="top-start" withinPortal zIndex={1000}>
               <Menu.Target><Button variant="light" px={8} disabled={act.isPending} aria-label={t('mail.retryWith')}><IconChevronDown size={16} /></Button></Menu.Target>
               <Menu.Dropdown mah={320} style={{ overflowY: 'auto' }}>
                 <Menu.Label>{t('mail.retryWith')}</Menu.Label>
-                {providers.filter((p) => p.enabled).map((p) => <Menu.Item key={p.id} onClick={() => act.mutate({ what: 'retry', provider: p.id })}>{p.name}</Menu.Item>)}
+                <Others onPick={(provider) => act.mutate({ what: 'retry', provider })} />
               </Menu.Dropdown>
             </Menu>
           </Button.Group>
         )}
-        {m.deliveries.some((x) => ['held', 'queued', 'deferred'].includes(x.state)) && <Button variant="light" color="red" disabled={act.isPending} onClick={() => void stop()}>{t('mail.stop')}</Button>}
+        {may && m.deliveries.some((x) => ['held', 'queued', 'deferred'].includes(x.state)) && <Button variant="light" color="red" disabled={act.isPending} onClick={() => void stop()}>{t('mail.stop')}</Button>}
       </Group>
     )}>
       <Tabs value={tab} onChange={(v) => v && setTab(v as TabId)}>
-        <Tabs.List mb="md" style={{ overflowX: 'auto', flexWrap: 'nowrap' }}>{TABS.map((x) => <Tabs.Tab key={x} value={x}>{t(`mail.tabs.${x}`)}</Tabs.Tab>)}</Tabs.List>
+        <Tabs.List mb="md" style={{ overflowX: 'auto', flexWrap: 'nowrap' }}>{TABS.filter((x) => may || x === 'summary' || x === 'attempts').map((x) => <Tabs.Tab key={x} value={x}>{t(`mail.tabs.${x}`)}</Tabs.Tab>)}</Tabs.List>
       </Tabs>
       <Stack gap="sm" role="tabpanel" aria-label={t(`mail.tabs.${tab}`)}>
         {several && reads && <Select label={t('mail.version')} maw={480} allowDeselect={false} data={m.deliveries.map((x) => ({ value: String(x.id), label: people(x.id) }))} value={String(delivery.id)} onChange={(v) => setChosen(Number(v))} />}
@@ -123,6 +123,11 @@ function MailWindow({ id }: EditorProps) {
   );
 }
 registerEditor('mail', MailWindow, WIDE);
+
+function Others({ onPick }: { onPick: (id: number) => void }) {
+  const providers = useRows<Provider>('providers').data ?? [];
+  return providers.filter((p) => p.enabled).map((p) => <Menu.Item key={p.id} onClick={() => onPick(p.id)}>{p.name}</Menu.Item>);
+}
 
 function Summary({ m, unsent }: { m: MailDetail; unsent: boolean }) {
   return (

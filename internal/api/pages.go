@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/csv"
 	"net/http"
+	"net/netip"
 	"slices"
 	"strconv"
 	"strings"
@@ -19,6 +20,12 @@ type warning struct {
 }
 
 const keyBackupSetting = "master_key_backed_up"
+
+// wide finds networks of the internet that are too large to belong to one owner's devices.
+func wide(network string) bool {
+	p, err := netip.ParsePrefix(network)
+	return err == nil && (p.Addr().Is4() && p.Bits() < 16 || p.Addr().Is6() && p.Bits() < 32) && !(p.Addr().IsPrivate() && p.Bits() >= 8)
+}
 
 func (s *Server) dashboard(w http.ResponseWriter, r *http.Request, u *User) error {
 	var backedUp int64
@@ -76,18 +83,28 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request, u *User) erro
 			waiting = append(waiting, c)
 		case "approved":
 			approved++
+			if slices.ContainsFunc(c.Networks, wide) {
+				warnings = append(warnings, warning{"open_client", c.Name, "", c.ID})
+			}
 		}
 	}
 	counts, err := s.Mail.Counts(r.Context(), time.Now().Add(-24*time.Hour).UnixMilli())
 	if err != nil {
 		return err
 	}
+	masterKey := s.Config.MasterKey()
+	if !u.may(mayAdmin) {
+		warnings, recent, masterKey = []warning{}, []store.Entry{}, ""
+	}
+	if !u.may(mayClients) {
+		waiting = []store.Client{}
+	}
 	return reply(w, http.StatusOK, map[string]any{
 		"counts":    counts,
 		"waiting":   waiting,
 		"setup":     map[string]bool{"provider": len(providers) > 0, "client": approved > 0, "mail": s.Mail.HasSent(r.Context())},
 		"warnings":  warnings,
-		"masterKey": s.Config.MasterKey(),
+		"masterKey": masterKey,
 		"version":   s.Version,
 		"startedAt": s.started.UnixMilli(),
 		"sizes":     map[string]int64{"core": s.Core.Size(), "mail": s.Mail.Size()},

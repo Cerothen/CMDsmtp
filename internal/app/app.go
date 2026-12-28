@@ -17,6 +17,7 @@ import (
 	"gopkg.in/natefinch/lumberjack.v2"
 
 	"github.com/Cerothen/CMDsmtp/internal/api"
+	"github.com/Cerothen/CMDsmtp/internal/backup"
 	"github.com/Cerothen/CMDsmtp/internal/config"
 	"github.com/Cerothen/CMDsmtp/internal/guard"
 	"github.com/Cerothen/CMDsmtp/internal/relay"
@@ -72,6 +73,11 @@ func Run(ctx context.Context, o Options) (err error) {
 	defer func() { err = errors.Join(err, unlock()) }()
 	log, closeLog := newLogger(cfg, o.Stderr)
 	defer closeLog()
+	if left, _ := filepath.Glob(filepath.Join(dir, backup.WorkPrefix+"*")); len(left) > 0 {
+		for _, f := range left { // the program ended while it made a backup
+			os.RemoveAll(f)
+		}
+	}
 
 	master, err := masterKey(cfg, dir)
 	if err != nil {

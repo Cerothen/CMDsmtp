@@ -140,6 +140,9 @@ func (r *Relay) meet(ctx context.Context, ip netip.Addr) (*store.Client, error) 
 		return nil, err
 	}
 	r.Changed("clients")
+	if state == pending {
+		r.notify(EventClient, "client", "Somebody new wants to send mail", ip.String()+" waits for your answer under Clients.")
+	}
 	return c, nil
 }
 

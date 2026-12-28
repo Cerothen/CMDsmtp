@@ -4,7 +4,7 @@ import { notifications } from '@mantine/notifications';
 import { IconCheck, IconHelpCircle, IconKey, IconLogout, IconPalette } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Outlet, useNavigate, useParams } from '@tanstack/react-router';
-import { api, ApiError, setSession, useSession } from '../api/client';
+import { api, ApiError, setSession, useCan, useSession } from '../api/client';
 import { known, list, t } from '../i18n';
 import { Brand } from '../kit/Brand';
 import { EditorStack } from '../kit/EditorStack';
@@ -12,7 +12,7 @@ import { useLive } from './live';
 import { PasswordForm } from './PasswordForm';
 import { useTheme } from './theme';
 import { THEMES } from './themes';
-import { can, pageById, tree } from './tree';
+import { pageById, tree } from './tree';
 
 export function Shell() {
   const [open, { toggle, close }] = useDisclosure(false);
@@ -22,6 +22,7 @@ export function Shell() {
   const crumbs = [page?.label, page?.tabs?.find((x) => x.id === at.tab)?.label].filter((x) => !!x);
   useDocumentTitle([...crumbs].reverse().concat(t('app')).join(' · '));
   useLive();
+  const can = useCan();
   return (
     <AppShell header={{ height: 52 }} navbar={{ width: 230, breakpoint: 'sm', collapsed: { mobile: !open } }} padding="md" styles={{ main: { background: 'var(--app-page)' } }}>
       <AppShell.Header>
@@ -54,7 +55,7 @@ export function Shell() {
 
 function AccountMenu() {
   const qc = useQueryClient();
-  const user = useSession().data?.user ?? '';
+  const { user = '', role } = useSession().data ?? {};
   const { theme, set, preview } = useTheme();
   const [password, { open, close }] = useDisclosure(false);
   const failed = (e: ApiError) => void notifications.show({ message: e.message, color: 'red' });
@@ -68,7 +69,7 @@ function AccountMenu() {
       <Menu position="bottom-end" onClose={() => preview(null)}>
         <Menu.Target><ActionIcon variant="subtle" aria-label={t('common.account')}><Avatar size="sm" radius="xl">{user.slice(0, 1).toUpperCase()}</Avatar></ActionIcon></Menu.Target>
         <Menu.Dropdown>
-          <Menu.Label>{user}</Menu.Label>
+          <Menu.Label>{user}{role && ` · ${t(`role.${role}`)}`}</Menu.Label>
           <Menu.Sub onChange={(o) => { if (!o) preview(null); }}>
             <Menu.Sub.Target><Menu.Sub.Item leftSection={<IconPalette size={14} />}>{t('account.theme')}</Menu.Sub.Item></Menu.Sub.Target>
             <Menu.Sub.Dropdown mah={360} style={{ overflowY: 'auto' }}>
@@ -76,7 +77,8 @@ function AccountMenu() {
               {THEMES.map((x) => <Menu.Item key={x.id} aria-current={x.id === theme || undefined} rightSection={x.id === theme && <IconCheck size={14} />} onMouseEnter={() => preview(x.id)} onFocus={() => preview(x.id)} onClick={() => { preview(null); choose(x.id); }}>{x.name}</Menu.Item>)}
             </Menu.Sub.Dropdown>
           </Menu.Sub>
-          <Menu.Item leftSection={<IconKey size={14} />} onClick={open}>{t('account.password')}</Menu.Item>
+          {/* Everybody else signs in elsewhere. */}
+          {role === 'superuser' && <Menu.Item leftSection={<IconKey size={14} />} onClick={open}>{t('account.password')}</Menu.Item>}
           <Menu.Item leftSection={<IconLogout size={14} />} onClick={() => void signOut()}>{t('account.signOut')}</Menu.Item>
         </Menu.Dropdown>
       </Menu>
@@ -91,6 +93,7 @@ export function PageView() {
   const nav = useNavigate();
   const [help, { open, close }] = useDisclosure(false);
   const page = pageById(at.page ?? '');
+  const can = useCan();
   if (!page || !can(page.perm)) return <Title order={3}>{t('common.notFound')}</Title>;
   const tabs = (page.tabs ?? []).filter((x) => can(x.perm));
   const tab = tabs.find((x) => x.id === at.tab) ?? tabs[0];

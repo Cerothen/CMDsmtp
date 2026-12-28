@@ -1,9 +1,9 @@
-import { Alert, Anchor, Button, Card, Center, PasswordInput, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Alert, Anchor, Button, Card, Center, Divider, PasswordInput, Stack, Text, TextInput, Title } from '@mantine/core';
 import { useDocumentTitle } from '@mantine/hooks';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { api, ApiError, setSession, type Session } from '../api/client';
-import { t } from '../i18n';
+import { known, t } from '../i18n';
 import { Brand } from '../kit/Brand';
 import { PasswordForm } from './PasswordForm';
 
@@ -22,7 +22,11 @@ export function SignIn() {
   const qc = useQueryClient();
   const [username, setName] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState(() => {
+    const why = new URLSearchParams(location.search).get('signin');
+    return why && known(`oidc.failed.${why}`) ? t(`oidc.failed.${why}`) : '';
+  });
+  const other = useQuery({ queryKey: ['session', 'ways'], queryFn: () => api<{ oidc: string }>('GET', '/sign-in') }).data?.oidc;
   const [busy, setBusy] = useState(false);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -47,6 +51,7 @@ export function SignIn() {
           <Text size="xs" c="dimmed">{t('signIn.hint')}</Text>
         </Stack>
       </form>
+      {other && <><Divider label={t('oidc.or')} /><Button component="a" href="/api/oidc/start" variant="default">{t('oidc.button', { name: other })}</Button></>}
     </Entry>
   );
 }

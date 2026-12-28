@@ -20,13 +20,13 @@ const (
 	maxFrame   = 5 << 20
 )
 
-func (s *Server) contentRoutes(user func(string, userHandler)) {
+func (s *Server) contentRoutes(user func(string, string, userHandler)) {
 	s.frames = &frames{list: map[string]frame{}}
-	user("GET /api/mail/{id}/content", s.mailContent)
-	user("GET /api/mail/{id}/raw", s.mailRaw)
-	user("GET /api/mail/{id}/files/{n}", s.mailFile)
-	user("POST /api/frame", s.makeFrame)
-	user("GET /api/frame/{key}", s.showFrame)
+	user(mayMail, "GET /api/mail/{id}/content", s.mailContent)
+	user(mayMail, "GET /api/mail/{id}/raw", s.mailRaw)
+	user(mayMail, "GET /api/mail/{id}/files/{n}", s.mailFile)
+	user(mayMail, "POST /api/frame", s.makeFrame)
+	user(mayMail, "GET /api/frame/{key}", s.showFrame)
 }
 
 func shown(b []byte) (string, bool) {

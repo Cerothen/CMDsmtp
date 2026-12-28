@@ -63,6 +63,18 @@ func Open(ctx context.Context, path, kind string) (*DB, error) {
 	return &DB{W: w, R: r, Path: path}, nil
 }
 
+// OpenExisting opens a database that another CMDsmtp may be using, for reading. It changes nothing.
+func OpenExisting(path string) (*DB, error) {
+	if _, err := os.Stat(path); err != nil {
+		return nil, err
+	}
+	r, err := sql.Open("sqlite", path+"?_pragma=busy_timeout(10000)&_pragma=query_only(1)")
+	if err != nil {
+		return nil, err
+	}
+	return &DB{W: r, R: r, Path: path}, nil
+}
+
 // Files are the database and what SQLite keeps beside it while it is open.
 func (d *DB) Files() []string { return []string{d.Path, d.Path + "-wal", d.Path + "-shm"} }
 
@@ -173,7 +185,23 @@ func migrate(ctx context.Context, db *sql.DB, path, kind string) error {
 
 // SnapshotTo writes a consistent copy of a database in use. The target must not exist.
 func SnapshotTo(ctx context.Context, db *sql.DB, target string) error {
-	if _, err := db.ExecContext(ctx, "VACUUM INTO ?", target); err != nil {
+	c, err := db.Conn(ctx)
+	if err != nil {
+		return err
+	}
+	defer c.Close()
+	// A connection for reading refuses even to write another file.
+	var reads bool
+	if err := c.QueryRowContext(ctx, "PRAGMA query_only").Scan(&reads); err != nil {
+		return err
+	}
+	if reads {
+		if _, err := c.ExecContext(ctx, "PRAGMA query_only = 0"); err != nil {
+			return err
+		}
+		defer c.ExecContext(context.WithoutCancel(ctx), "PRAGMA query_only = 1")
+	}
+	if _, err := c.ExecContext(ctx, "VACUUM INTO ?", target); err != nil {
 		return err
 	}
 	return os.Chmod(target, 0o600)

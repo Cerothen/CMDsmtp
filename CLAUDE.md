@@ -27,7 +27,9 @@ Self-hosted SMTP relay in one pure-Go binary, with an embedded React interface (
 - `internal/message/edit.go` changes a mail and leaves every byte alone that a rule doesn't touch. `view.go` takes it apart for reading and compares two versions.
 - `internal/api/content.go`: everything that shows a mail's content goes through `readMail`, which hides secrets and writes the audit log. HTML is cleaned in `web/src/lib/mailHtml.ts` and again held back by the policy in `showFrame`; `web/e2e/rules.spec.ts` tests both with hostile mail.
 - OAuth is in `internal/relay/oauth.go`; `serviceOf` is the one place with the addresses and permissions of each service. Presets and setup steps are in `web/src/pages/Providers.tsx`.
-- `internal/api`: JSON API and web server. New routes go through `user(...)`, changes call `record(...)` for the audit log. `relay.go` holds everything about relaying.
+- `internal/relay/notify.go`: notifications; `notify` groups repeats. `internal/store/stats.go`: counters by hour, written in the same transaction as the mail.
+- `internal/backup`: writes and restores backups. A new table or file that has to survive a move must be covered by `TestBackupOnAnotherComputer`.
+- `internal/api/access.go`: roles, API tokens and single sign-on. `internal/api`: JSON API and web server. New routes go through `user(permission, ...)` with the smallest permission that fits, changes call `record(...)` for the audit log. `relay.go` holds everything about relaying.
 - `web/src/app/tree.tsx`: every page and tab. `web/src/locales/en.json`: every visible text.
 
 ## Commands

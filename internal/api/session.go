@@ -24,9 +24,11 @@ const (
 	maxPassword = 256
 )
 
-// User is the signed-in person.
+// User is the signed-in person, or a program with an API token.
 type User struct {
 	Name               string
+	Role               string // empty for a token
+	can                []string
 	MustChangePassword bool
 	hash               []byte
 }
@@ -36,15 +38,26 @@ type Preferences struct {
 	Theme string `json:"theme"`
 }
 
+func bearer(r *http.Request) (string, bool) {
+	kind, token, ok := strings.Cut(r.Header.Get("Authorization"), " ")
+	return strings.TrimSpace(token), ok && strings.EqualFold(kind, "Bearer")
+}
+
+// guestMax is short, because a role that the identity service takes away counts only at the next sign-in.
+const guestMax = 12 * time.Hour
+
 func (s *Server) user(r *http.Request) (*User, error) {
+	if token, ok := bearer(r); ok {
+		return s.byToken(r, token)
+	}
 	c, err := r.Cookie(cookieName)
 	if err != nil {
 		return nil, errSignIn
 	}
 	hash := s.Box.HashToken(c.Value)
-	var name string
+	var name, role string
 	var created, seen int64
-	err = s.Core.R.QueryRowContext(r.Context(), "SELECT user, created_at, seen_at FROM sessions WHERE hash = ?", hash).Scan(&name, &created, &seen)
+	err = s.Core.R.QueryRowContext(r.Context(), "SELECT user, role, created_at, seen_at FROM sessions WHERE hash = ?", hash).Scan(&name, &role, &created, &seen)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, errSignIn
 	}
@@ -53,7 +66,8 @@ func (s *Server) user(r *http.Request) (*User, error) {
 	}
 	admin := s.Config.Superuser()
 	now := time.Now()
-	if now.Sub(time.UnixMilli(created)) > sessionMax || now.Sub(time.UnixMilli(seen)) > sessionIdle || name != admin.Username {
+	if now.Sub(time.UnixMilli(created)) > sessionMax || now.Sub(time.UnixMilli(seen)) > sessionIdle ||
+		role == "" && name != admin.Username || role != "" && now.Sub(time.UnixMilli(created)) > guestMax {
 		return nil, errSignIn
 	}
 	if now.Sub(time.UnixMilli(seen)) > 5*time.Minute {
@@ -61,7 +75,10 @@ func (s *Server) user(r *http.Request) (*User, error) {
 			return nil, err
 		}
 	}
-	return &User{Name: name, MustChangePassword: admin.MustChangePassword, hash: hash}, nil
+	if role != "" {
+		return &User{Name: name, Role: role, can: roles[role], hash: hash}, nil
+	}
+	return &User{Name: name, Role: isSuper, can: roles[isSuper], MustChangePassword: admin.MustChangePassword, hash: hash}, nil
 }
 
 func (s *Server) signIn(w http.ResponseWriter, r *http.Request) error {
@@ -89,21 +106,21 @@ func (s *Server) signIn(w http.ResponseWriter, r *http.Request) error {
 		return &Error{Status: http.StatusUnauthorized, Code: "wrong_password", Message: "The name or the password is wrong."}
 	}
 	s.Limiter.Succeeded(ip)
-	if err := s.startSession(w, r, admin.Username); err != nil {
+	if err := s.startSession(w, r, admin.Username, ""); err != nil {
 		return err
 	}
 	s.record(r, admin.Username, "session.start", "Signed in", nil)
-	return s.sessionReply(w, r, &User{Name: admin.Username, MustChangePassword: admin.MustChangePassword})
+	return s.sessionReply(w, r, &User{Name: admin.Username, Role: isSuper, can: roles[isSuper], MustChangePassword: admin.MustChangePassword})
 }
 
-func (s *Server) startSession(w http.ResponseWriter, r *http.Request, user string) error {
+func (s *Server) startSession(w http.ResponseWriter, r *http.Request, user, role string) error {
 	token, now := secret.NewToken(), time.Now()
 	err := s.Core.Tx(r.Context(), func(tx *sql.Tx) error {
 		if _, err := tx.Exec("DELETE FROM sessions WHERE created_at < ? OR seen_at < ?", now.Add(-sessionMax).UnixMilli(), now.Add(-sessionIdle).UnixMilli()); err != nil {
 			return err
 		}
-		_, err := tx.Exec("INSERT INTO sessions (hash, user, created_at, seen_at, ip, user_agent) VALUES (?, ?, ?, ?, ?, ?)",
-			s.Box.HashToken(token), user, now.UnixMilli(), now.UnixMilli(), s.clientIP(r), limit(r.UserAgent(), 300))
+		_, err := tx.Exec("INSERT INTO sessions (hash, user, role, created_at, seen_at, ip, user_agent) VALUES (?, ?, ?, ?, ?, ?, ?)",
+			s.Box.HashToken(token), user, role, now.UnixMilli(), now.UnixMilli(), s.clientIP(r), limit(r.UserAgent(), 300))
 		return err
 	})
 	if err != nil {
@@ -127,7 +144,7 @@ func (s *Server) sessionReply(w http.ResponseWriter, r *http.Request, u *User) e
 		return err
 	}
 	return reply(w, http.StatusOK, map[string]any{
-		"user": u.Name, "mustChangePassword": u.MustChangePassword, "preferences": p, "version": s.Version,
+		"user": u.Name, "role": u.Role, "can": u.can, "mustChangePassword": u.MustChangePassword, "preferences": p, "version": s.Version,
 	})
 }
 

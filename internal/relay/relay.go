@@ -40,9 +40,14 @@ type Settings struct {
 	// AutoSuppress stops mail to addresses that a provider reported as not existing, for SuppressDays.
 	AutoSuppress bool `json:"autoSuppress"`
 	SuppressDays int  `json:"suppressDays"`
+	// FailedPerHour is how much mail may fail within an hour before somebody is told.
+	FailedPerHour int `json:"failedPerHour"`
+	// Metrics opens /metrics to these networks, and to API tokens that may read it.
+	Metrics         bool     `json:"metrics"`
+	MetricsNetworks []string `json:"metricsNetworks"`
 }
 
-var defaults = Settings{BodyDays: 30, LogDays: 180, MaxBodyMB: 10, AutoSuppress: true, SuppressDays: 90}
+var defaults = Settings{BodyDays: 30, LogDays: 180, MaxBodyMB: 10, AutoSuppress: true, SuppressDays: 90, FailedPerHour: 1, MetricsNetworks: []string{}}
 
 type Options struct {
 	Core, Mail *store.DB
@@ -67,6 +72,7 @@ type Relay struct {
 	tokens   *tokens
 	quotas   *meter // of clients, in recipients
 	now      func() time.Time
+	notices  notices
 }
 
 // state is everything that sessions and workers read. A change makes a new one.
@@ -83,7 +89,7 @@ type state struct {
 }
 
 func New(ctx context.Context, o Options) (*Relay, error) {
-	r := &Relay{Options: o, servers: map[int64]*server{}, status: map[int64]string{}, now: time.Now}
+	r := &Relay{Options: o, servers: map[int64]*server{}, status: map[int64]string{}, now: time.Now, notices: notices{open: map[string]*notice{}, period: groupFor}}
 	b, err := o.Core.Meta(ctx, instanceKey)
 	if err != nil {
 		return nil, err
@@ -101,6 +107,9 @@ func New(ctx context.Context, o Options) (*Relay, error) {
 	r.queue = newQueue(r)
 	r.tokens = newTokens(r)
 	r.quotas = newMeter(o.Mail.ClientMinutes)
+	if err := r.oldAlert(ctx); err != nil {
+		return nil, err
+	}
 	if err := r.load(ctx); err != nil {
 		return nil, err
 	}
@@ -202,6 +211,9 @@ func (r *Relay) Reload(ctx context.Context) error {
 // Run works until ctx ends, then stops taking mail in, finishes what is being sent and returns.
 func (r *Relay) Run(ctx context.Context) error {
 	n, err := r.Mail.Recover(ctx)
+	if ctx.Err() != nil {
+		return nil // stopped before it started
+	}
 	if err != nil {
 		return fmt.Errorf("queue: %w", err)
 	}

@@ -114,6 +114,7 @@ test('from an empty relay to a delivered mail', async ({ page }) => {
     await page.getByRole('tab', { name: 'Certificates' }).click();
     await expect(page.getByRole('cell', { name: 'Self-signed' })).toBeVisible();
     await open(page, 'Settings');
+    await page.getByRole('tab', { name: 'Keeping mail' }).click();
     await page.getByRole('textbox', { name: 'Content', exact: true }).fill('400');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByText('Keep the log at least as long as the content.').first()).toBeVisible();
