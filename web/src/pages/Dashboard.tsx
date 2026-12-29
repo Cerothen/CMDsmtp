@@ -9,6 +9,7 @@ import { useEditor } from '../kit/EditorStack';
 import { Bar, Line } from '../kit/parts';
 import { bytes, exact, when } from '../lib/format';
 import { useDecide } from './Clients';
+import { Moment } from '../kit/ItemList';
 import './Providers';
 
 export function Dashboard() {
@@ -84,7 +85,7 @@ export function Dashboard() {
           <Title order={5} mb="xs">{t('dashboard.system')}</Title>
           <Stack gap={6}>
             <Line label={t('dashboard.version')}>{data.version}</Line>
-            <Line label={t('dashboard.running')}><span title={exact(data.startedAt)}>{when(data.startedAt)}</span></Line>
+            <Line label={t('dashboard.running')}><Moment at={data.startedAt} /></Line>
             <Line label={t('dashboard.core')}>{bytes(data.sizes.core)}</Line>
             <Line label={t('dashboard.mail')}>{bytes(data.sizes.mail)}</Line>
           </Stack>

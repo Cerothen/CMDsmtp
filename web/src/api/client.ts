@@ -81,4 +81,6 @@ export function useCan() {
 }
 /** All of one kind of thing: '/providers', '/clients', ... */
 export const useRows = <T>(kind: string) => useQuery({ queryKey: [kind], queryFn: () => api<{ rows: T[] }>('GET', `/${kind}`).then((r) => r.rows) });
+/** Changes `row`, or makes a new item without one. */
+export const saveItem = (kind: string, row: { id: number } | undefined, d: object) => api<{ id: number }>(row ? 'PUT' : 'POST', row ? `/${kind}/${row.id}` : `/${kind}`, d);
 export const useDashboard = () => useQuery({ queryKey: ['dashboard'], queryFn: () => api<DashboardData>('GET', '/dashboard') });

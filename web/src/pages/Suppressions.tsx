@@ -1,31 +1,19 @@
-import { Alert, Button, Group, NumberInput, Stack, Textarea, TextInput } from '@mantine/core';
-import { IconPlus } from '@tabler/icons-react';
-import { api, useRows, type Suppression } from '../api/client';
+import { NumberInput, Stack, Textarea, TextInput } from '@mantine/core';
+import { api, type Suppression } from '../api/client';
 import { t } from '../i18n';
-import { DataTable } from '../kit/DataTable';
-import { EditorWindow, registerEditor, useEditor, type EditorProps } from '../kit/EditorStack';
+import { EditorWindow, registerEditor, type EditorProps } from '../kit/EditorStack';
 import { useForm } from '../kit/useForm';
-import { useRemove } from '../kit/useRemove';
-import { exact, when } from '../lib/format';
+import { ItemList, Moment } from '../kit/ItemList';
 
 export function Suppressions() {
-  const { data, error } = useRows<Suppression>('suppressions');
-  const editor = useEditor(), remove = useRemove('suppressions');
-  if (error && !data) return <Alert color="red">{error.message}</Alert>;
-  const drop = (rows: Suppression[]) => void remove(rows.map((x) => ({ id: x.id, name: x.address })));
   return (
-    <Stack>
-      <Group justify="flex-end"><Button leftSection={<IconPlus size={16} />} onClick={() => editor.open('suppression', null)}>{t('suppressions.new')}</Button></Group>
-      <DataTable<Suppression> rows={data ?? []} loading={!data} empty={t('suppressions.empty')} id={(x) => String(x.id)} onBulkDelete={drop}
-        actions={[{ label: t('common.delete'), color: 'red', onClick: (x) => drop([x]) }]}
-        columns={[
-          { key: 'address', title: t('suppressions.address'), card: 'title', filter: 'text', value: (x) => x.address },
-          { key: 'reason', title: t('suppressions.reason'), card: 'line', filter: 'text', value: (x) => x.reason },
-          { key: 'source', title: t('suppressions.source'), card: 'line', filter: 'select', value: (x) => t(`suppressions.sources.${x.source}`) },
-          { key: 'created', title: t('suppressions.created'), card: 'line', value: (x) => x.createdAt, render: (x) => <span title={exact(x.createdAt)}>{when(x.createdAt)}</span> },
-          { key: 'expires', title: t('suppressions.expires'), card: 'line', value: (x) => x.expiresAt ?? Infinity, render: (x) => (x.expiresAt ? <span title={exact(x.expiresAt)}>{when(x.expiresAt)}</span> : t('common.never')) },
-        ]} />
-    </Stack>
+    <ItemList<Suppression> kind="suppressions" editor="suppression" opens={false} nameOf={(x) => x.address} columns={[
+      { key: 'address', title: t('suppressions.address'), card: 'title', filter: 'text', value: (x) => x.address },
+      { key: 'reason', title: t('suppressions.reason'), card: 'line', filter: 'text', value: (x) => x.reason },
+      { key: 'source', title: t('suppressions.source'), card: 'line', filter: 'select', value: (x) => t(`suppressions.sources.${x.source}`) },
+      { key: 'created', title: t('suppressions.created'), card: 'line', value: (x) => x.createdAt, render: (x) => <Moment at={x.createdAt} /> },
+      { key: 'expires', title: t('suppressions.expires'), card: 'line', value: (x) => x.expiresAt ?? Infinity, render: (x) => <Moment at={x.expiresAt} /> },
+    ]} />
   );
 }
 

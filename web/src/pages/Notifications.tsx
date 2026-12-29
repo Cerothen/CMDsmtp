@@ -1,46 +1,32 @@
-import { Alert, Badge, Button, Center, Checkbox, Fieldset, Group, Loader, PasswordInput, Select, SimpleGrid, Stack, Switch, TextInput } from '@mantine/core';
-import { IconPlus } from '@tabler/icons-react';
+import { Alert, Button, Checkbox, Fieldset, PasswordInput, Select, SimpleGrid, Stack, Switch, TextInput } from '@mantine/core';
 import { useMutation } from '@tanstack/react-query';
-import { api, useRows, type Channel } from '../api/client';
+import { api, type Channel, saveItem } from '../api/client';
 import { t } from '../i18n';
-import { DataTable } from '../kit/DataTable';
-import { EditorWindow, registerEditor, useEditor, type EditorProps } from '../kit/EditorStack';
+import { EditorWindow } from '../kit/EditorStack';
+import { ItemList, nameColumn, onOffColumn } from '../kit/ItemList';
+import { registerItem, type ItemProps } from '../kit/ItemEditor';
 import { failed, useForm } from '../kit/useForm';
-import { useRemove } from '../kit/useRemove';
 
 const KINDS = ['email', 'telegram', 'teams', 'slack', 'discord', 'ntfy', 'webhook'];
 const EVENTS = ['provider', 'mail_failed', 'client_waiting', 'client_limit', 'failover', 'certificate', 'update'];
 
 export function Notifications() {
-  const { data, error } = useRows<Channel>('channels');
-  const editor = useEditor(), remove = useRemove('channels');
-  if (error && !data) return <Alert color="red">{error.message}</Alert>;
   return (
-    <Stack>
-      <Group justify="flex-end"><Button leftSection={<IconPlus size={16} />} onClick={() => editor.open('channel', null)}>{t('channels.new')}</Button></Group>
-      <DataTable<Channel> rows={data ?? []} loading={!data} empty={t('channels.empty')} id={(c) => String(c.id)} onOpen={(c) => editor.open('channel', String(c.id))} onBulkDelete={(r) => void remove(r)}
-        actions={[{ label: t('common.delete'), color: 'red', onClick: (c) => void remove([c]) }]}
-        columns={[
-          { key: 'name', title: t('common.name'), card: 'title', filter: 'text', value: (c) => c.name },
-          { key: 'kind', title: t('channels.kind'), card: 'line', filter: 'select', value: (c) => t(`channels.kinds.${c.kind}`) },
-          { key: 'events', title: t('channels.events'), card: 'line', value: (c) => c.events.map((e) => t(`channels.event.${e}`)).join(', ') },
-          { key: 'status', title: t('common.status'), card: 'badge', value: (c) => t(c.enabled ? 'common.on' : 'common.off'), render: (c) => <Badge variant="light" color={c.enabled ? 'green' : 'gray'}>{t(c.enabled ? 'common.on' : 'common.off')}</Badge> },
-        ]} />
-    </Stack>
+    <ItemList<Channel> kind="channels" editor="channel" columns={[
+      nameColumn(),
+      { key: 'kind', title: t('channels.kind'), card: 'line', filter: 'select', value: (c) => t(`channels.kinds.${c.kind}`) },
+      { key: 'events', title: t('channels.events'), card: 'line', value: (c) => c.events.map((e) => t(`channels.event.${e}`)).join(', ') },
+      onOffColumn(),
+    ]} />
   );
 }
 
-function ChannelEditor(p: EditorProps) {
-  const row = useRows<Channel>('channels').data?.find((x) => String(x.id) === p.id);
-  if (p.id && !row) return <Center py="md"><Loader size="sm" /></Center>;
-  return <Form {...p} row={row} />;
-}
-registerEditor('channel', ChannelEditor);
+registerItem<Channel>('channel', 'channels', Form);
 
-function Form({ row, onClose, onSaved }: EditorProps & { row?: Channel }) {
+function Form({ row, onClose, onSaved }: ItemProps<Channel>) {
   const { d, set, error, save, dirty } = useForm({ name: row?.name ?? '', kind: row?.kind ?? 'email', enabled: row?.enabled ?? true, key: '', target: row?.target ?? '', sender: row?.sender ?? '', events: row?.events ?? ['provider', 'mail_failed', 'client_waiting', 'certificate', 'update'], version: row?.version ?? 0 });
   const test = useMutation({ mutationFn: () => api<{ ok: boolean; text: string }>('POST', `/channels/${row!.id}/test`), onError: failed });
-  const submit = () => save.mutate(() => api(row ? 'PUT' : 'POST', row ? `/channels/${row.id}` : '/channels', d), { onSuccess: (r) => { onSaved?.(String(r.id)); onClose(); } });
+  const submit = () => save.mutate(() => saveItem('channels', row, d), { onSuccess: (r) => { onSaved?.(String(r.id)); onClose(); } });
   const kept = !!row?.secretSet && row.kind === d.kind;
   const order = { inputWrapperOrder: ['label', 'input', 'description', 'error'] as ('label' | 'input' | 'description' | 'error')[] };
   return (

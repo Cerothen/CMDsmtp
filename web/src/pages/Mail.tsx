@@ -13,7 +13,8 @@ import { EditorWindow, registerEditor, useEditor, WIDE, type EditorProps } from 
 import { Line } from '../kit/parts';
 import { ReportTable, useReportState } from '../kit/ReportTable';
 import { failed } from '../kit/useForm';
-import { bytes, exact, when, seconds } from '../lib/format';
+import { bytes, exact, seconds } from '../lib/format';
+import { Moment } from '../kit/ItemList';
 import { cleanMail } from '../lib/mailHtml';
 
 const COLOR: Record<string, string> = { held: 'yellow', queued: 'blue', sending: 'blue', deferred: 'yellow', sent: 'green', failed: 'red', 'dead-letter': 'red', captured: 'blue', uncertain: 'orange', open: 'gray' };
@@ -44,7 +45,7 @@ function MailList({ states }: { states: string[] }) {
       <ReportTable<Mail>
         rows={data?.rows} total={data?.total ?? 0} error={error} state={state} onState={setState} onOpen={(m) => editor.open('mail', String(m.id))}
         columns={[
-          { key: 'receivedAt', title: t('mail.received'), sortable: true, width: 160, card: 'line', render: (m) => <span title={exact(m.receivedAt)}>{when(m.receivedAt)}</span> },
+          { key: 'receivedAt', title: t('mail.received'), sortable: true, width: 160, card: 'line', render: (m) => <Moment at={m.receivedAt} /> },
           { key: 'state', title: t('mail.state'), width: 130, card: 'line', render: (m) => <StateBadge state={m.state} /> },
           { key: 'subject', title: t('mail.subject'), card: 'title', render: (m) => m.subject || <Text span inherit c="dimmed">{t('mail.noSubject')}</Text> },
           { key: 'from', title: t('mail.from'), card: 'line', render: (m) => m.headerFrom || m.mailFrom },
@@ -151,7 +152,7 @@ function Summary({ m, unsent }: { m: MailDetail; unsent: boolean }) {
           <Stack gap="xs">
             {m.to.filter((r) => r.delivery === x.id).map((r) => <Entry key={r.address} title={r.address} state={r.state === 'open' ? x.state : r.state} text={r.reply || (r.state === 'open' ? x.reply : '')} />)}
             {x.provider && <Line label={t('mail.provider')}>{x.provider}</Line>}
-            {x.state === 'deferred' && <Line label={t('mail.next')}><span title={exact(x.nextAt)}>{when(x.nextAt)}</span></Line>}
+            {x.state === 'deferred' && <Line label={t('mail.next')}><Moment at={x.nextAt} /></Line>}
             {x.mailFrom && <Line label={t('mail.newSender')}>{x.mailFrom}</Line>}
             {x.changed && <Text size="xs" c="dimmed">{t('mail.changedByRules')}</Text>}
           </Stack>

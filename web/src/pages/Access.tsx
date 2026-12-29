@@ -1,16 +1,14 @@
 import { Alert, Badge, Button, Center, Checkbox, Code, Fieldset, Group, Loader, NumberInput, PasswordInput, SimpleGrid, Stack, Switch, Text, TextInput } from '@mantine/core';
-import { IconPlus } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { api, useRows, useSession, type ApiToken, type Oidc } from '../api/client';
+import { api, useSession, type ApiToken, type Oidc } from '../api/client';
 import { t } from '../i18n';
-import { DataTable } from '../kit/DataTable';
-import { EditorWindow, registerEditor, useEditor } from '../kit/EditorStack';
+import { EditorWindow, registerEditor } from '../kit/EditorStack';
 import { info } from '../kit/parts';
 import { useForm } from '../kit/useForm';
-import { useRemove } from '../kit/useRemove';
 import { TagsField } from '../kit/TagsField';
-import { exact, when } from '../lib/format';
+import { exact } from '../lib/format';
+import { ItemList, nameColumn, Moment } from '../kit/ItemList';
 import { CopyField } from './Connect';
 
 const ORDER = { inputWrapperOrder: ['label', 'input', 'description', 'error'] as ('label' | 'input' | 'description' | 'error')[] };
@@ -62,23 +60,15 @@ function OidcForm({ start }: { start: Oidc }) {
 const SCOPES = ['view', 'mail', 'clients', 'rules', 'admin', 'metrics'];
 
 export function Tokens() {
-  const { data, error } = useRows<ApiToken>('tokens');
-  const editor = useEditor(), remove = useRemove('tokens');
-  if (error && !data) return <Alert color="red">{error.message}</Alert>;
   const expired = (x: ApiToken) => x.expiresAt !== null && x.expiresAt < Date.now();
   return (
-    <Stack>
-      <Group justify="flex-end"><Button leftSection={<IconPlus size={16} />} onClick={() => editor.open('token', null)}>{t('tokens.new')}</Button></Group>
-      <DataTable<ApiToken> rows={data ?? []} loading={!data} empty={t('tokens.empty')} id={(x) => String(x.id)} onBulkDelete={(r) => void remove(r)}
-        actions={[{ label: t('common.delete'), color: 'red', onClick: (x) => void remove([x]) }]}
-        columns={[
-          { key: 'name', title: t('common.name'), card: 'title', filter: 'text', value: (x) => x.name },
-          { key: 'scopes', title: t('tokens.scopes'), card: 'line', value: (x) => x.scopes.map((s) => t(`tokens.scope.${s}`)).join(', ') },
-          { key: 'by', title: t('tokens.by'), card: 'line', value: (x) => x.createdBy, render: (x) => <span title={exact(x.createdAt)}>{x.createdBy}</span> },
-          { key: 'used', title: t('tokens.used'), card: 'line', value: (x) => x.lastUsedAt ?? 0, render: (x) => (x.lastUsedAt ? <span title={exact(x.lastUsedAt)}>{when(x.lastUsedAt)}</span> : t('common.never')) },
-          { key: 'expires', title: t('certificates.expires'), card: 'line', value: (x) => x.expiresAt ?? Infinity, render: (x) => (x.expiresAt ? <Group gap="xs">{exact(x.expiresAt)}{expired(x) && <Badge variant="light" color="orange">{t('certificates.expired')}</Badge>}</Group> : t('common.never')) },
-        ]} />
-    </Stack>
+    <ItemList<ApiToken> kind="tokens" editor="token" opens={false} columns={[
+      nameColumn(),
+      { key: 'scopes', title: t('tokens.scopes'), card: 'line', value: (x) => x.scopes.map((s) => t(`tokens.scope.${s}`)).join(', ') },
+      { key: 'by', title: t('tokens.by'), card: 'line', value: (x) => x.createdBy, render: (x) => <span title={exact(x.createdAt)}>{x.createdBy}</span> },
+      { key: 'used', title: t('tokens.used'), card: 'line', value: (x) => x.lastUsedAt ?? 0, render: (x) => <Moment at={x.lastUsedAt} /> },
+      { key: 'expires', title: t('certificates.expires'), card: 'line', value: (x) => x.expiresAt ?? Infinity, render: (x) => (x.expiresAt ? <Group gap="xs">{exact(x.expiresAt)}{expired(x) && <Badge variant="light" color="orange">{t('certificates.expired')}</Badge>}</Group> : t('common.never')) },
+    ]} />
   );
 }
 

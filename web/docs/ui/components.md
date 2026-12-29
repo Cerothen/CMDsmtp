@@ -6,7 +6,11 @@ CMDsmtp's data comes from the server, so some parts differ from the guide's star
 
 | Need | Use |
 | --- | --- |
-| Table of things that all fit on one page | `DataTable` `<DataTable rows id columns onOpen actions onBulkDelete />`. A column: `key, title, value, render?, filter?: 'text' \| 'select', card?: 'title' \| 'badge' \| 'line'` |
+| The list page of a kind of item | `ItemList` `<ItemList<Provider> kind="providers" editor="provider" columns only? actions? bulk? opens? />`: new, open, delete with a question; texts are `providers.new`, `.empty`, `.deleteTitle`, `.deleteText` |
+| Columns that most lists have | `nameColumn`, `markedNameColumn`, `onOffColumn`, `updatedColumn`; all are functions |
+| A moment: "3 minutes ago", with the exact time on pointing | `Moment` `<Moment at={ms} />`; "Never" without one |
+| The editor of a kind of item | `registerItem` `registerItem<Provider>('provider', 'providers', ProviderForm)`; the form gets `ItemProps<Provider>` with `row`, and saves with `saveItem` from `api/client.ts` |
+| Any other table of things that all fit on one page | `DataTable` `<DataTable rows id columns onOpen actions onBulkDelete />`. A column: `key, title, value, render?, filter?: 'text' \| 'select', card?: 'title' \| 'badge' \| 'line'` |
 | Table that grows without end | `ReportTable` with `useReportState`; the server filters, sorts and pages |
 | Form state, saving, and what the server refused | `useForm` `const { d, set, error, save, dirty } = useForm(start)`; `failed` shows an error that belongs to no field |
 | Question, then delete | `useRemove` `const remove = useRemove('providers')` |

@@ -2,12 +2,13 @@ import { ActionIcon, Alert, Badge, Button, Center, Checkbox, Fieldset, Group, Lo
 import { IconPlus, IconTrash, IconX } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { api, useRows, type Action, type Condition, type Conditions, type FailoverGroup, type Provider, type Route, type Transform } from '../api/client';
+import { api, useRows, type Action, type Condition, type Conditions, type FailoverGroup, type Provider, type Route, type Transform, saveItem } from '../api/client';
 import { t } from '../i18n';
-import { EditorWindow, registerEditor, useEditor, type EditorProps } from '../kit/EditorStack';
+import { EditorWindow, useEditor } from '../kit/EditorStack';
 import { info } from '../kit/parts';
 import { Sortable } from '../kit/Sortable';
 import { failed, useForm } from '../kit/useForm';
+import { registerItem, type ItemProps } from '../kit/ItemEditor';
 import { useRemove } from '../kit/useRemove';
 
 const TEXTS = ['contains', 'is', 'wildcard', 'regex'];
@@ -113,17 +114,12 @@ const blankRoute = { name: '', enabled: true, conditions: NONE, destination: 'pr
 const blankTransform = { name: '', enabled: true, conditions: NONE, actions: [] as Action[], version: 0 };
 const pick = <T extends object>(blank: T, row?: object) => (row ? Object.fromEntries(Object.keys(blank).map((k) => [k, row[k as keyof typeof row]])) as T : blank);
 
-function RouteEditor(p: EditorProps) {
-  const row = useRows<Route>('routes').data?.find((x) => String(x.id) === p.id);
-  if (p.id && !row) return <Center py="md"><Loader size="sm" /></Center>;
-  return <RouteForm {...p} row={row} />;
-}
-registerEditor('route', RouteEditor);
+registerItem<Route>('route', 'routes', RouteForm);
 
-function RouteForm({ row, onClose, onSaved }: EditorProps & { row?: Route }) {
+function RouteForm({ row, onClose, onSaved }: ItemProps<Route>) {
   const providers = useRows<Provider>('providers').data ?? [], groups = useRows<FailoverGroup>('groups').data ?? [];
   const { d, set, error, save, dirty } = useForm(pick(blankRoute, row));
-  const submit = () => save.mutate(() => api(row ? 'PUT' : 'POST', row ? `/routes/${row.id}` : '/routes', d), { onSuccess: (r) => { onSaved?.(String(r.id)); onClose(); } });
+  const submit = () => save.mutate(() => saveItem('routes', row, d), { onSuccess: (r) => { onSaved?.(String(r.id)); onClose(); } });
   const options = (rows: { id: number; name: string }[]) => rows.map((x) => ({ value: String(x.id), label: x.name }));
   // Another provider only comes into play where there is one.
   const chain = d.destination === 'group' || (d.destination === 'default' && groups.some((g) => g.default));
@@ -146,17 +142,12 @@ function RouteForm({ row, onClose, onSaved }: EditorProps & { row?: Route }) {
   );
 }
 
-function TransformEditor(p: EditorProps) {
-  const row = useRows<Transform>('transforms').data?.find((x) => String(x.id) === p.id);
-  if (p.id && !row) return <Center py="md"><Loader size="sm" /></Center>;
-  return <TransformForm {...p} row={row} />;
-}
-registerEditor('transform', TransformEditor);
+registerItem<Transform>('transform', 'transforms', TransformForm);
 
-function TransformForm({ row, onClose, onSaved }: EditorProps & { row?: Transform }) {
+function TransformForm({ row, onClose, onSaved }: ItemProps<Transform>) {
   const { d, set, error, save, dirty } = useForm(pick(blankTransform, row));
   const [adding, setAdding] = useState<string | null>(null);
-  const submit = () => save.mutate(() => api(row ? 'PUT' : 'POST', row ? `/transforms/${row.id}` : '/transforms', d), { onSuccess: (r) => { onSaved?.(String(r.id)); onClose(); } });
+  const submit = () => save.mutate(() => saveItem('transforms', row, d), { onSuccess: (r) => { onSaved?.(String(r.id)); onClose(); } });
   const put = (i: number, x: Partial<Action>) => set({ actions: d.actions.map((a, k) => (k === i ? { ...a, ...x } : a)) });
   return (
     <EditorWindow title={d.name || t('transforms.new')} dirty={dirty} saving={save.isPending} onSave={submit}>

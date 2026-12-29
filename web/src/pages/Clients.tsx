@@ -1,20 +1,18 @@
-import { ActionIcon, Alert, Badge, Button, Center, Code, CopyButton, Fieldset, Group, Input, Loader, NumberInput, SegmentedControl, SimpleGrid, Stack, Switch, Text, Textarea, TextInput } from '@mantine/core';
+import { ActionIcon, Alert, Badge, Button, Code, CopyButton, Fieldset, Group, Input, NumberInput, SegmentedControl, SimpleGrid, Stack, Switch, Text, Textarea, TextInput } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { IconPlus, IconX } from '@tabler/icons-react';
+import { IconX } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { api, ApiError, useRows, type Client } from '../api/client';
+import { api, ApiError, type Client, saveItem } from '../api/client';
 import { t } from '../i18n';
 import { useConfirm } from '../kit/Confirm';
-import { DataTable, type Column } from '../kit/DataTable';
-import { EditorWindow, registerEditor, useEditor, type EditorProps } from '../kit/EditorStack';
+import { type Column } from '../kit/DataTable';
+import { EditorWindow } from '../kit/EditorStack';
 import { info } from '../kit/parts';
 import { failed, useForm } from '../kit/useForm';
-import { useRemove } from '../kit/useRemove';
+import { ItemList, Moment, nameColumn } from '../kit/ItemList';
+import { registerItem, type ItemProps } from '../kit/ItemEditor';
 import { TagsField } from '../kit/TagsField';
-import { exact, when } from '../lib/format';
-
-const seen = (at: number | null) => (at ? <span title={exact(at)}>{when(at)}</span> : t('common.never'));
 
 export function useDecide() {
   const qc = useQueryClient();
@@ -27,29 +25,22 @@ export function useDecide() {
 }
 
 function List({ waiting }: { waiting: boolean }) {
-  const { data, error } = useRows<Client>('clients');
-  const editor = useEditor(), remove = useRemove('clients'), decide = useDecide();
-  if (error && !data) return <Alert color="red">{error.message}</Alert>;
+  const decide = useDecide();
   const act = (state: 'approved' | 'denied') => (rows: Client[]) => decide.mutate({ ids: rows.map((r) => r.id), state });
   const columns: Column<Client>[] = [
-    { key: 'name', title: t('common.name'), card: 'title', filter: 'text', value: (c) => c.name },
+    nameColumn(),
     ...(waiting ? [] : [{ key: 'state', title: t('common.status'), card: 'badge', filter: 'select', value: (c) => t(`clients.states.${c.state}`), render: (c) => <Group gap="xs" wrap="nowrap"><Badge variant="light" color={c.state === 'approved' ? 'green' : 'red'}>{t(`clients.states.${c.state}`)}</Badge>{c.capture && <Badge variant="light" color="blue">{t('mail.captured')}</Badge>}</Group> } satisfies Column<Client>]),
     { key: 'networks', title: t('clients.networks'), card: 'line', filter: 'text', value: (c) => c.networks.map(short).join(', ') },
     ...(waiting ? [] : [{ key: 'username', title: t('clients.user'), card: 'line', filter: 'text', value: (c) => c.username } satisfies Column<Client>]),
-    { key: 'seen', title: t('clients.lastSeen'), card: 'line', value: (c) => c.lastSeenAt ?? 0, render: (c) => seen(c.lastSeenAt) },
+    { key: 'seen', title: t('clients.lastSeen'), card: 'line', value: (c) => c.lastSeenAt ?? 0, render: (c) => <Moment at={c.lastSeenAt} /> },
   ];
   return (
-    <Stack>
-      {!waiting && <Group justify="flex-end"><Button leftSection={<IconPlus size={16} />} onClick={() => editor.open('client', null)}>{t('clients.new')}</Button></Group>}
-      <DataTable<Client> rows={(data ?? []).filter((c) => (c.state === 'pending') === waiting)} loading={!data} empty={t(waiting ? 'clients.waitingEmpty' : 'clients.empty')} id={(c) => String(c.id)} onOpen={(c) => editor.open('client', String(c.id))}
-        bulk={waiting ? [{ label: t('clients.approve'), onClick: act('approved') }, { label: t('clients.deny'), onClick: act('denied') }] : undefined} onBulkDelete={(r) => void remove(r)}
-        actions={[
-          { label: t('clients.approve'), onClick: (c) => act('approved')([c]), hidden: (c) => c.state === 'approved' },
-          { label: t('clients.deny'), onClick: (c) => act('denied')([c]), hidden: (c) => c.state === 'denied' },
-          { label: t('common.delete'), color: 'red', onClick: (c) => void remove([c]) },
-        ]}
-        columns={columns} />
-    </Stack>
+    <ItemList<Client> kind="clients" editor="client" columns={columns} only={{ keep: (c) => (c.state === 'pending') === waiting, empty: waiting ? 'clients.waitingEmpty' : undefined, noNew: waiting }}
+      bulk={waiting ? [{ label: t('clients.approve'), onClick: act('approved') }, { label: t('clients.deny'), onClick: act('denied') }] : undefined}
+      actions={[
+        { label: t('clients.approve'), onClick: (c) => act('approved')([c]), hidden: (c) => c.state === 'approved' },
+        { label: t('clients.deny'), onClick: (c) => act('denied')([c]), hidden: (c) => c.state === 'denied' },
+      ]} />
   );
 }
 export const Clients = () => <List waiting={false} />;
@@ -69,20 +60,15 @@ export function wide(n: string) {
 /** A single address needs no "/32". */
 const short = (n: string) => n.replace(n.includes(':') ? /\/128$/ : /\/32$/, '');
 
-function ClientEditor(p: EditorProps) {
-  const row = useRows<Client>('clients').data?.find((x) => String(x.id) === p.id);
-  if (p.id && !row) return <Center py="md"><Loader size="sm" /></Center>;
-  return <ClientForm {...p} row={row} />;
-}
-registerEditor('client', ClientEditor);
+registerItem<Client>('client', 'clients', ClientForm);
 
-function ClientForm({ row, onClose, onSaved }: EditorProps & { row?: Client }) {
+function ClientForm({ row, onClose, onSaved }: ItemProps<Client>) {
   const { d, set, error, save, dirty } = useForm({ name: row?.name ?? '', state: row?.state ?? 'approved', username: row?.username ?? '', networks: row?.networks.map(short) ?? [], certificates: row?.certificates ?? [], certText: row?.certificates.join('\n') ?? '', macs: row?.macs ?? [], capture: row?.capture ?? false, perMinute: row?.perMinute ?? 0, perHour: row?.perHour ?? 0, perDay: row?.perDay ?? 0, note: row?.note ?? '', version: row?.version ?? 0 });
   const confirm = useConfirm();
   const submit = async () => {
     const open = d.networks.filter((n) => wide(n) && !(row?.state === 'approved' && row.networks.map(short).includes(n)));
     if (d.state === 'approved' && open.length && !(await confirm({ title: t('clients.openTitle'), body: t('clients.openText'), list: open, listTitle: t('clients.openList'), confirmLabel: t('common.save'), danger: true, typed: t('clients.openWord') }))) return;
-    save.mutate(() => api(row ? 'PUT' : 'POST', row ? `/clients/${row.id}` : '/clients', { ...d, certText: undefined }), { onSuccess: (r) => { onSaved?.(String(r.id)); onClose(); } });
+    save.mutate(() => saveItem('clients', row, { ...d, certText: undefined }), { onSuccess: (r) => { onSaved?.(String(r.id)); onClose(); } });
   };
   const number = (key: 'perMinute' | 'perHour' | 'perDay') => <NumberInput label={t(`clients.${key}`)} min={0} max={10_000_000} allowDecimal={false} value={d[key]} error={error(key)} onChange={(v) => set({ [key]: Number(v) })} />;
   return (
@@ -136,7 +122,7 @@ function Passwords({ client }: { client: Client }) {
         {client.passwords.map((p) => (
           <Group key={p.id} justify="space-between" wrap="nowrap">
             <Text size="sm">{p.label}</Text>
-            <Group gap="xs" wrap="nowrap"><Text size="sm" c="dimmed" component="div">{t('clients.passwordUsed')}: {seen(p.lastUsedAt)}</Text><ActionIcon variant="subtle" color="red" aria-label={t('clients.passwordDelete', { name: p.label })} onClick={() => void drop(p)}><IconX size={16} /></ActionIcon></Group>
+            <Group gap="xs" wrap="nowrap"><Text size="sm" c="dimmed" component="div">{t('clients.passwordUsed')}: <Moment at={p.lastUsedAt} /></Text><ActionIcon variant="subtle" color="red" aria-label={t('clients.passwordDelete', { name: p.label })} onClick={() => void drop(p)}><IconX size={16} /></ActionIcon></Group>
           </Group>
         ))}
         <Group align="flex-start" wrap="nowrap">

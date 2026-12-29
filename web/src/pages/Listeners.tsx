@@ -1,52 +1,38 @@
-import { Alert, Badge, Button, Center, Fieldset, Group, Input, Loader, NumberInput, SegmentedControl, Select, SimpleGrid, Stack, Switch, Textarea, TextInput, Tooltip } from '@mantine/core';
-import { IconPlus } from '@tabler/icons-react';
+import { Alert, Badge, Button, Fieldset, Group, Input, NumberInput, SegmentedControl, Select, SimpleGrid, Stack, Switch, Textarea, TextInput, Tooltip } from '@mantine/core';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { api, useRows, type Certificate, type Listener } from '../api/client';
+import { api, useRows, type Certificate, type Listener, saveItem } from '../api/client';
 import { t } from '../i18n';
-import { DataTable } from '../kit/DataTable';
-import { EditorWindow, registerEditor, useEditor, type EditorProps } from '../kit/EditorStack';
+import { EditorWindow } from '../kit/EditorStack';
 import { Info, info } from '../kit/parts';
 import { failed, useForm } from '../kit/useForm';
-import { useRemove } from '../kit/useRemove';
 import { TagsField } from '../kit/TagsField';
+import { ItemList, nameColumn, updatedColumn } from '../kit/ItemList';
+import { registerItem, type ItemProps } from '../kit/ItemEditor';
 import { exact, when } from '../lib/format';
 
 const status = (l: Listener) => (l.enabled ? (l.problem ? 'listeners.down' : 'listeners.working') : 'common.off');
 
 export function Listeners() {
-  const { data, error } = useRows<Listener>('listeners');
-  const editor = useEditor(), remove = useRemove('listeners');
-  if (error && !data) return <Alert color="red">{error.message}</Alert>;
   return (
-    <Stack>
-      <Group justify="flex-end"><Button leftSection={<IconPlus size={16} />} onClick={() => editor.open('listener', null)}>{t('listeners.new')}</Button></Group>
-      <DataTable<Listener> rows={data ?? []} loading={!data} empty={t('listeners.empty')} id={(l) => String(l.id)} onOpen={(l) => editor.open('listener', String(l.id))} onBulkDelete={(r) => void remove(r)}
-        actions={[{ label: t('common.delete'), color: 'red', onClick: (l) => void remove([l]) }]}
-        columns={[
-          { key: 'name', title: t('common.name'), card: 'title', filter: 'text', value: (l) => l.name },
-          { key: 'bind', title: t('listeners.bind'), card: 'line', filter: 'text', value: (l) => l.bind },
-          { key: 'tls', title: t('listeners.tls'), card: 'line', filter: 'select', value: (l) => t(`listeners.tlsModes.${l.tlsMode}`) },
-          { key: 'auth', title: t('listeners.auth'), card: 'line', filter: 'select', value: (l) => t(`listeners.authModes.${l.authMode}`) },
-          { key: 'state', title: t('common.status'), card: 'badge', filter: 'select', value: (l) => t(status(l)), render: (l) => <Tooltip label={l.problem} disabled={!l.problem} multiline maw={300}><Badge variant="light" color={l.enabled ? (l.problem ? 'red' : 'green') : 'gray'}>{t(status(l))}</Badge></Tooltip> },
-          { key: 'updated', title: t('common.updated'), value: (l) => l.updatedAt, render: (l) => <span title={exact(l.updatedAt)}>{when(l.updatedAt)}</span> },
-        ]} />
-    </Stack>
+    <ItemList<Listener> kind="listeners" editor="listener" columns={[
+      nameColumn(),
+      { key: 'bind', title: t('listeners.bind'), card: 'line', filter: 'text', value: (l) => l.bind },
+      { key: 'tls', title: t('listeners.tls'), card: 'line', filter: 'select', value: (l) => t(`listeners.tlsModes.${l.tlsMode}`) },
+      { key: 'auth', title: t('listeners.auth'), card: 'line', filter: 'select', value: (l) => t(`listeners.authModes.${l.authMode}`) },
+      { key: 'state', title: t('common.status'), card: 'badge', filter: 'select', value: (l) => t(status(l)), render: (l) => <Tooltip label={l.problem} disabled={!l.problem} multiline maw={300}><Badge variant="light" color={l.enabled ? (l.problem ? 'red' : 'green') : 'gray'}>{t(status(l))}</Badge></Tooltip> },
+      updatedColumn(),
+    ]} />
   );
 }
 
 const blank = { name: '', enabled: true, bind: '', tlsMode: 'starttls' as Listener['tlsMode'], authMode: 'optional' as Listener['authMode'], unknownClients: 'refuse' as Listener['unknownClients'], clientCerts: 'none' as Listener['clientCerts'], trustedProxies: '', tag: '', certificateId: null as number | null, maxSizeMb: 25, maxRecipients: 100, maxConnections: 50, timeoutSeconds: 300, version: 0 };
 
-function ListenerEditor(p: EditorProps) {
-  const row = useRows<Listener>('listeners').data?.find((x) => String(x.id) === p.id);
-  if (p.id && !row) return <Center py="md"><Loader size="sm" /></Center>;
-  return <ListenerForm {...p} row={row} />;
-}
-registerEditor('listener', ListenerEditor);
+registerItem<Listener>('listener', 'listeners', ListenerForm);
 
-function ListenerForm({ row, onClose, onSaved }: EditorProps & { row?: Listener }) {
+function ListenerForm({ row, onClose, onSaved }: ItemProps<Listener>) {
   const certificates = useRows<Certificate>('certificates').data ?? [];
   const { d, set, error, save, dirty } = useForm(row ? Object.fromEntries(Object.keys(blank).map((k) => [k, row[k as keyof Listener]])) as typeof blank : blank);
-  const submit = () => save.mutate(() => api(row ? 'PUT' : 'POST', row ? `/listeners/${row.id}` : '/listeners', d), { onSuccess: (r) => { onSaved?.(String(r.id)); onClose(); } });
+  const submit = () => save.mutate(() => saveItem('listeners', row, d), { onSuccess: (r) => { onSaved?.(String(r.id)); onClose(); } });
   const number = (key: 'maxSizeMb' | 'maxRecipients' | 'maxConnections' | 'timeoutSeconds', label: string, min: number, max: number, suffix?: string) => <NumberInput label={t(`listeners.${label}`)} min={min} max={max} allowDecimal={false} suffix={suffix} value={d[key]} error={error(key)} onChange={(v) => set({ [key]: Number(v) })} />;
   return (
     <EditorWindow title={d.name || t('listeners.new')} dirty={dirty} saving={save.isPending} onSave={submit}>
@@ -90,37 +76,24 @@ const validity = (c: Certificate) => (c.expiresAt < Date.now() ? 'certificates.e
 const source = (c: Certificate) => t(`certificates.${c.acmeNames ? (c.acmeProblem ? 'failed' : c.acmeIssued ? 'automatic' : 'fetching') : c.selfMade ? 'selfMade' : 'pasted'}`);
 
 export function Certificates() {
-  const { data, error } = useRows<Certificate>('certificates');
-  const editor = useEditor(), remove = useRemove('certificates');
-  if (error && !data) return <Alert color="red">{error.message}</Alert>;
   return (
-    <Stack>
-      <Group justify="flex-end"><Button leftSection={<IconPlus size={16} />} onClick={() => editor.open('certificate', null)}>{t('certificates.new')}</Button></Group>
-      <DataTable<Certificate> rows={data ?? []} loading={!data} id={(c) => String(c.id)} onOpen={(c) => editor.open('certificate', String(c.id))} onBulkDelete={(r) => void remove(r)}
-        actions={[{ label: t('common.delete'), color: 'red', onClick: (c) => void remove([c]) }]}
-        columns={[
-          { key: 'name', title: t('common.name'), card: 'title', filter: 'text', value: (c) => c.name },
-          { key: 'names', title: t('certificates.names'), card: 'line', filter: 'text', value: (c) => [...new Set([c.subject, ...c.names])].filter(Boolean).join(', ') },
-          { key: 'source', title: t('certificates.source'), card: 'line', filter: 'select', value: source, render: (c) => <Tooltip label={c.acmeProblem} disabled={!c.acmeProblem} multiline maw={300}><Badge variant="light" color={c.acmeProblem ? 'red' : c.acmeNames && !c.acmeIssued ? 'blue' : 'gray'}>{source(c)}</Badge></Tooltip> },
-          { key: 'expires', title: t('certificates.expires'), card: 'line', value: (c) => c.expiresAt, render: (c) => { const v = validity(c); return <Group gap="xs">{exact(c.expiresAt)}{v && <Badge variant="light" color="orange">{t(v)}</Badge>}</Group>; } },
-        ]} />
-    </Stack>
+    <ItemList<Certificate> kind="certificates" editor="certificate" columns={[
+      nameColumn(),
+      { key: 'names', title: t('certificates.names'), card: 'line', filter: 'text', value: (c) => [...new Set([c.subject, ...c.names])].filter(Boolean).join(', ') },
+      { key: 'source', title: t('certificates.source'), card: 'line', filter: 'select', value: source, render: (c) => <Tooltip label={c.acmeProblem} disabled={!c.acmeProblem} multiline maw={300}><Badge variant="light" color={c.acmeProblem ? 'red' : c.acmeNames && !c.acmeIssued ? 'blue' : 'gray'}>{source(c)}</Badge></Tooltip> },
+      { key: 'expires', title: t('certificates.expires'), card: 'line', value: (c) => c.expiresAt, render: (c) => { const v = validity(c); return <Group gap="xs">{exact(c.expiresAt)}{v && <Badge variant="light" color="orange">{t(v)}</Badge>}</Group>; } },
+    ]} />
   );
 }
 
-function CertificateEditor(p: EditorProps) {
-  const row = useRows<Certificate>('certificates').data?.find((x) => String(x.id) === p.id);
-  if (p.id && !row) return <Center py="md"><Loader size="sm" /></Center>;
-  return <CertificateForm {...p} row={row} />;
-}
-registerEditor('certificate', CertificateEditor);
+registerItem<Certificate>('certificate', 'certificates', CertificateForm);
 
 const ORDER: ('label' | 'input' | 'description' | 'error')[] = ['label', 'input', 'description', 'error'];
 
-function CertificateForm({ row, onClose, onSaved }: EditorProps & { row?: Certificate }) {
+function CertificateForm({ row, onClose, onSaved }: ItemProps<Certificate>) {
   const { d, set, error, save, dirty } = useForm({ name: row?.name ?? '', fetch: !row || !!row.acmeNames, acmeNames: row?.acmeNames.split(' ').filter(Boolean) ?? [], certPem: row && !row.acmeNames ? row.certPem : '', keyPem: '', version: row?.version ?? 0 });
   const body = { name: d.name, version: d.version, ...(d.fetch ? { acmeNames: d.acmeNames } : { certPem: d.certPem, keyPem: d.keyPem }) };
-  const submit = () => save.mutate(() => api(row ? 'PUT' : 'POST', row ? `/certificates/${row.id}` : '/certificates', body), { onSuccess: (r) => { onSaved?.(String(r.id)); onClose(); } });
+  const submit = () => save.mutate(() => saveItem('certificates', row, body), { onSuccess: (r) => { onSaved?.(String(r.id)); onClose(); } });
   const qc = useQueryClient();
   const again = useMutation({ mutationFn: () => api('POST', `/certificates/${row!.id}/fetch`), onError: failed, onSuccess: () => qc.invalidateQueries({ queryKey: ['certificates'] }) });
   const pem = { autosize: true, minRows: 4, maxRows: 10, spellCheck: false, styles: { input: { fontFamily: 'var(--mantine-font-family-monospace)' } }, inputWrapperOrder: ORDER };

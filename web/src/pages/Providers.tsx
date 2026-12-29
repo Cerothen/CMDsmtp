@@ -1,17 +1,15 @@
-import { Alert, Anchor, Badge, Button, Center, Fieldset, Group, Input, List, Loader, NumberInput, PasswordInput, SegmentedControl, Select, SimpleGrid, Stack, Switch, TextInput, Tooltip } from '@mantine/core';
-import { IconPlus } from '@tabler/icons-react';
+import { Alert, Anchor, Badge, Button, Fieldset, Group, Input, List, NumberInput, PasswordInput, SegmentedControl, Select, SimpleGrid, Stack, Switch, TextInput, Tooltip } from '@mantine/core';
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { api, useRows, type Certificate, type Provider } from '../api/client';
+import { api, useRows, type Certificate, type Provider, saveItem } from '../api/client';
 import { known, list, t } from '../i18n';
-import { DataTable } from '../kit/DataTable';
 import { EditorWindow, registerEditor, useEditor, type EditorProps } from '../kit/EditorStack';
 import { Info, info } from '../kit/parts';
 import { useForm } from '../kit/useForm';
-import { useRemove } from '../kit/useRemove';
 import { TagsField } from '../kit/TagsField';
-import { exact, when } from '../lib/format';
 import { Connect, CopyField, returnAddress } from './Connect';
+import { ItemList, markedNameColumn, updatedColumn } from '../kit/ItemList';
+import { registerItem, type ItemProps } from '../kit/ItemEditor';
 import { StateBadge, useMail } from './Mail';
 
 const PORTS = { starttls: 587, implicit: 465, none: 25 };
@@ -32,40 +30,25 @@ const status = (p: Provider) => (!p.enabled ? 'common.off' : p.auth === 'oauth' 
 const STATUS_COLOR: Record<string, string> = { 'common.off': 'gray', 'providers.notConnected': 'yellow', 'providers.problem': 'orange', 'common.on': 'green' };
 
 export function Providers() {
-  const { data, error } = useRows<Provider>('providers');
-  const editor = useEditor(), remove = useRemove('providers');
-  if (error && !data) return <Alert color="red">{error.message}</Alert>;
+  const editor = useEditor();
   return (
-    <Stack>
-      <Group justify="flex-end"><Button leftSection={<IconPlus size={16} />} onClick={() => editor.open('provider', null)}>{t('providers.new')}</Button></Group>
-      <DataTable<Provider> rows={data ?? []} loading={!data} empty={t('providers.empty')} id={(p) => String(p.id)} onOpen={(p) => editor.open('provider', String(p.id))} onBulkDelete={(r) => void remove(r)}
-        actions={[
-          { label: t('providers.testMail'), onClick: (p) => editor.open('test-mail', String(p.id)), hidden: (p) => !p.enabled },
-          { label: t('common.delete'), color: 'red', onClick: (p) => void remove([p]) },
-        ]}
-        columns={[
-          { key: 'name', title: t('common.name'), card: 'title', filter: 'text', value: (p) => p.name, render: (p) => <Group gap="xs" wrap="nowrap">{p.name}{p.default && <Badge variant="light" color="gray" size="sm" tt="none">{t('providers.default')}</Badge>}</Group> },
-          { key: 'kind', title: t('providers.kind'), card: 'line', filter: 'select', value: (p) => t(`providers.kinds.${p.kind}`) },
-          { key: 'host', title: t('providers.server'), card: 'line', filter: 'text', value: (p) => `${p.host}:${p.port}` },
-          { key: 'username', title: t('providers.user'), card: 'line', value: (p) => p.username },
-          { key: 'state', title: t('common.status'), card: 'badge', filter: 'select', value: (p) => t(status(p)), render: (p) => <Tooltip label={p.problem} disabled={!p.problem} multiline maw={300}><Badge variant="light" color={STATUS_COLOR[status(p)]}>{t(status(p))}</Badge></Tooltip> },
-          { key: 'updated', title: t('common.updated'), value: (p) => p.updatedAt, render: (p) => <span title={exact(p.updatedAt)}>{when(p.updatedAt)}</span> },
-        ]} />
-    </Stack>
+    <ItemList<Provider> kind="providers" editor="provider"
+      actions={[{ label: t('providers.testMail'), onClick: (p) => editor.open('test-mail', String(p.id)), hidden: (p) => !p.enabled }]} columns={[
+      markedNameColumn((p) => p.default, t('providers.default')),
+      { key: 'kind', title: t('providers.kind'), card: 'line', filter: 'select', value: (p) => t(`providers.kinds.${p.kind}`) },
+      { key: 'host', title: t('providers.server'), card: 'line', filter: 'text', value: (p) => `${p.host}:${p.port}` },
+      { key: 'username', title: t('providers.user'), card: 'line', value: (p) => p.username },
+      { key: 'state', title: t('common.status'), card: 'badge', filter: 'select', value: (p) => t(status(p)), render: (p) => <Tooltip label={p.problem} disabled={!p.problem} multiline maw={300}><Badge variant="light" color={STATUS_COLOR[status(p)]}>{t(status(p))}</Badge></Tooltip> },
+      updatedColumn(),
+    ]} />
   );
 }
 
-function ProviderEditor(p: EditorProps) {
-  const { data } = useRows<Provider>('providers');
-  const row = data?.find((x) => String(x.id) === p.id);
-  if (p.id && !row) return <Center py="md"><Loader size="sm" /></Center>;
-  return <ProviderForm {...p} row={row} />;
-}
-registerEditor('provider', ProviderEditor);
+registerItem<Provider>('provider', 'providers', ProviderForm);
 
 const fromRow = (row?: Provider) => (row ? Object.fromEntries(Object.keys(blank).map((k) => [k, k === 'password' || k === 'secret' ? '' : row[k as keyof Provider]])) as typeof blank : blank);
 
-function ProviderForm({ row, onClose, onSaved }: EditorProps & { row?: Provider }) {
+function ProviderForm({ row, onClose, onSaved }: ItemProps<Provider>) {
   const editor = useEditor();
   const { d, set, error, refuse, save, dirty, restart } = useForm(fromRow(row));
   // Connecting may fill in the user name.
@@ -75,7 +58,7 @@ function ProviderForm({ row, onClose, onSaved }: EditorProps & { row?: Provider 
   const test = useMutation({ mutationFn: () => api<{ ok: boolean; text: string }>('POST', '/provider-test', { ...d, name: d.name || d.host }), onError: refuse });
   const change = (x: Partial<typeof d>) => { set(x); test.reset(); };
   const text = (key: 'name' | 'host' | 'username' | 'clientId' | 'tenant' | 'authUrl' | 'tokenUrl' | 'scope' | 'certSha256') => ({ value: d[key], error: error(key), autoComplete: 'off', inputWrapperOrder: ORDER, onChange: (e: { currentTarget: { value: string } }) => change({ [key]: e.currentTarget.value }) });
-  const submit = () => save.mutate(() => api(row ? 'PUT' : 'POST', row ? `/providers/${row.id}` : '/providers', d), { onSuccess: (r) => {
+  const submit = () => save.mutate(() => saveItem('providers', row, d), { onSuccess: (r) => {
     onSaved?.(String(r.id));
     // The next step is in this window, so it stays open.
     if (d.auth === 'oauth' && !row) editor.replace('provider', String(r.id));
