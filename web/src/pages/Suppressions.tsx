@@ -5,6 +5,7 @@ import { EditorWindow, registerEditor, type EditorProps } from '../kit/EditorSta
 import { useForm } from '../kit/useForm';
 import { info } from '../kit/parts';
 import { ItemList, Moment } from '../kit/ItemList';
+import { Option } from '../kit/Option';
 
 export function Suppressions() {
   return (
@@ -24,9 +25,9 @@ function Add({ onClose }: EditorProps) {
   return (
     <EditorWindow title={t('suppressions.new')} dirty={dirty} saving={save.isPending} onSave={submit}>
       <Stack gap="sm">
-        <Textarea label={t('suppressions.addresses')} required data-autofocus autosize minRows={2} maxRows={10} description={t('suppressions.addressesHint')} value={d.text} error={error('addresses')} onChange={(e) => set({ text: e.currentTarget.value, addresses: e.currentTarget.value.split(/[\s,;]+/).filter(Boolean) })} />
-        <TextInput {...info(t('suppressions.reason'), t('suppressions.reasonHint'))} maxLength={500} value={d.reason} error={error('reason')} onChange={(e) => set({ reason: e.currentTarget.value })} />
-        <NumberInput label={t('suppressions.days')} description={t('suppressions.daysHint')} min={0} max={3650} allowDecimal={false} suffix={t('common.days')} value={d.days} error={error('days')} onChange={(v) => set({ days: Number(v) })} />
+        <Option id="suppressions.addresses"><Textarea label={t('suppressions.addresses')} required data-autofocus autosize minRows={2} maxRows={10} description={t('suppressions.addressesHint')} value={d.text} error={error('addresses')} onChange={(e) => set({ text: e.currentTarget.value, addresses: e.currentTarget.value.split(/[\s,;]+/).filter(Boolean) })} /></Option>
+        <Option id="suppressions.reason"><TextInput {...info(t('suppressions.reason'), t('suppressions.reasonHint'))} maxLength={500} value={d.reason} error={error('reason')} onChange={(e) => set({ reason: e.currentTarget.value })} /></Option>
+        <Option id="suppressions.days"><NumberInput label={t('suppressions.days')} description={t('suppressions.daysHint')} min={0} max={3650} allowDecimal={false} suffix={t('common.days')} value={d.days} error={error('days')} onChange={(v) => set({ days: Number(v) })} /></Option>
       </Stack>
     </EditorWindow>
   );

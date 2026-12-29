@@ -10,6 +10,7 @@ import { TagsField } from '../kit/TagsField';
 import { exact } from '../lib/format';
 import { ItemList, nameColumn, Moment } from '../kit/ItemList';
 import { CopyField } from './Connect';
+import { Option } from '../kit/Option';
 
 const ORDER = { inputWrapperOrder: ['label', 'input', 'description', 'error'] as ('label' | 'input' | 'description' | 'error')[] };
 
@@ -26,30 +27,30 @@ function OidcForm({ start }: { start: Oidc }) {
   return (
     <Stack maw={780}>
       <Text size="sm" c="dimmed">{t('oidc.how')}</Text>
-      <Switch label={t('oidc.enabled')} checked={d.enabled} onChange={(e) => set({ enabled: e.currentTarget.checked })} />
+      <Option id="oidc.enabled"><Switch label={t('oidc.enabled')} checked={d.enabled} onChange={(e) => set({ enabled: e.currentTarget.checked })} /></Option>
       {d.enabled && (
         <>
           <Fieldset legend={t('oidc.service')}>
             <Stack gap="sm">
               <SimpleGrid cols={{ base: 1, sm: 2 }}>
-                <TextInput {...info(t('oidc.label'), t('oidc.labelHint'))} required {...text('label')} />
-                <TextInput {...info(t('oidc.issuer'), t('oidc.issuerHint'))} required placeholder="https://login.example.com" {...text('issuer')} />
-                <TextInput {...info(t('oidc.clientId'), t('oidc.clientHint'), 'sign-in.md#single-sign-on')} required {...text('clientId')} />
-                <PasswordInput label={t('oidc.secret')} autoComplete="off" {...ORDER} description={start.secretSet ? t('channels.kept') : undefined} value={d.secret} error={error('secret')} onChange={(e) => set({ secret: e.currentTarget.value })} />
+                <Option id="oidc.label"><TextInput {...info(t('oidc.label'), t('oidc.labelHint'))} required {...text('label')} /></Option>
+                <Option id="oidc.issuer"><TextInput {...info(t('oidc.issuer'), t('oidc.issuerHint'))} required placeholder="https://login.example.com" {...text('issuer')} /></Option>
+                <Option id="oidc.clientId"><TextInput {...info(t('oidc.clientId'), t('oidc.clientHint'), 'sign-in.md#single-sign-on')} required {...text('clientId')} /></Option>
+                <Option id="oidc.secret"><PasswordInput label={t('oidc.secret')} autoComplete="off" {...ORDER} description={start.secretSet ? t('channels.kept') : undefined} value={d.secret} error={error('secret')} onChange={(e) => set({ secret: e.currentTarget.value })} /></Option>
               </SimpleGrid>
               <CopyField label={t('connect.return')} hint={t('connect.returnHint')} value={start.returnAddress} />
             </Stack>
           </Fieldset>
-          <Fieldset legend={t('oidc.roles')}>
+          <Option id="oidc.roles"><Fieldset legend={t('oidc.roles')}>
             <Stack gap="sm">
               <Text size="sm" c="dimmed">{t('oidc.rolesHint')}</Text>
               {(['admins', 'operators', 'viewers'] as const).map((key) => <TagsField key={key} splitChars={[',']} label={t(`oidc.${key}`)} description={t(`oidc.${key}Hint`)} value={d[key]} error={error(key)} onChange={(v) => set({ [key]: v })} />)}
               <SimpleGrid cols={{ base: 1, sm: 2 }}>
-                <TextInput {...info(t('oidc.claim'), t('oidc.claimHint'), 'sign-in.md#single-sign-on')} required {...text('claim')} />
-                <TextInput {...info(t('oidc.scopes'), t('oidc.scopesHint'))} required {...text('scopes')} />
+                <Option id="oidc.claim"><TextInput {...info(t('oidc.claim'), t('oidc.claimHint'), 'sign-in.md#single-sign-on')} required {...text('claim')} /></Option>
+                <Option id="oidc.scopes"><TextInput {...info(t('oidc.scopes'), t('oidc.scopesHint'))} required {...text('scopes')} /></Option>
               </SimpleGrid>
             </Stack>
-          </Fieldset>
+          </Fieldset></Option>
         </>
       )}
       <Group justify="flex-end"><Button disabled={!dirty} loading={save.isPending} onClick={submit}>{t('common.save')}</Button></Group>
@@ -81,11 +82,11 @@ function NewToken() {
     <EditorWindow title={t('tokens.new')} dirty={dirty} saving={save.isPending} saveLabel={t('tokens.make')} onSave={submit}>
       <Stack gap="sm">
         <TextInput label={t('common.name')} required data-autofocus maxLength={100} value={d.name} error={error('name')} onChange={(e) => set({ name: e.currentTarget.value })} />
-        <Checkbox.Group label={<>{t('tokens.scopes')}<Info text={t('tokens.scopesHint')} /></>} required value={d.scopes} error={error('scopes')} onChange={(scopes) => set({ scopes })}>
+        <Option id="tokens.scopes"><Checkbox.Group label={<>{t('tokens.scopes')}<Info text={t('tokens.scopesHint')} /></>} required value={d.scopes} error={error('scopes')} onChange={(scopes) => set({ scopes })}>
           <Stack gap="xs" mt="xs">{SCOPES.map((s) => <Checkbox key={s} value={s} label={t(`tokens.scope.${s}`)} />)}</Stack>
-        </Checkbox.Group>
-        <NumberInput label={t('tokens.days')} description={t('tokens.daysHint')} {...ORDER} min={0} max={3650} allowDecimal={false} suffix={t('common.days')} value={d.days} error={error('days')} onChange={(v) => set({ days: Number(v) })} />
-        <TagsField label={t('tokens.networks')} description={t('tokens.networksHint')} value={d.networks} error={error('networks')} onChange={(networks) => set({ networks })} />
+        </Checkbox.Group></Option>
+        <Option id="tokens.days"><NumberInput label={t('tokens.days')} description={t('tokens.daysHint')} {...ORDER} min={0} max={3650} allowDecimal={false} suffix={t('common.days')} value={d.days} error={error('days')} onChange={(v) => set({ days: Number(v) })} /></Option>
+        <Option id="tokens.networks"><TagsField label={t('tokens.networks')} description={t('tokens.networksHint')} value={d.networks} error={error('networks')} onChange={(networks) => set({ networks })} /></Option>
       </Stack>
     </EditorWindow>
   );
@@ -107,23 +108,23 @@ export function Backups() {
       {superuser && (
         <Fieldset legend={t('backup.make')}>
           <Stack gap="sm">
-            <Checkbox label={t('backup.mail')} description={t('backup.mailHint')} checked={d.mail} onChange={(e) => set({ mail: e.currentTarget.checked })} />
-            <Checkbox label={t('backup.key')} description={t('backup.keyHint')} checked={d.key} onChange={(e) => set({ key: e.currentTarget.checked })} />
+            <Option id="backup.mail"><Checkbox label={t('backup.mail')} description={t('backup.mailHint')} checked={d.mail} onChange={(e) => set({ mail: e.currentTarget.checked })} /></Option>
+            <Option id="backup.key"><Checkbox label={t('backup.key')} description={t('backup.keyHint')} checked={d.key} onChange={(e) => set({ key: e.currentTarget.checked })} /></Option>
             <SimpleGrid cols={{ base: 1, sm: 2 }}>
-              <PasswordInput label={t('backup.passphrase')} required={d.key} autoComplete="new-password" description={t('backup.passphraseHint')} {...ORDER} value={d.passphrase} error={error('passphrase')} onChange={(e) => set({ passphrase: e.currentTarget.value })} />
-              <PasswordInput {...info(t('backup.password'), t('backup.passwordHint'))} required autoComplete="current-password" value={d.password} error={error('password')} onChange={(e) => set({ password: e.currentTarget.value })} />
+              <Option id="backup.passphrase"><PasswordInput label={t('backup.passphrase')} required={d.key} autoComplete="new-password" description={t('backup.passphraseHint')} {...ORDER} value={d.passphrase} error={error('passphrase')} onChange={(e) => set({ passphrase: e.currentTarget.value })} /></Option>
+              <Option id="backup.password"><PasswordInput {...info(t('backup.password'), t('backup.passwordHint'))} required autoComplete="current-password" value={d.password} error={error('password')} onChange={(e) => set({ password: e.currentTarget.value })} /></Option>
             </SimpleGrid>
             <Group justify="flex-end"><Button loading={make.isPending} disabled={!d.password} onClick={() => make.mutate()}>{t('backup.download')}</Button></Group>
           </Stack>
         </Fieldset>
       )}
-      <Fieldset legend={t('backup.restore')}>
+      <Option id="backup.restore"><Fieldset legend={t('backup.restore')}>
         <Stack gap="sm">
           <Text size="sm">{t('backup.restoreHow')}</Text>
           <Code block>{'cmdsmtp restore --file cmdsmtp-backup.zip'}</Code>
           <Text size="sm" c="dimmed">{t('backup.restoreMore')}</Text>
         </Stack>
-      </Fieldset>
+      </Fieldset></Option>
     </Stack>
   );
 }

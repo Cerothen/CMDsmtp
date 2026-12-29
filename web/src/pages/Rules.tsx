@@ -11,6 +11,7 @@ import { failed, useForm } from '../kit/useForm';
 import { registerItem, type ItemProps } from '../kit/ItemEditor';
 import { PickLink } from '../kit/Links';
 import { useRemove } from '../kit/useRemove';
+import { Option } from '../kit/Option';
 
 const TEXTS = ['contains', 'is', 'wildcard', 'regex'];
 const FIELDS: Record<string, string[]> = {
@@ -83,7 +84,7 @@ export const Transforms = () => <RuleList<Transform> kind="transforms" editor="t
 function ConditionsEditor({ value, error, onChange }: { value: Conditions; error: (path: string) => string | undefined; onChange: (c: Conditions) => void }) {
   const put = (i: number, x: Partial<Condition>) => onChange({ ...value, list: value.list.map((c, k) => (k === i ? { ...c, ...x } : c)) });
   return (
-    <Fieldset legend={t('rules.conditions')}>
+    <Option id="rules.conditions"><Fieldset legend={t('rules.conditions')}>
       <Stack gap="sm">
         {value.list.length > 1 && <div><SegmentedControl aria-label={t('rules.conditions')} data={[{ value: 'all', label: t('rules.all') }, { value: 'any', label: t('rules.any') }]} value={value.any ? 'any' : 'all'} onChange={(v) => onChange({ ...value, any: v === 'any' })} /></div>}
         {value.list.length === 0 && <Text size="sm" c="dimmed">{t('rules.noConditions')}</Text>}
@@ -106,7 +107,7 @@ function ConditionsEditor({ value, error, onChange }: { value: Conditions; error
         {error('conditions') && <Text size="sm" c="red">{error('conditions')}</Text>}
         <div><Button variant="default" size="compact-sm" leftSection={<IconPlus size={14} />} onClick={() => onChange({ ...value, list: [...value.list, { field: 'recipient', op: 'contains', value: '', not: false }] })}>{t('rules.addCondition')}</Button></div>
       </Stack>
-    </Fieldset>
+    </Fieldset></Option>
   );
 }
 
@@ -131,11 +132,11 @@ function RouteForm({ row, onClose, onSaved }: ItemProps<Route>) {
         <ConditionsEditor value={d.conditions} error={error} onChange={(conditions) => set({ conditions })} />
         <Fieldset legend={t('routes.destination')}>
           <SimpleGrid cols={{ base: 1, sm: 2 }}>
-            <Select label={t('routes.send')} allowDeselect={false} data={(['provider', 'group', 'default', 'capture'] as const).map((value) => ({ value, label: t(`routes.destinations.${value}`) }))} value={d.destination} error={error('destination')} onChange={(v) => set({ destination: v as Route['destination'] })} />
-            {d.destination === 'provider' && <PickLink kind="provider" label={t('routes.provider')} required options={providers} value={d.providerId} error={error('providerId')} onChange={(providerId) => set({ providerId })} />}
-            {d.destination === 'group' && <PickLink kind="group" label={t('routes.group')} required options={groups} value={d.groupId} error={error('groupId')} onChange={(groupId) => set({ groupId })} />}
+            <Option id="routes.send"><Select label={t('routes.send')} allowDeselect={false} data={(['provider', 'group', 'default', 'capture'] as const).map((value) => ({ value, label: t(`routes.destinations.${value}`) }))} value={d.destination} error={error('destination')} onChange={(v) => set({ destination: v as Route['destination'] })} /></Option>
+            {d.destination === 'provider' && <Option id="routes.provider"><PickLink kind="provider" label={t('routes.provider')} required options={providers} value={d.providerId} error={error('providerId')} onChange={(providerId) => set({ providerId })} /></Option>}
+            {d.destination === 'group' && <Option id="routes.group"><PickLink kind="group" label={t('routes.group')} required options={groups} value={d.groupId} error={error('groupId')} onChange={(groupId) => set({ groupId })} /></Option>}
           </SimpleGrid>
-          {d.destination !== 'capture' && <Select mt="sm" {...info(t('routes.uncertain'), t('routes.uncertainHint'), 'routing-rules.md#when-a-provider-goes-silent')} allowDeselect={false} data={(['same', 'fallback', 'never'] as const).filter((x) => x !== 'fallback' || chain || d.uncertain === x).map((value) => ({ value, label: t(`routes.uncertainModes.${value}`) }))} value={d.uncertain} onChange={(v) => set({ uncertain: v as Route['uncertain'] })} />}
+          {d.destination !== 'capture' && <Option id="routes.uncertain"><Select mt="sm" {...info(t('routes.uncertain'), t('routes.uncertainHint'), 'routing-rules.md#when-a-provider-goes-silent')} allowDeselect={false} data={(['same', 'fallback', 'never'] as const).filter((x) => x !== 'fallback' || chain || d.uncertain === x).map((value) => ({ value, label: t(`routes.uncertainModes.${value}`) }))} value={d.uncertain} onChange={(v) => set({ uncertain: v as Route['uncertain'] })} /></Option>}
         </Fieldset>
       </Stack>
     </EditorWindow>
@@ -155,7 +156,7 @@ function TransformForm({ row, onClose, onSaved }: ItemProps<Transform>) {
         <TextInput label={t('common.name')} required data-autofocus maxLength={100} value={d.name} error={error('name')} onChange={(e) => set({ name: e.currentTarget.value })} />
         <Switch label={t('rules.enabled')} checked={d.enabled} onChange={(e) => set({ enabled: e.currentTarget.checked })} />
         <ConditionsEditor value={d.conditions} error={error} onChange={(conditions) => set({ conditions })} />
-        <Fieldset legend={t('transforms.actions')}>
+        <Option id="transforms.actions"><Fieldset legend={t('transforms.actions')}>
           <Stack gap="md">
             {d.actions.map((a, i) => {
               const e = (key: string) => error(`actions.${i}.${key}`), kind = t(`transforms.kinds.${a.kind}`);
@@ -178,7 +179,7 @@ function TransformForm({ row, onClose, onSaved }: ItemProps<Transform>) {
             <Select aria-label={t('transforms.add')} placeholder={t('transforms.add')} leftSection={<IconPlus size={14} />} maw={320} maxDropdownHeight={320} data={KINDS.map((value) => ({ value, label: t(`transforms.kinds.${value}`) }))} value={adding}
               onChange={(v) => { if (v) set({ actions: [...d.actions, { kind: v }] }); setAdding(null); }} />
           </Stack>
-        </Fieldset>
+        </Fieldset></Option>
       </Stack>
     </EditorWindow>
   );

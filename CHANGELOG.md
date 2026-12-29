@@ -9,6 +9,7 @@
 - Linked items open where they are used: from a rule to its provider or failover group, from a group to its providers, from a listener to its certificate. *New* beside them makes one that is chosen after saving.
 - Providers, failover groups and certificates show what uses them, also in the question before deleting.
 - A help section with 20 articles and a search, also readable before signing in. **? Help** on every page and **?** in every window slide out the right article beside your work, and nothing typed is lost. The articles are in English.
+- Search with Ctrl+K, or the magnifier at the top: finds every page, setting, field and item, and the help, and starts something new. It leads right to the field and lights it up.
 
 ### IMPROVED
 

@@ -20,6 +20,7 @@ CMDsmtp's data comes from the server, so some parts differ from the guide's star
 | Holds the open editors (once, in the shell) | `EditorStack` |
 | The names of all editors, for tests | `editorKinds` |
 | **?** that slides out an article | `HelpLink` in `src/help`; pages and editors have it by themselves, from `src/help/topics.ts` |
+| Marks a setting or field on the map, so that Ctrl+K leads to it | `Option` `<Option id="providers.host">…</Option>`; the id is the key of the label, and is listed in `src/app/tree.tsx` or `src/app/kinds.ts` (a test checks). `WantedOption` tells an editor which one was looked for |
 | Rows whose order matters | `Sortable` `<Sortable items onOrder />` |
 | One linked item | `PickLink` `<PickLink kind="provider" label options value onChange required? noNew? />`: choose, open, make a new one. The buttons are only there for people who may use them |
 | Several linked items in order | `LinkList` `<LinkList kind="provider" label add empty options value onChange />` |

@@ -1,8 +1,9 @@
 import { ActionIcon, AppShell, Avatar, Breadcrumbs, Burger, Group, Menu, NavLink, ScrollArea, Stack, Tabs, Text, Title } from '@mantine/core';
 import { useDisclosure, useDocumentTitle } from '@mantine/hooks';
-import { IconLogout, IconUserCog } from '@tabler/icons-react';
+import { IconLogout, IconSearch, IconUserCog } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Outlet, useNavigate, useParams } from '@tanstack/react-router';
+import { useState } from 'react';
 import { api, setSession, useCan, useSession } from '../api/client';
 import { t } from '../i18n';
 import { HelpLink } from '../help/help';
@@ -11,11 +12,13 @@ import { pageHelp } from '../help/topics';
 import { Brand } from '../kit/Brand';
 import { EditorStack } from '../kit/EditorStack';
 import { failed } from '../kit/useForm';
+import { Palette } from './Palette';
 import { useLive } from './live';
 import { pageById, shown, tabsFor, tree } from './tree';
 
 export function Shell() {
   const [open, { toggle, close }] = useDisclosure(false);
+  const [search, setSearch] = useState(false);
   const nav = useNavigate();
   const at = useParams({ strict: false }) as { page?: string; tab?: string };
   const page = pageById(at.page ?? (isHelp() ? 'help' : 'dashboard'));
@@ -24,7 +27,7 @@ export function Shell() {
   useLive();
   const can = useCan();
   return (
-    <AppShell header={{ height: 52 }} navbar={{ width: 230, breakpoint: 'sm', collapsed: { mobile: !open } }} padding="md" styles={{ main: { background: 'var(--app-page)' } }}>
+    <EditorStack><AppShell header={{ height: 52 }} navbar={{ width: 230, breakpoint: 'sm', collapsed: { mobile: !open } }} padding="md" styles={{ main: { background: 'var(--app-page)' } }}>
       <AppShell.Header>
         <Group h="100%" px="md" justify="space-between" wrap="nowrap">
           <Group gap="sm" wrap="nowrap" style={{ minWidth: 0 }}>
@@ -32,7 +35,10 @@ export function Shell() {
             <Group visibleFrom="sm" w={206}><Brand /></Group>
             <Breadcrumbs>{crumbs.map((c, i) => <Text key={c} size="sm" fw={i === crumbs.length - 1 ? 600 : undefined}>{c}</Text>)}</Breadcrumbs>
           </Group>
-          <AccountMenu />
+          <Group gap="xs" wrap="nowrap">
+            <ActionIcon variant="subtle" aria-label={t('search.open')} title="Ctrl+K" onClick={() => setSearch(true)}><IconSearch size={18} /></ActionIcon>
+            <AccountMenu />
+          </Group>
         </Group>
       </AppShell.Header>
       <AppShell.Navbar p="xs">
@@ -48,8 +54,9 @@ export function Shell() {
           })}
         </ScrollArea>
       </AppShell.Navbar>
-      <AppShell.Main><EditorStack><Outlet /></EditorStack></AppShell.Main>
-    </AppShell>
+      <AppShell.Main><Outlet /></AppShell.Main>
+      <Palette opened={search} setOpened={setSearch} />
+    </AppShell></EditorStack>
   );
 }
 

@@ -8,6 +8,7 @@ import { failed, useForm } from '../kit/useForm';
 import { ItemList, onOffColumn, updatedColumn } from '../kit/ItemList';
 import { registerItem, type ItemProps } from '../kit/ItemEditor';
 import { CopyField } from './Connect';
+import { Option } from '../kit/Option';
 
 export function Dkim() {
   return (
@@ -36,21 +37,21 @@ function Form({ row, onClose, onSaved }: ItemProps<DkimKey>) {
       <Stack gap="sm">
         {check.data && <Alert color={COLOR[check.data.result]}>{t(`dkim.result.${check.data.result}`)}</Alert>}
         <SimpleGrid cols={{ base: 1, sm: 2 }}>
-          <TextInput {...info(t('dkim.domain'), t('dkim.domainHint'))} required data-autofocus value={d.name} error={error('name')} onChange={(e) => set({ name: e.currentTarget.value })} />
-          <TextInput {...info(t('dkim.selector'), t('dkim.selectorHint'))} required value={d.selector} error={error('selector')} onChange={(e) => set({ selector: e.currentTarget.value })} />
+          <Option id="dkim.domain"><TextInput {...info(t('dkim.domain'), t('dkim.domainHint'))} required data-autofocus value={d.name} error={error('name')} onChange={(e) => set({ name: e.currentTarget.value })} /></Option>
+          <Option id="dkim.selector"><TextInput {...info(t('dkim.selector'), t('dkim.selectorHint'))} required value={d.selector} error={error('selector')} onChange={(e) => set({ selector: e.currentTarget.value })} /></Option>
         </SimpleGrid>
         {row ? (
           <>
-            <Fieldset legend={t('dkim.record')}>
+            <Option id="dkim.record"><Fieldset legend={t('dkim.record')}>
               <Stack gap="sm">
                 <Text size="sm" c="dimmed">{t('dkim.recordHint')}</Text>
                 <CopyField label={t('dkim.recordName')} hint={t('dkim.recordNameHint')} value={row.record} />
                 <CopyField label={t('dkim.recordText')} hint={t('dkim.recordTextHint')} value={row.text} />
               </Stack>
-            </Fieldset>
-            <Switch label={t('dkim.enabled')} description={t('dkim.enabledHint')} checked={d.enabled} onChange={(e) => set({ enabled: e.currentTarget.checked })} />
+            </Fieldset></Option>
+            <Option id="dkim.enabled"><Switch label={t('dkim.enabled')} description={t('dkim.enabledHint')} checked={d.enabled} onChange={(e) => set({ enabled: e.currentTarget.checked })} /></Option>
           </>
-        ) : <Textarea {...info(t('dkim.own'), t('dkim.ownHint'))} autosize minRows={2} maxRows={8} spellCheck={false} autoComplete="off" value={d.keyPem} error={error('keyPem')} onChange={(e) => set({ keyPem: e.currentTarget.value })} />}
+        ) : <Option id="dkim.own"><Textarea {...info(t('dkim.own'), t('dkim.ownHint'))} autosize minRows={2} maxRows={8} spellCheck={false} autoComplete="off" value={d.keyPem} error={error('keyPem')} onChange={(e) => set({ keyPem: e.currentTarget.value })} /></Option>}
       </Stack>
     </EditorWindow>
   );

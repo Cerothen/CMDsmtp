@@ -41,7 +41,7 @@ export function Reader({ path, hash, onGo, onBack }: Target & { onGo: (to: Targe
       </Group>
       {wanted.length > 1 && hits && (
         <Paper withBorder p="xs">
-          {hits.length === 0 && <Text size="sm" c="dimmed">{t('guide.none')}</Text>}
+          {hits.length === 0 && <Text size="sm" c="dimmed">{t('search.none')}</Text>}
           {hits.map((h) => <NavLink key={h.id} {...link(h)} label={h.heading === h.title ? h.title : `${h.title} › ${h.heading}`} description={h.text.slice(0, 160)} />)}
         </Paper>
       )}

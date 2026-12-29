@@ -78,6 +78,10 @@ test('names, contrast and width of every page and window', async ({ page, browse
     await p.getByText('example.com').first().click();
     await expect(p.getByRole('dialog').getByLabel('Text', { exact: true })).toHaveValue(/^v=DKIM1; k=rsa; p=/);
     await check(p, `${how} key window`);
+    await p.goto(`${BASE}/dashboard`);
+    await p.getByRole('button', { name: 'Search', exact: true }).click();
+    await p.getByRole('combobox', { name: 'Search', exact: true }).fill('mail');
+    await check(p, `${how} search`);
   };
   const visitGerman = async () => {
     for (const path of PAGES) {

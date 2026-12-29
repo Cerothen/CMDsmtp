@@ -35,7 +35,7 @@ Self-hosted SMTP relay in one pure-Go binary, with an embedded React interface (
 - `internal/backup`: writes and restores backups. A new table or file that has to survive a move must be covered by `TestBackupOnAnotherComputer`.
 - `internal/api/access.go`: roles, API tokens and single sign-on. `internal/api`: JSON API and web server. New routes go through `user(permission, ...)` with the smallest permission that fits, changes call `record(...)` for the audit log. `relay.go` holds everything about relaying.
 - `web/docs/guide`: the help, English and without pictures; `index.md` is the contents. Change the article in the same commit as the feature. `web/src/help/topics.ts` says which article belongs to a page or an editor (`src/help/help.test.ts` checks).
-- `web/src/app/tree.tsx`: every page and tab. `web/src/kit`: shared parts, listed in `web/docs/ui/components.md`; a list page is an `ItemList`, an editor is registered with `registerItem`. `web/src/locales`: every visible text except the help, always in all four languages (`src/i18n.test.ts` checks). Lists made at load time hold keys, marked with `tk`; dates and numbers go through `web/src/lib/format.ts`.
+- `web/src/app/tree.tsx` and `kinds.ts`: the map of every page, tab, kind of item and setting; the search (Ctrl+K) finds only what is on it, and a setting has `<Option id>` at its place (`tree.test.ts` checks). `web/src/kit`: shared parts, listed in `web/docs/ui/components.md`; a list page is an `ItemList`, an editor is registered with `registerItem`. `web/src/locales`: every visible text except the help, always in all four languages (`src/i18n.test.ts` checks). Lists made at load time hold keys, marked with `tk`; dates and numbers go through `web/src/lib/format.ts`.
 
 ## Commands
 

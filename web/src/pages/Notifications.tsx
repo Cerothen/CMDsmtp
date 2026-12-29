@@ -6,6 +6,7 @@ import { EditorWindow } from '../kit/EditorStack';
 import { ItemList, nameColumn, onOffColumn } from '../kit/ItemList';
 import { registerItem, type ItemProps } from '../kit/ItemEditor';
 import { failed, useForm } from '../kit/useForm';
+import { Option } from '../kit/Option';
 
 const KINDS = ['email', 'telegram', 'teams', 'slack', 'discord', 'ntfy', 'webhook'];
 const EVENTS = ['provider', 'mail_failed', 'client_waiting', 'client_limit', 'failover', 'certificate', 'update'];
@@ -36,24 +37,24 @@ function Form({ row, onClose, onSaved }: ItemProps<Channel>) {
         {test.data && <Alert color={test.data.ok ? 'green' : 'red'}>{test.data.ok ? t('channels.testOk') : t('channels.testFailed', { text: test.data.text })}</Alert>}
         <SimpleGrid cols={{ base: 1, sm: 2 }}>
           <TextInput label={t('common.name')} required data-autofocus maxLength={100} value={d.name} error={error('name')} onChange={(e) => set({ name: e.currentTarget.value })} />
-          <Select label={t('channels.kind')} allowDeselect={false} data={KINDS.map((value) => ({ value, label: t(`channels.kinds.${value}`) }))} value={d.kind} error={error('kind')} onChange={(kind) => set({ kind: kind!, target: '', key: '' })} />
+          <Option id="channels.kind"><Select label={t('channels.kind')} allowDeselect={false} data={KINDS.map((value) => ({ value, label: t(`channels.kinds.${value}`) }))} value={d.kind} error={error('kind')} onChange={(kind) => set({ kind: kind!, target: '', key: '' })} /></Option>
         </SimpleGrid>
         <Switch label={t('rules.enabled')} checked={d.enabled} onChange={(e) => set({ enabled: e.currentTarget.checked })} />
         {d.kind === 'email' ? (
           <SimpleGrid cols={{ base: 1, sm: 2 }}>
-            <TextInput label={t('channels.to')} required type="email" value={d.target} error={error('target')} onChange={(e) => set({ target: e.currentTarget.value })} />
-            <TextInput label={t('channels.from')} required type="email" {...order} description={t('channels.fromHint')} value={d.sender} error={error('sender')} onChange={(e) => set({ sender: e.currentTarget.value })} />
+            <Option id="channels.to"><TextInput label={t('channels.to')} required type="email" value={d.target} error={error('target')} onChange={(e) => set({ target: e.currentTarget.value })} /></Option>
+            <Option id="channels.from"><TextInput label={t('channels.from')} required type="email" {...order} description={t('channels.fromHint')} value={d.sender} error={error('sender')} onChange={(e) => set({ sender: e.currentTarget.value })} /></Option>
           </SimpleGrid>
         ) : (
-          <PasswordInput label={t(d.kind === 'telegram' ? 'channels.bot' : 'channels.url')} required={!kept} autoComplete="off" {...order} description={t(kept ? 'channels.kept' : `channels.hints.${d.kind}`)} value={d.key} error={error('key')} onChange={(e) => set({ key: e.currentTarget.value })} />
+          <Option id="channels.url"><PasswordInput label={t(d.kind === 'telegram' ? 'channels.bot' : 'channels.url')} required={!kept} autoComplete="off" {...order} description={t(kept ? 'channels.kept' : `channels.hints.${d.kind}`)} value={d.key} error={error('key')} onChange={(e) => set({ key: e.currentTarget.value })} /></Option>
         )}
-        {d.kind === 'telegram' && <TextInput label={t('channels.chat')} required {...order} description={t('channels.chatHint')} value={d.target} error={error('target')} onChange={(e) => set({ target: e.currentTarget.value })} />}
+        {d.kind === 'telegram' && <Option id="channels.chat"><TextInput label={t('channels.chat')} required {...order} description={t('channels.chatHint')} value={d.target} error={error('target')} onChange={(e) => set({ target: e.currentTarget.value })} /></Option>}
         {d.kind === 'email' && <Alert color="blue">{t('channels.emailNote')}</Alert>}
-        <Fieldset legend={t('channels.events')}>
+        <Option id="channels.events"><Fieldset legend={t('channels.events')}>
           <Checkbox.Group value={d.events} onChange={(events) => set({ events })}>
             <Stack gap="sm">{EVENTS.map((e) => <Checkbox key={e} value={e} label={t(`channels.event.${e}`)} description={t(`channels.eventHint.${e}`)} />)}</Stack>
           </Checkbox.Group>
-        </Fieldset>
+        </Fieldset></Option>
       </Stack>
     </EditorWindow>
   );

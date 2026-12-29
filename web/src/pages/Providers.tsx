@@ -13,6 +13,7 @@ import { ItemList, markedNameColumn, updatedColumn } from '../kit/ItemList';
 import { registerItem, type ItemProps } from '../kit/ItemEditor';
 import { PickLink } from '../kit/Links';
 import { StateBadge, useMail } from './Mail';
+import { Option } from '../kit/Option';
 
 const PORTS = { starttls: 587, implicit: 465, none: 25 };
 const blank = {
@@ -83,19 +84,19 @@ function ProviderForm({ row, onClose, onSaved }: ItemProps<Provider>) {
       <Stack gap="sm">
         {test.data && <Alert color={test.data.ok ? 'green' : 'red'}>{test.data.ok ? (test.data.text ? t('providers.testOkTls', { v: test.data.text }) : t('providers.testOk')) : test.data.text}</Alert>}
         <SimpleGrid cols={{ base: 1, sm: 2 }}>
-          <Select label={t('providers.kind')} allowDeselect={false} data={KINDS.map((value) => ({ value, label: t(`providers.kinds.${value}`) }))} value={d.kind} onChange={(v) => pick(v as Provider['kind'])} />
+          <Option id="providers.kind"><Select label={t('providers.kind')} allowDeselect={false} data={KINDS.map((value) => ({ value, label: t(`providers.kinds.${value}`) }))} value={d.kind} onChange={(v) => pick(v as Provider['kind'])} /></Option>
           <TextInput label={t('common.name')} required data-autofocus maxLength={100} {...text('name')} />
         </SimpleGrid>
         <SimpleGrid cols={{ base: 1, sm: 2 }}>
           <Switch label={t('providers.enabled')} description={t('providers.enabledHint')} checked={d.enabled} onChange={(e) => change({ enabled: e.currentTarget.checked })} />
-          <Switch label={t('providers.isDefault')} description={t('providers.isDefaultHint')} checked={d.default} onChange={(e) => change({ default: e.currentTarget.checked })} />
+          <Option id="providers.isDefault"><Switch label={t('providers.isDefault')} description={t('providers.isDefaultHint')} checked={d.default} onChange={(e) => change({ default: e.currentTarget.checked })} /></Option>
         </SimpleGrid>
         <Fieldset legend={t('providers.signInSection')}>
           <Stack gap="sm">
             {SERVICES[d.kind].ways.length > 1 && (
-              <Input.Wrapper label={<>{t('providers.auth')}<Info text={t('providers.authHint')} more="providers.md#connect-with-oauth" /></>} labelElement="div" error={error('auth')}>
+              <Option id="providers.auth"><Input.Wrapper label={<>{t('providers.auth')}<Info text={t('providers.authHint')} more="providers.md#connect-with-oauth" /></>} labelElement="div" error={error('auth')}>
                 <div><SegmentedControl aria-label={t('providers.auth')} data={SERVICES[d.kind].ways.map((value) => ({ value, label: t(`providers.ways.${value}`) }))} value={d.auth} onChange={(v) => change({ auth: v as Provider['auth'] })} /></div>
-              </Input.Wrapper>
+              </Input.Wrapper></Option>
             )}
             {d.kind === 'microsoft' && d.auth === 'password' && <Alert color="orange">{t('providers.microsoftPassword')}</Alert>}
             {known(guide) && (
@@ -107,22 +108,22 @@ function ProviderForm({ row, onClose, onSaved }: ItemProps<Provider>) {
             {d.auth === 'oauth' && <CopyField label={t('connect.return')} hint={t('connect.returnHint')} value={returnAddress()} />}
             {oauth && d.kind === 'smtp' && (
               <>
-                {d.auth === 'oauth' && <TextInput {...info(t('providers.authUrl'), t('providers.authUrlHint'))} required placeholder="https://" {...text('authUrl')} />}
-                <TextInput {...info(t('providers.tokenUrl'), t('providers.tokenUrlHint'))} required placeholder="https://" {...text('tokenUrl')} />
-                <TextInput label={t('providers.scope')} description={t('providers.scopeHint')} {...text('scope')} />
+                {d.auth === 'oauth' && <Option id="providers.authUrl"><TextInput {...info(t('providers.authUrl'), t('providers.authUrlHint'))} required placeholder="https://" {...text('authUrl')} /></Option>}
+                <Option id="providers.tokenUrl"><TextInput {...info(t('providers.tokenUrl'), t('providers.tokenUrlHint'))} required placeholder="https://" {...text('tokenUrl')} /></Option>
+                <Option id="providers.scope"><TextInput label={t('providers.scope')} description={t('providers.scopeHint')} {...text('scope')} /></Option>
               </>
             )}
             {oauth && (
               <SimpleGrid cols={{ base: 1, sm: 2 }}>
-                <TextInput {...info(t('providers.clientId'), t('providers.clientIdHint'))} required {...text('clientId')} />
-                <PasswordInput label={t('providers.secret')} autoComplete="new-password" required={!row?.secretSet && (d.kind === 'google' || d.auth === 'oauth_app')} description={t(row?.secretSet ? 'providers.passwordKept' : d.kind === 'microsoft' ? 'providers.secretHintMicrosoft' : 'providers.secretHint')} inputWrapperOrder={ORDER} value={d.secret} error={error('secret')} onChange={(e) => change({ secret: e.currentTarget.value })} />
-                {d.kind === 'microsoft' && <TextInput label={t('providers.tenant')} required={d.auth === 'oauth_app'} description={t('providers.tenantHint')} {...text('tenant')} />}
+                <Option id="providers.clientId"><TextInput {...info(t('providers.clientId'), t('providers.clientIdHint'))} required {...text('clientId')} /></Option>
+                <Option id="providers.secret"><PasswordInput label={t('providers.secret')} autoComplete="new-password" required={!row?.secretSet && (d.kind === 'google' || d.auth === 'oauth_app')} description={t(row?.secretSet ? 'providers.passwordKept' : d.kind === 'microsoft' ? 'providers.secretHintMicrosoft' : 'providers.secretHint')} inputWrapperOrder={ORDER} value={d.secret} error={error('secret')} onChange={(e) => change({ secret: e.currentTarget.value })} /></Option>
+                {d.kind === 'microsoft' && <Option id="providers.tenant"><TextInput label={t('providers.tenant')} required={d.auth === 'oauth_app'} description={t('providers.tenantHint')} {...text('tenant')} /></Option>}
               </SimpleGrid>
             )}
             {d.auth !== 'none' && (
               <SimpleGrid cols={{ base: 1, sm: 2 }}>
-                <TextInput label={t(oauth ? 'providers.mailbox' : 'providers.user')} required={d.auth !== 'oauth'} description={known(`providers.userHints.${d.kind}_${d.auth}`) ? t(`providers.userHints.${d.kind}_${d.auth}`) : t(oauth ? 'providers.mailboxHint' : 'providers.userHint')} {...text('username')} />
-                {d.auth === 'password' && <PasswordInput label={t('providers.password')} required={!row?.passwordSet} autoComplete="new-password" description={t(row?.passwordSet ? 'providers.passwordKept' : 'providers.passwordHint')} inputWrapperOrder={ORDER} value={d.password} error={error('password')} onChange={(e) => change({ password: e.currentTarget.value })} />}
+                <Option id="providers.user"><TextInput label={t(oauth ? 'providers.mailbox' : 'providers.user')} required={d.auth !== 'oauth'} description={known(`providers.userHints.${d.kind}_${d.auth}`) ? t(`providers.userHints.${d.kind}_${d.auth}`) : t(oauth ? 'providers.mailboxHint' : 'providers.userHint')} {...text('username')} /></Option>
+                {d.auth === 'password' && <Option id="providers.password"><PasswordInput label={t('providers.password')} required={!row?.passwordSet} autoComplete="new-password" description={t(row?.passwordSet ? 'providers.passwordKept' : 'providers.passwordHint')} inputWrapperOrder={ORDER} value={d.password} error={error('password')} onChange={(e) => change({ password: e.currentTarget.value })} /></Option>}
               </SimpleGrid>
             )}
             {d.auth === 'oauth' && <Connect provider={row} dirty={dirty} />}
@@ -131,24 +132,24 @@ function ProviderForm({ row, onClose, onSaved }: ItemProps<Provider>) {
         <Fieldset legend={t('providers.serverSection')}>
           <Stack gap="sm">
             <SimpleGrid cols={{ base: 1, sm: 2 }}>
-              <TextInput label={t('providers.host')} required description={t('providers.hostHint')} {...text('host')} />
-              <NumberInput {...info(t('providers.port'), t('providers.portHint'))} required min={1} max={65535} hideControls allowDecimal={false} value={d.port} error={error('port')} onChange={(v) => change({ port: Number(v) })} />
+              <Option id="providers.host"><TextInput label={t('providers.host')} required description={t('providers.hostHint')} {...text('host')} /></Option>
+              <Option id="providers.port"><NumberInput {...info(t('providers.port'), t('providers.portHint'))} required min={1} max={65535} hideControls allowDecimal={false} value={d.port} error={error('port')} onChange={(v) => change({ port: Number(v) })} /></Option>
             </SimpleGrid>
-            <Input.Wrapper label={<>{t('providers.tls')}<Info text={t('providers.tlsHint')} /></>} labelElement="div" error={error('tlsMode')}>
+            <Option id="providers.tls"><Input.Wrapper label={<>{t('providers.tls')}<Info text={t('providers.tlsHint')} /></>} labelElement="div" error={error('tlsMode')}>
               <div><SegmentedControl aria-label={t('providers.tls')} data={(['starttls', 'implicit', 'none'] as const).map((value) => ({ value, label: t(`providers.tlsModes.${value}`), disabled: oauth && value === 'none' }))} value={d.tlsMode}
                 onChange={(v) => { const tlsMode = v as Provider['tlsMode']; change({ tlsMode, ...(d.port === PORTS[d.tlsMode] && { port: PORTS[tlsMode] }) }); }} /></div>
-            </Input.Wrapper>
+            </Input.Wrapper></Option>
             {d.tlsMode === 'none' && d.auth === 'password' && <Alert color="orange">{t('providers.plainWarning')}</Alert>}
           </Stack>
         </Fieldset>
-        <TagsField label={t('providers.senders')} description={t('providers.sendersHint')} value={d.senders.split(' ').filter(Boolean)} error={error('senders')} onChange={(v) => change({ senders: v.join(' ') })} />
+        <Option id="providers.senders"><TagsField label={t('providers.senders')} description={t('providers.sendersHint')} value={d.senders.split(' ').filter(Boolean)} error={error('senders')} onChange={(v) => change({ senders: v.join(' ') })} /></Option>
         <Fieldset legend={t('providers.limits')}>
           <SimpleGrid cols={{ base: 1, sm: 2 }}>
-            <NumberInput {...info(t('providers.connections'), t('providers.connectionsHint'))} min={1} max={50} allowDecimal={false} value={d.maxConnections} error={error('maxConnections')} onChange={(v) => change({ maxConnections: Number(v) })} />
-            {d.tlsMode !== 'none' && <TextInput {...info(t('providers.pin'), t('providers.pinHint'))} {...text('certSha256')} />}
-            <NumberInput {...info(t('providers.perMinute'), t('providers.perHint'))} min={0} max={1_000_000} allowDecimal={false} value={d.perMinute} error={error('perMinute')} onChange={(v) => change({ perMinute: Number(v) })} />
-            <NumberInput {...info(t('providers.perDay'), t('providers.perHint'))} min={0} max={10_000_000} allowDecimal={false} value={d.perDay} error={error('perDay')} onChange={(v) => change({ perDay: Number(v) })} />
-            {d.tlsMode !== 'none' && <PickLink kind="certificate" {...info(t('providers.certificate'), t('providers.certificateHint'), 'certificates.md#for-a-provider')} placeholder={t('providers.noCertificate')} options={certificates} value={d.certificateId} error={error('certificateId')} onChange={(certificateId) => change({ certificateId })} />}
+            <Option id="providers.connections"><NumberInput {...info(t('providers.connections'), t('providers.connectionsHint'))} min={1} max={50} allowDecimal={false} value={d.maxConnections} error={error('maxConnections')} onChange={(v) => change({ maxConnections: Number(v) })} /></Option>
+            {d.tlsMode !== 'none' && <Option id="providers.pin"><TextInput {...info(t('providers.pin'), t('providers.pinHint'))} {...text('certSha256')} /></Option>}
+            <Option id="providers.perMinute"><NumberInput {...info(t('providers.perMinute'), t('providers.perHint'))} min={0} max={1_000_000} allowDecimal={false} value={d.perMinute} error={error('perMinute')} onChange={(v) => change({ perMinute: Number(v) })} /></Option>
+            <Option id="providers.perDay"><NumberInput {...info(t('providers.perDay'), t('providers.perHint'))} min={0} max={10_000_000} allowDecimal={false} value={d.perDay} error={error('perDay')} onChange={(v) => change({ perDay: Number(v) })} /></Option>
+            {d.tlsMode !== 'none' && <Option id="providers.certificate"><PickLink kind="certificate" {...info(t('providers.certificate'), t('providers.certificateHint'), 'certificates.md#for-a-provider')} placeholder={t('providers.noCertificate')} options={certificates} value={d.certificateId} error={error('certificateId')} onChange={(certificateId) => change({ certificateId })} /></Option>}
           </SimpleGrid>
         </Fieldset>
       </Stack>

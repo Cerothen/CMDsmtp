@@ -6,6 +6,7 @@ import { api, useCan, type Release, type UpdateData } from '../api/client';
 import { t } from '../i18n';
 import { useConfirm } from '../kit/Confirm';
 import { exact, when } from '../lib/format';
+import { Option } from '../kit/Option';
 
 const KEY = ['updates'];
 const ORDER: ('label' | 'input' | 'description' | 'error')[] = ['label', 'input', 'description', 'error'];
@@ -57,8 +58,8 @@ export function Updates() {
       </Fieldset>
       <Fieldset legend={t('updates.when')} disabled={!own}>
         <Stack gap="sm">
-          <Select label={t('updates.mode')} description={t(`updates.modeHint.${s.mode}`)} inputWrapperOrder={ORDER} allowDeselect={false} value={s.mode} data={(['off', 'notify', 'auto'] as const).map((value) => ({ value, label: t(`updates.modes.${value}`) }))} onChange={(mode) => save.mutate({ ...s, mode: mode as typeof s.mode })} />
-          <Switch label={t('updates.previews')} description={t('updates.previewsHint')} checked={s.previews} onChange={(e) => save.mutate({ ...s, previews: e.currentTarget.checked })} />
+          <Option id="updates.mode"><Select label={t('updates.mode')} description={t(`updates.modeHint.${s.mode}`)} inputWrapperOrder={ORDER} allowDeselect={false} value={s.mode} data={(['off', 'notify', 'auto'] as const).map((value) => ({ value, label: t(`updates.modes.${value}`) }))} onChange={(mode) => save.mutate({ ...s, mode: mode as typeof s.mode })} /></Option>
+          <Option id="updates.previews"><Switch label={t('updates.previews')} description={t('updates.previewsHint')} checked={s.previews} onChange={(e) => save.mutate({ ...s, previews: e.currentTarget.checked })} /></Option>
         </Stack>
       </Fieldset>
       {others.length > 0 && <Fieldset legend={t('updates.releases')}><Stack gap="sm">{others.map((r) => <Notes key={r.version} r={r} mine={r.version === u.current} />)}</Stack></Fieldset>}

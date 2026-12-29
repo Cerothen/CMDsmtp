@@ -6,19 +6,20 @@ import { HelpLink } from '../help/help';
 import { editorHelp } from '../help/topics';
 import { t } from '../i18n';
 import { useConfirm } from './Confirm';
+import { WantedOption } from './Option';
 
 const MAX_DEPTH = 8, WIDTH = 780;
 /** For windows with many tabs or a wide text. */
 export const WIDE = 1440;
 export interface EditorProps { /** null: a new item. */ id: string | null; onClose: () => void; /** Lets the editor below link the new item. */ onSaved?: (id: string) => void }
-interface Level { kind: string; id: string | null; title: string; onSaved?: (id: string) => void }
+interface Level { kind: string; id: string | null; title: string; onSaved?: (id: string) => void; /** The field to go to. */ option?: string }
 
 const registry = new Map<string, { c: ComponentType<EditorProps>; width: number }>();
 export const editorKinds = () => [...registry.keys()];
 /** One editor for each kind of item, registered where the kind is declared. */
 export const registerEditor = (kind: string, c: ComponentType<EditorProps>, width = WIDTH) => void registry.set(kind, { c, width });
 
-const Stack = createContext<{ open: (kind: string, id: string | null, onSaved?: (id: string) => void) => void; /** Shows another item in the top window. */ replace: (kind: string, id: string) => void }>({ open: () => {}, replace: () => {} });
+const Stack = createContext<{ open: (kind: string, id: string | null, onSaved?: (id: string) => void, option?: string) => void; /** Shows another item in the top window. */ replace: (kind: string, id: string) => void }>({ open: () => {}, replace: () => {} });
 /** useEditor().open('project', id), or null for a new one. */
 export const useEditor = () => useContext(Stack);
 const LevelCtx = createContext<{ kind: string; depth: number; titles: string[]; close: () => void; setTitle: (title: string) => void; setGuard: (g: (() => Promise<boolean>) | null) => void } | null>(null);
@@ -31,10 +32,10 @@ export function EditorStack({ children }: { children: ReactNode }) {
   const guards = useRef(new Map<number, () => Promise<boolean>>());
   const allowed = useRef(false), asking = useRef(false);
 
-  const open = useCallback((kind: string, id: string | null, onSaved?: (id: string) => void) => {
+  const open = useCallback((kind: string, id: string | null, onSaved?: (id: string) => void, option?: string) => {
     if (now.current.length >= MAX_DEPTH || !registry.has(kind)) return;
     history.pushState({ editor: now.current.length + 1 }, '');
-    setLevels((l) => [...l, { kind, id, title: '', onSaved }]);
+    setLevels((l) => [...l, { kind, id, title: '', onSaved, option }]);
   }, []);
   const replace = useCallback((kind: string, id: string) => setLevels((l) => [...l.slice(0, -1), { kind, id, title: '' }]), []);
   // Closing goes through the history, so that the browser's back button stays in step.
@@ -81,7 +82,7 @@ export function EditorStack({ children }: { children: ReactNode }) {
                 setTitle: (title) => setLevels((ls) => (ls[i] && ls[i].title !== title ? ls.map((x, j) => (j === i ? { ...x, title } : x)) : ls)),
                 setGuard: (g) => void (g ? guards.current.set(i, g) : guards.current.delete(i)),
               }}>
-                <Editor id={l.id} onClose={close} onSaved={l.onSaved} />
+                <WantedOption.Provider value={l.option ?? ''}><Editor id={l.id} onClose={close} onSaved={l.onSaved} /></WantedOption.Provider>
               </LevelCtx.Provider>
             </Modal>
           );

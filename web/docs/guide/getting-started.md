@@ -42,3 +42,9 @@ From then on its mail goes out. A program can also sign in with a user name and 
 The passwords and sign-ins of your providers are stored encrypted. The key to them is the file `master.key` in the data folder. Without it, nobody can recover them, not even you.
 
 Copy the file to a safe place, then choose **I have a copy** in the warning on the dashboard. A [backup](backups.md) can include the key as well.
+
+## Find something
+
+Press **Ctrl+K**, or choose the magnifier at the top. Type a few letters of a page, a setting, a field, an item or a word of the help. **Enter** leads right to it. With nothing typed, the list shows all pages and what you can make.
+
+**? Help** at the top of a page, and **?** in a window, show the article about what you are doing. The **(i)** beside a field explains that field.

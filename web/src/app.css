@@ -32,3 +32,7 @@
 .ui-help h1 { margin-top: 0; }
 .ui-help :is(td, th) { vertical-align: top; }
 .ui-help-note p:last-child { margin-bottom: 0; }
+
+/* An option that was looked for. */
+[data-option] { border-radius: var(--mantine-radius-md); transition: box-shadow .4s, background .4s; }
+[data-option][data-found] { background: var(--mantine-primary-color-light); box-shadow: 0 0 0 6px var(--mantine-primary-color-light); }

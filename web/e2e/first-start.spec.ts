@@ -68,9 +68,9 @@ test('audit log, help, theme and phone', async ({ page }) => {
   await page.getByRole('button', { name: 'Audit log', exact: true }).click();
   await expect(page).toHaveURL(`${base}/audit`);
   await expect(page.getByRole('cell', { name: 'Changed the password' })).toBeVisible();
-  await page.getByLabel('Search').fill('nothing like this');
+  await page.getByRole('textbox', { name: 'Search' }).fill('nothing like this');
   await expect(page.getByText('Nothing here yet.')).toBeVisible();
-  await page.getByLabel('Search').fill('');
+  await page.getByRole('textbox', { name: 'Search' }).fill('');
   await expect(page.getByRole('cell', { name: 'Changed the password' })).toBeVisible();
   await page.getByRole('main').getByRole('link', { name: 'Help' }).click();
   await expect(page.getByRole('dialog')).toContainText('Every sign-in');

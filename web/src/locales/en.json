@@ -1214,8 +1214,15 @@
     "onThisPage": "On this page",
     "missing": "This article doesn't exist.",
     "english": "The articles are in English.",
-    "none": "Nothing found.",
     "newTab": "New tab",
     "more": "More in the help"
+  },
+  "search": {
+    "open": "Search",
+    "placeholder": "Search or do something",
+    "inEach": "In each of: {{what}}",
+    "which": "In which one?",
+    "item": "Name of the item",
+    "none": "Nothing found."
   }
 }

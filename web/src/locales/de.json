@@ -1214,8 +1214,15 @@
     "onThisPage": "Auf dieser Seite",
     "missing": "Diesen Artikel gibt es nicht.",
     "english": "Die Artikel sind auf Englisch.",
-    "none": "Nichts gefunden.",
     "newTab": "Neuer Tab",
     "more": "Mehr in der Hilfe"
+  },
+  "search": {
+    "open": "Suchen",
+    "placeholder": "Suchen oder etwas tun",
+    "inEach": "In jedem Eintrag: {{what}}",
+    "which": "In welchem?",
+    "item": "Name des Eintrags",
+    "none": "Nichts gefunden."
   }
 }

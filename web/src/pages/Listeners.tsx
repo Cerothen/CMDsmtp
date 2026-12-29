@@ -11,6 +11,7 @@ import { registerItem, type ItemProps } from '../kit/ItemEditor';
 import { exact, when } from '../lib/format';
 import { PickLink } from '../kit/Links';
 import { useCertificateUses } from '../app/uses';
+import { Option } from '../kit/Option';
 
 const status = (l: Listener) => (l.enabled ? (l.problem ? 'listeners.down' : 'listeners.working') : 'common.off');
 
@@ -42,25 +43,25 @@ function ListenerForm({ row, onClose, onSaved }: ItemProps<Listener>) {
         {row?.enabled && row.problem && <Alert color="red" title={t('listeners.down')}>{row.problem}</Alert>}
         <SimpleGrid cols={{ base: 1, sm: 2 }}>
           <TextInput label={t('common.name')} required data-autofocus maxLength={100} value={d.name} error={error('name')} onChange={(e) => set({ name: e.currentTarget.value })} />
-          <TextInput label={t('listeners.bind')} required description={t('listeners.bindHint')} inputWrapperOrder={['label', 'input', 'description', 'error']} value={d.bind} error={error('bind')} onChange={(e) => set({ bind: e.currentTarget.value })} />
+          <Option id="listeners.bind"><TextInput label={t('listeners.bind')} required description={t('listeners.bindHint')} inputWrapperOrder={['label', 'input', 'description', 'error']} value={d.bind} error={error('bind')} onChange={(e) => set({ bind: e.currentTarget.value })} /></Option>
         </SimpleGrid>
         <Switch label={t('providers.enabled')} checked={d.enabled} onChange={(e) => set({ enabled: e.currentTarget.checked })} />
         <SimpleGrid cols={{ base: 1, sm: 2 }}>
-          <Select {...info(t('listeners.tls'), t('listeners.tlsHint'))} allowDeselect={false} data={(['none', 'starttls', 'starttls_required', 'implicit'] as const).map((value) => ({ value, label: t(`listeners.tlsModes.${value}`) }))} value={d.tlsMode} onChange={(v) => set({ tlsMode: v as Listener['tlsMode'] })} />
-          {d.tlsMode !== 'none' && <PickLink kind="certificate" {...info(t('listeners.certificate'), t('listeners.certificateHint'), 'certificates.md')} placeholder={t('listeners.ownCertificate')} options={certificates.filter((c) => !c.selfMade)} value={d.certificateId} error={error('certificateId')} onChange={(certificateId) => set({ certificateId })} />}
+          <Option id="listeners.tls"><Select {...info(t('listeners.tls'), t('listeners.tlsHint'))} allowDeselect={false} data={(['none', 'starttls', 'starttls_required', 'implicit'] as const).map((value) => ({ value, label: t(`listeners.tlsModes.${value}`) }))} value={d.tlsMode} onChange={(v) => set({ tlsMode: v as Listener['tlsMode'] })} /></Option>
+          {d.tlsMode !== 'none' && <Option id="listeners.certificate"><PickLink kind="certificate" {...info(t('listeners.certificate'), t('listeners.certificateHint'), 'certificates.md')} placeholder={t('listeners.ownCertificate')} options={certificates.filter((c) => !c.selfMade)} value={d.certificateId} error={error('certificateId')} onChange={(certificateId) => set({ certificateId })} /></Option>}
         </SimpleGrid>
         {d.tlsMode === 'none' && <Alert color="orange">{t('listeners.plainWarning')}</Alert>}
-        <Choice label={t('listeners.auth')} hint={t('listeners.authHint')} data={(['none', 'optional', 'required'] as const).map((value) => ({ value, label: t(`listeners.authModes.${value}`) }))} value={d.authMode} onChange={(authMode) => set({ authMode })} />
-        <Choice label={t('listeners.unknown')} hint={t('listeners.unknownHint')} more="listeners.md#somebody-unknown" data={(['refuse', 'hold'] as const).map((value) => ({ value, label: t(`listeners.unknownModes.${value}`) }))} value={d.unknownClients} onChange={(unknownClients) => set({ unknownClients })} />
-        {d.tlsMode !== 'none' && <Choice label={t('listeners.clientCerts')} hint={t('listeners.clientCertsHint')} more="listeners.md#client-certificates" error={error('clientCerts')} data={(['none', 'optional', 'required'] as const).map((value) => ({ value, label: t(`listeners.clientCertModes.${value}`) }))} value={d.clientCerts} onChange={(clientCerts) => set({ clientCerts })} />}
-        <TagsField label={t('listeners.proxies')} description={t('listeners.proxiesHint')} value={d.trustedProxies.split(' ').filter(Boolean)} error={error('trustedProxies')} onChange={(v) => set({ trustedProxies: v.join(' ') })} />
-        <TextInput label={t('listeners.tag')} description={t('listeners.tagHint')} inputWrapperOrder={['label', 'input', 'description', 'error']} maxLength={100} value={d.tag} error={error('tag')} onChange={(e) => set({ tag: e.currentTarget.value })} />
+        <Option id="listeners.auth"><Choice label={t('listeners.auth')} hint={t('listeners.authHint')} data={(['none', 'optional', 'required'] as const).map((value) => ({ value, label: t(`listeners.authModes.${value}`) }))} value={d.authMode} onChange={(authMode) => set({ authMode })} /></Option>
+        <Option id="listeners.unknown"><Choice label={t('listeners.unknown')} hint={t('listeners.unknownHint')} more="listeners.md#somebody-unknown" data={(['refuse', 'hold'] as const).map((value) => ({ value, label: t(`listeners.unknownModes.${value}`) }))} value={d.unknownClients} onChange={(unknownClients) => set({ unknownClients })} /></Option>
+        {d.tlsMode !== 'none' && <Option id="listeners.clientCerts"><Choice label={t('listeners.clientCerts')} hint={t('listeners.clientCertsHint')} more="listeners.md#client-certificates" error={error('clientCerts')} data={(['none', 'optional', 'required'] as const).map((value) => ({ value, label: t(`listeners.clientCertModes.${value}`) }))} value={d.clientCerts} onChange={(clientCerts) => set({ clientCerts })} /></Option>}
+        <Option id="listeners.proxies"><TagsField label={t('listeners.proxies')} description={t('listeners.proxiesHint')} value={d.trustedProxies.split(' ').filter(Boolean)} error={error('trustedProxies')} onChange={(v) => set({ trustedProxies: v.join(' ') })} /></Option>
+        <Option id="listeners.tag"><TextInput label={t('listeners.tag')} description={t('listeners.tagHint')} inputWrapperOrder={['label', 'input', 'description', 'error']} maxLength={100} value={d.tag} error={error('tag')} onChange={(e) => set({ tag: e.currentTarget.value })} /></Option>
         <Fieldset legend={t('listeners.limits')}>
           <SimpleGrid cols={{ base: 1, sm: 2 }}>
-            {number('maxSizeMb', 'size', 1, 200, t('common.megabytes'))}
-            {number('maxRecipients', 'recipients', 1, 1000)}
-            {number('maxConnections', 'connections', 1, 1000)}
-            {number('timeoutSeconds', 'timeout', 10, 3600, t('common.seconds'))}
+            <Option id="listeners.size">{number('maxSizeMb', 'size', 1, 200, t('common.megabytes'))}</Option>
+            <Option id="listeners.recipients">{number('maxRecipients', 'recipients', 1, 1000)}</Option>
+            <Option id="listeners.connections">{number('maxConnections', 'connections', 1, 1000)}</Option>
+            <Option id="listeners.timeout">{number('timeoutSeconds', 'timeout', 10, 3600, t('common.seconds'))}</Option>
           </SimpleGrid>
         </Fieldset>
       </Stack>
@@ -105,16 +106,16 @@ function CertificateForm({ row, onClose, onSaved }: ItemProps<Certificate>) {
       <Stack gap="sm">
         {row?.acmeProblem && <Alert color="red" title={t('certificates.failed')}>{row.acmeProblem} ({when(row.acmeTriedAt)})</Alert>}
         <TextInput label={t('common.name')} required data-autofocus maxLength={100} value={d.name} error={error('name')} onChange={(e) => set({ name: e.currentTarget.value })} />
-        <Input.Wrapper label={<>{t('certificates.source')}<Info text={t('certificates.sourceHint')} /></>} labelElement="div"><div><SegmentedControl aria-label={t('certificates.source')} data={[{ value: 'fetch', label: t('certificates.byItself') }, { value: 'paste', label: t('certificates.paste') }]} value={d.fetch ? 'fetch' : 'paste'} onChange={(v) => set({ fetch: v === 'fetch' })} /></div></Input.Wrapper>
+        <Option id="certificates.source"><Input.Wrapper label={<>{t('certificates.source')}<Info text={t('certificates.sourceHint')} /></>} labelElement="div"><div><SegmentedControl aria-label={t('certificates.source')} data={[{ value: 'fetch', label: t('certificates.byItself') }, { value: 'paste', label: t('certificates.paste') }]} value={d.fetch ? 'fetch' : 'paste'} onChange={(v) => set({ fetch: v === 'fetch' })} /></div></Input.Wrapper></Option>
         {d.fetch ? (
           <>
-            <TagsField label={t('certificates.names')} required description={t('certificates.namesHint')} value={d.acmeNames} error={error('acmeNames')} onChange={(acmeNames) => set({ acmeNames })} />
+            <Option id="certificates.names"><TagsField label={t('certificates.names')} required description={t('certificates.namesHint')} value={d.acmeNames} error={error('acmeNames')} onChange={(acmeNames) => set({ acmeNames })} /></Option>
             <Alert color="blue">{t('certificates.how')}</Alert>
           </>
         ) : (
           <>
-            <Textarea {...pem} label={t('certificates.cert')} required description={t('certificates.certHint')} value={d.certPem} error={error('certPem')} onChange={(e) => set({ certPem: e.currentTarget.value })} />
-            <Textarea {...pem} label={t('certificates.key')} required={!row || !!row.acmeNames} autoComplete="off" description={t(row && !row.acmeNames ? 'certificates.keyKept' : 'certificates.keyHint')} value={d.keyPem} error={error('keyPem')} onChange={(e) => set({ keyPem: e.currentTarget.value })} />
+            <Option id="certificates.cert"><Textarea {...pem} label={t('certificates.cert')} required description={t('certificates.certHint')} value={d.certPem} error={error('certPem')} onChange={(e) => set({ certPem: e.currentTarget.value })} /></Option>
+            <Option id="certificates.key"><Textarea {...pem} label={t('certificates.key')} required={!row || !!row.acmeNames} autoComplete="off" description={t(row && !row.acmeNames ? 'certificates.keyKept' : 'certificates.keyHint')} value={d.keyPem} error={error('keyPem')} onChange={(e) => set({ keyPem: e.currentTarget.value })} /></Option>
           </>
         )}
       </Stack>

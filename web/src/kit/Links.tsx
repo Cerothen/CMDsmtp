@@ -2,6 +2,7 @@ import { ActionIcon, Badge, Button, Group, Input, Menu, Popover, Select, Stack, 
 import { IconChevronDown, IconPencil, IconPlus, IconX } from '@tabler/icons-react';
 import { useState, type ReactNode } from 'react';
 import { useCan } from '../api/client';
+import { kinds } from '../app/kinds';
 import { locale, t } from '../i18n';
 import { useEditor } from './EditorStack';
 import { Sortable } from './Sortable';
@@ -9,8 +10,7 @@ import { Sortable } from './Sortable';
 interface Item { id: number; name: string }
 const byName = (a: Item, b: Item) => a.name.localeCompare(b.name, locale(), { numeric: true });
 /** What somebody needs to open these from an editor, or to make one. */
-const NEEDS: Record<string, string> = { provider: 'admin', group: 'admin', listener: 'admin', certificate: 'admin', client: 'clients', route: 'rules' };
-const useMay = (kind: string) => useCan()(NEEDS[kind] ?? 'admin');
+const useMay = (kind: string) => useCan()(kinds.find((k) => k.id === kind)?.perm ?? 'admin');
 
 /** One linked item: choose it, open it, or make a new one that is chosen after its Save. Without `required` it can be empty. */
 export function PickLink({ kind, options, value, onChange, noNew, required, ...rest }: { kind: string; options: Item[]; value: number | null; onChange: (id: number | null) => void; noNew?: boolean } & Pick<SelectProps, 'label' | 'error' | 'placeholder' | 'aria-label' | 'required'>) {

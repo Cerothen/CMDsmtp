@@ -13,6 +13,7 @@ import { failed, useForm } from '../kit/useForm';
 import { ItemList, Moment, nameColumn } from '../kit/ItemList';
 import { registerItem, type ItemProps } from '../kit/ItemEditor';
 import { TagsField } from '../kit/TagsField';
+import { Option } from '../kit/Option';
 
 export function useDecide() {
   const qc = useQueryClient();
@@ -75,23 +76,23 @@ function ClientForm({ row, onClose, onSaved }: ItemProps<Client>) {
     <EditorWindow title={d.name || t('clients.new')} dirty={dirty} saving={save.isPending} onSave={() => void submit()}>
       <Stack gap="sm">
         <TextInput label={t('common.name')} required data-autofocus maxLength={100} value={d.name} error={error('name')} onChange={(e) => set({ name: e.currentTarget.value })} />
-        <Input.Wrapper label={t('clients.state')} labelElement="div">
+        <Option id="clients.state"><Input.Wrapper label={t('clients.state')} labelElement="div">
           <div><SegmentedControl aria-label={t('clients.state')} data={(['approved', 'denied', ...(row?.state === 'pending' ? ['pending' as const] : [])] as const).map((value) => ({ value, label: t(`clients.states.${value}`) }))} value={d.state} onChange={(v) => set({ state: v as Client['state'] })} /></div>
-        </Input.Wrapper>
-        <TagsField label={t('clients.networks')} description={t('clients.networksHint')} placeholder={d.networks.length ? undefined : t('clients.networksAdd')} value={d.networks} error={error('networks')} onChange={(networks) => set({ networks })} />
+        </Input.Wrapper></Option>
+        <Option id="clients.networks"><TagsField label={t('clients.networks')} description={t('clients.networksHint')} placeholder={d.networks.length ? undefined : t('clients.networksAdd')} value={d.networks} error={error('networks')} onChange={(networks) => set({ networks })} /></Option>
         <div>
-          <TagsField {...info(t('clients.macs'), t('clients.macsHint'))} value={d.macs} error={error('macs')} onChange={(macs) => set({ macs })} />
+          <Option id="clients.macs"><TagsField {...info(t('clients.macs'), t('clients.macsHint'))} value={d.macs} error={error('macs')} onChange={(macs) => set({ macs })} /></Option>
           {row?.near && !d.macs.includes(row.near) && <Group gap="xs" mt={4}><Text size="xs" c="dimmed">{t('clients.near', { mac: row.near })}</Text><Button size="compact-xs" variant="subtle" onClick={() => set({ macs: [...d.macs, row.near] })}>{t('clients.useMac')}</Button></Group>}
         </div>
-        <TextInput label={t('clients.user')} autoComplete="off" description={t('clients.userHint')} inputWrapperOrder={['label', 'input', 'description', 'error']} maxLength={100} value={d.username} error={error('username')} onChange={(e) => set({ username: e.currentTarget.value })} />
+        <Option id="clients.user"><TextInput label={t('clients.user')} autoComplete="off" description={t('clients.userHint')} inputWrapperOrder={['label', 'input', 'description', 'error']} maxLength={100} value={d.username} error={error('username')} onChange={(e) => set({ username: e.currentTarget.value })} /></Option>
         {row?.username && <Passwords client={row} />}
-        <Textarea {...info(t('clients.certificates'), t('clients.certificatesHint'))} autosize minRows={1} maxRows={6} spellCheck={false} value={d.certText} error={error('certificates')} onChange={(e) => set({ certText: e.currentTarget.value, certificates: prints(e.currentTarget.value) })} />
-        <Switch label={t('clients.capture')} description={t('clients.captureHint')} checked={d.capture} onChange={(e) => set({ capture: e.currentTarget.checked })} />
+        <Option id="clients.certificates"><Textarea {...info(t('clients.certificates'), t('clients.certificatesHint'))} autosize minRows={1} maxRows={6} spellCheck={false} value={d.certText} error={error('certificates')} onChange={(e) => set({ certText: e.currentTarget.value, certificates: prints(e.currentTarget.value) })} /></Option>
+        <Option id="clients.capture"><Switch label={t('clients.capture')} description={t('clients.captureHint')} checked={d.capture} onChange={(e) => set({ capture: e.currentTarget.checked })} /></Option>
         <Fieldset legend={t('clients.limits')}>
-          <SimpleGrid cols={{ base: 1, xs: 3 }}>{number('perMinute')}{number('perHour')}{number('perDay')}</SimpleGrid>
+          <SimpleGrid cols={{ base: 1, xs: 3 }}><Option id="clients.perMinute">{number('perMinute')}</Option><Option id="clients.perHour">{number('perHour')}</Option><Option id="clients.perDay">{number('perDay')}</Option></SimpleGrid>
           <Text size="xs" c="dimmed" mt={4}>{t('clients.limitsHint')}</Text>
         </Fieldset>
-        <Textarea {...info(t('common.note'), t('common.noteHint'))} autosize minRows={1} maxRows={5} maxLength={2000} value={d.note} error={error('note')} onChange={(e) => set({ note: e.currentTarget.value })} />
+        <Option id="common.note"><Textarea {...info(t('common.note'), t('common.noteHint'))} autosize minRows={1} maxRows={5} maxLength={2000} value={d.note} error={error('note')} onChange={(e) => set({ note: e.currentTarget.value })} /></Option>
       </Stack>
     </EditorWindow>
   );
@@ -112,7 +113,7 @@ function Passwords({ client }: { client: Client }) {
   };
   const wrong = make.error instanceof ApiError ? make.error.field('label') ?? make.error.message : undefined;
   return (
-    <Fieldset legend={t('clients.passwords')}>
+    <Option id="clients.passwords"><Fieldset legend={t('clients.passwords')}>
       <Stack gap="xs">
         {make.data && (
           <Alert color="green" title={t('clients.passwordOnce')}>
@@ -130,6 +131,6 @@ function Passwords({ client }: { client: Client }) {
           <Button variant="light" disabled={!label.trim()} loading={make.isPending} onClick={() => make.mutate()}>{t('clients.passwordMake')}</Button>
         </Group>
       </Stack>
-    </Fieldset>
+    </Fieldset></Option>
   );
 }
