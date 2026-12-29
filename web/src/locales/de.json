@@ -109,7 +109,7 @@
     "key_not_backed_up_text": "Ohne {{file}} lassen sich die hier gespeicherten Passwörter und Anmeldungen der Anbieter nicht wiederherstellen.",
     "key_done": "Ich habe eine Kopie",
     "no_tls": "Diese Verbindung ist nicht verschlüsselt",
-    "no_tls_text": "Andere Geräte erreichen diese Seite über einfaches HTTP, Passwörter können also unterwegs mitgelesen werden. Tragen Sie in config.yaml ein Zertifikat ein, oder setzen Sie einen Proxy mit HTTPS davor.",
+    "no_tls_text": "Passwörter können unterwegs mitgelesen werden, weil diese Seite über einfaches HTTP kam. Öffnen Sie sie mit https://. Steht ein Proxy davor, schalten Sie dort HTTPS ein und tragen Sie seine Adresse in config.yaml unter trusted_proxies ein.",
     "listener_down": "Der Listener {{name}} funktioniert nicht",
     "listener_down_text": "{{text}}",
     "provider_down": "Der Anbieter {{name}} pausiert",

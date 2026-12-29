@@ -276,6 +276,43 @@ func (s *Server) https(r *http.Request) bool {
 	return r.TLS != nil || s.trusted(remote(r)) && strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https")
 }
 
+// sameComputer says whether the browser, or a proxy that doesn't say it is one, runs here.
+func sameComputer(r *http.Request) bool {
+	host := r.Host
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	ip, _ := netip.ParseAddr(strings.Trim(host, "[]"))
+	return !proxied(r) && (remote(r).IsLoopback() || strings.EqualFold(host, "localhost") || ip.IsLoopback())
+}
+
+// proxied says whether a proxy passed the request on. Many still speak HTTP/1.0, which no browser does.
+func proxied(r *http.Request) bool {
+	for _, h := range []string{"Forwarded", "Via", "X-Forwarded-For", "X-Forwarded-Host", "X-Forwarded-Proto", "X-Real-Ip"} {
+		if r.Header.Get(h) != "" {
+			return true
+		}
+	}
+	return !r.ProtoAtLeast(1, 1)
+}
+
+// encrypt sends a browser that opens a page over plain HTTP to HTTPS on the same port. Everything else is answered
+// as it came: a script would stop at the self-signed certificate, and a proxy may bring its own.
+func (s *Server) encrypt(next http.Handler) http.Handler {
+	if !s.Config.UI.TLS.SelfSigned() {
+		return next
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		page := r.Method == http.MethodGet && strings.Contains(r.Header.Get("Accept"), "text/html") && !strings.HasPrefix(r.URL.Path, "/api/")
+		if r.TLS != nil || !page || sameComputer(r) || proxied(r) || s.trusted(remote(r)) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		http.Redirect(w, r, "https://"+r.Host+r.URL.RequestURI(), http.StatusTemporaryRedirect)
+	})
+}
+
 func limit(s string, n int) string {
 	if r := []rune(strings.ToValidUTF8(s, "")); len(r) > n {
 		return string(r[:n])

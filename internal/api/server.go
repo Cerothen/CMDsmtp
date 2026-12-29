@@ -126,7 +126,7 @@ func (s *Server) Handler() http.Handler {
 	guard.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, &Error{Status: http.StatusForbidden, Code: "cross_origin", Message: "This request came from another website."})
 	}))
-	return s.recover(headers(guard.Handler(s.mux)))
+	return s.recover(headers(s.encrypt(guard.Handler(s.mux))))
 }
 
 // Close ends the live connections, which a graceful shutdown doesn't wait for.

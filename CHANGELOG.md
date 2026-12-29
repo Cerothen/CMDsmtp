@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### NEW
+
+- HTTPS for the web interface without any setup: CMDsmtp makes a self-signed certificate and renews it. The browser warns the first time; accept it once on each device. Old `http://` addresses lead to HTTPS, `http://localhost:8025` works as before, and so do reverse proxies and programs that use the API. If people sign in through another service and its return address begins with `http://`, change it there to `https://`. `self_signed: false` in `config.yaml` turns HTTPS off.
+
 ## v2026.12.29.0535
 
 ### NEW

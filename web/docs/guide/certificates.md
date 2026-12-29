@@ -1,6 +1,6 @@
 # Certificates
 
-A certificate lets devices encrypt the connection and check who they are talking to. The self-signed one that CMDsmtp makes only encrypts. These certificates are for mail; the web interface takes its own from the files named in `config.yaml`.
+A certificate lets devices encrypt the connection and check who they are talking to. The self-signed one that CMDsmtp makes only encrypts. These certificates are for mail; the web interface has [its own](#the-web-interface).
 
 ## Fetch one from Let's Encrypt
 
@@ -22,6 +22,23 @@ Remember to paste a new one before it expires. The list shows a mark 30 days ahe
 ## For a provider
 
 A few servers ask CMDsmtp for a certificate too. Paste it here, and choose it in the window of the [provider](providers.md#server-and-encryption) under **Client certificate**.
+
+## The web interface
+
+CMDsmtp makes a self-signed certificate for its web interface too, and renews it by itself. The browser warns the first time, because it can't know who made it. Accept it once on each device. To be sure that it is the right one, compare its SHA-256 fingerprint with the one in the log.
+
+Old `http://` addresses lead to HTTPS. On the computer itself, `http://localhost:8025` works without a warning. A reverse proxy may go on using HTTP.
+
+For another certificate, enter its files in `config.yaml` and restart:
+
+```
+ui:
+  tls:
+    cert_file: /path/to/certificate.pem
+    key_file: /path/to/key.pem
+```
+
+With `self_signed: false` in the same place, the web interface uses plain HTTP.
 
 ## Delete a certificate
 

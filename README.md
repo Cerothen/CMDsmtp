@@ -20,7 +20,7 @@ sudo pacman -U ./cmdsmtp-*-x86_64.pkg.tar.zst           # Arch
 sudo apk add --allow-untrusted ./cmdsmtp_*_x86_64.apk   # Alpine
 ```
 
-The service then runs with a user of its own and starts with the computer (on Arch, first run `sudo systemctl enable --now cmdsmtp`). Open port 8025 of that computer. The first password is in `/var/lib/cmdsmtp/initial-password.txt`, beside the rest of the data. If CMDsmtp was there already with `cmdsmtp --install`, the package takes over the service and its data. Removing the package leaves the data.
+The service then runs with a user of its own and starts with the computer (on Arch, first run `sudo systemctl enable --now cmdsmtp`). Open `https://<that computer>:8025`; the browser warns once about the [self-signed certificate](#https). The first password is in `/var/lib/cmdsmtp/initial-password.txt`, beside the rest of the data. If CMDsmtp was there already with `cmdsmtp --install`, the package takes over the service and its data. Removing the package leaves the data.
 
 The Flatpak is for one user of a desktop: `flatpak install --user ./cmdsmtp-*.flatpak`. It takes mail on port 2525.
 
@@ -55,7 +55,7 @@ Without `--install`, the first start makes a `data` folder beside the program an
 | `--ui-bind` | Address of the web interface, instead of the one in the config |
 | `--smtp-bind` | Address of a single listener for the first start to make, instead of those on ports 25, 587 and 465 |
 
-The web interface listens on all addresses, port 8025. To keep it to this computer, set `bind` under `ui` in `config.yaml` to `127.0.0.1:8025` and restart. Until you set a certificate there or put a proxy with HTTPS in front, passwords cross the network unencrypted, so change the first one from the same computer or in a network you trust.
+The web interface listens on all addresses, port 8025. To keep it to this computer, set `bind` under `ui` in `config.yaml` to `127.0.0.1:8025` and restart.
 
 Some systems keep ports below 1024 for administrators. The dashboard then says that a listener doesn't work. The service on Linux may use them. For a program that you start yourself, allow it with `sudo setcap cap_net_bind_service=+ep cmdsmtp`, or choose other ports under **Listeners**.
 
@@ -95,9 +95,19 @@ CMDsmtp asks GitHub once a day for a new version and tells you on the dashboard 
 - If CMDsmtp came as a package, the package manager installs the update. On Alpine, that works only on the command line.
 - A container isn't updated from inside; get the new image instead. For the Flatpak, install the new file.
 
+## HTTPS
+
+The web interface makes a self-signed certificate at the first start and renews it by itself. A browser can't know who made it, so it warns the first time; accept it once on each device. The log shows the fingerprint to compare.
+
+- Old `http://` addresses lead to HTTPS on the same port. On the computer itself, `http://localhost:8025` keeps working without a warning. Programs that use the API over HTTP keep working too, unencrypted; change them to `https://`.
+- Behind a reverse proxy nothing has to change: it may go on using HTTP to port 8025. Add its address to `trusted_proxies` in `config.yaml`, so that CMDsmtp knows who is behind it. Do so too if pages lead away from the proxy to port 8025; that happens only with a proxy on another computer that sends no `X-Forwarded` headers.
+- For a certificate of your own, name its files under `tls` in `config.yaml`. The port then takes HTTPS only.
+- `self_signed: false` under `tls` turns HTTPS off.
+- For a new certificate, such as after renaming the computer, delete `web-certificate.pem` in the data folder and restart.
+
 ## Certificates and DKIM
 
-For encrypted connections from devices, CMDsmtp makes a self-signed certificate. Under **Listeners, Certificates** it can also fetch one from Let's Encrypt and renew it, if port 80 leads from the internet to this computer, or you paste your own. The web interface takes its certificate from the files named in `config.yaml`.
+For encrypted connections from devices, CMDsmtp makes a self-signed certificate. Under **Listeners, Certificates** it can also fetch one from Let's Encrypt and renew it, if port 80 leads from the internet to this computer, or you paste your own. The web interface has a certificate of its own: see [HTTPS](#https).
 
 Most providers sign your mail with DKIM. If yours doesn't, make a key under **Providers, DKIM**, add the DNS record that is shown there, and turn it on.
 

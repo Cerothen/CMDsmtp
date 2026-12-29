@@ -214,6 +214,11 @@ func (r *Relay) keyPair(ctx context.Context, id int64) (*tls.Certificate, error)
 }
 
 func selfSigned(host string) (certPEM string, key secret.Text, err error) {
+	return SelfSigned([]string{host, "localhost"}, nil, time.Now().AddDate(10, 0, 0))
+}
+
+// SelfSigned makes a certificate for the names, the first of which is its own, and addresses.
+func SelfSigned(names []string, ips []net.IP, until time.Time) (certPEM string, key secret.Text, err error) {
 	k, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		return "", "", err
@@ -222,8 +227,8 @@ func selfSigned(host string) (certPEM string, key secret.Text, err error) {
 	if err != nil {
 		return "", "", err
 	}
-	t := x509.Certificate{SerialNumber: serial, Subject: pkix.Name{CommonName: host}, DNSNames: []string{host, "localhost"},
-		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().AddDate(10, 0, 0),
+	t := x509.Certificate{SerialNumber: serial, Subject: pkix.Name{CommonName: names[0]}, DNSNames: names, IPAddresses: ips,
+		NotBefore: time.Now().Add(-time.Hour), NotAfter: until,
 		KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, BasicConstraintsValid: true}
 	der, err := x509.CreateCertificate(rand.Reader, &t, &t, &k.PublicKey, k)
 	if err != nil {

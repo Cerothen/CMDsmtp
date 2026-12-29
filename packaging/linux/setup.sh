@@ -49,7 +49,7 @@ own_install() {
 }
 
 welcome() {
-	echo "CMDsmtp: open http://<this computer>:8025 and sign in as admin."
+	echo "CMDsmtp: open https://<this computer>:8025 and sign in as admin. The browser warns once, because the certificate is self-signed."
 	if [ -f "$data/config.yaml" ] && [ ! -f "$data/initial-password.txt" ]; then return 0; fi
 	echo "The first password: sudo cat $data/initial-password.txt"
 }

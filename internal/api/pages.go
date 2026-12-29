@@ -36,7 +36,7 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request, u *User) erro
 	if backedUp == 0 {
 		warnings = append(warnings, warning{Code: "key_not_backed_up"})
 	}
-	if !s.Config.UI.Loopback() && !s.https(r) {
+	if !s.Config.UI.Loopback() && !s.https(r) && !(s.Config.UI.TLS.SelfSigned() && sameComputer(r)) {
 		warnings = append(warnings, warning{Code: "no_tls"})
 	}
 	recent, _, err := s.Core.Audit(r.Context(), store.AuditQuery{Limit: 5})

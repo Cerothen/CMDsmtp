@@ -149,17 +149,30 @@ func serve(ctx context.Context, cfg *config.Config, server *api.Server, mails *r
 		}
 		h.TLSConfig = &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12}
 		scheme = "https"
+	} else if cfg.UI.TLS.SelfSigned() {
+		own := &webCert{file: filepath.Join(o.DataDir, webCertFile), log: log}
+		if _, err := own.get(nil); err != nil {
+			return fmt.Errorf("certificate of the web interface: %w", err)
+		}
+		// Named here, because whichever Serve comes first prepares HTTP/2 for both, and only if it is named.
+		h.TLSConfig = &tls.Config{GetCertificate: own.get, MinVersion: tls.VersionTLS12, NextProtos: []string{"h2", "http/1.1"}}
+		scheme = "https"
 	}
 	l, err := net.Listen("tcp", cfg.UI.Bind)
 	if err != nil {
 		return fmt.Errorf("web interface: %w", err)
 	}
-	failed := make(chan error, 1)
+	failed := make(chan error, 2)
+	encrypted, plain := l, l
+	if cfg.UI.TLS.SelfSigned() {
+		encrypted, plain = split(l) // old addresses and proxies come with plain HTTP
+		go func() { failed <- h.Serve(plain) }()
+	}
 	go func() {
 		if scheme == "https" {
-			failed <- h.ServeTLS(l, "", "")
+			failed <- h.ServeTLS(encrypted, "", "")
 		} else {
-			failed <- h.Serve(l)
+			failed <- h.Serve(plain)
 		}
 	}()
 	relayCtx, stopRelay := context.WithCancel(ctx)

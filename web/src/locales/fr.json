@@ -109,7 +109,7 @@
     "key_not_backed_up_text": "Sans {{file}}, les mots de passe et les connexions des fournisseurs enregistrés ici ne peuvent pas être récupérés.",
     "key_done": "J’ai une copie",
     "no_tls": "Cette connexion n’est pas chiffrée",
-    "no_tls_text": "D’autres appareils accèdent à cette page en simple HTTP, des mots de passe peuvent donc être lus en chemin. Indiquez un certificat dans config.yaml ou placez un proxy HTTPS devant.",
+    "no_tls_text": "Des mots de passe peuvent être lus en chemin, car cette page est arrivée en simple HTTP. Ouvrez-la avec https://. Si un proxy est placé devant, activez-y HTTPS et indiquez son adresse sous trusted_proxies dans config.yaml.",
     "listener_down": "Le point d’écoute {{name}} ne fonctionne pas",
     "listener_down_text": "{{text}}",
     "provider_down": "Le fournisseur {{name}} est en pause",

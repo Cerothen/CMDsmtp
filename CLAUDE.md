@@ -16,6 +16,7 @@ Self-hosted SMTP relay in one pure-Go binary, with an embedded React interface (
 ## Layout
 
 - `cmd/cmdsmtp`: flags and commands. `internal/app`: start, stop, first run.
+- `internal/app/webcert.go`: the self-signed certificate of the web interface, and HTTPS and HTTP on one port. `encrypt` in `internal/api/session.go` decides who is sent to HTTPS (`TestPagesMoveToHTTPS`).
 - `internal/config`: `config.yaml`, only what is needed before the database opens.
 - `internal/secret`: master key, encryption, password hashes. Hold credentials as `secret.Text`, which prints as `[redacted]`.
 - `internal/store`: SQLite. `core.db` holds settings, `mail.db` messages and the queue. Write through `W`, read through `R`. Change tables only with a new numbered file in `migrations/`; never edit one that was released.

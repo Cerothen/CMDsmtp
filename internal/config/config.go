@@ -38,7 +38,12 @@ type UI struct {
 type TLS struct {
 	CertFile string `yaml:"cert_file"`
 	KeyFile  string `yaml:"key_file"`
+	// Automatic is on unless the file says false. The server then answers HTTPS and plain HTTP on the same port.
+	Automatic *bool `yaml:"self_signed"`
 }
+
+// SelfSigned says whether the program makes the certificate of the web interface itself.
+func (t TLS) SelfSigned() bool { return t.CertFile == "" && (t.Automatic == nil || *t.Automatic) }
 
 type Admin struct {
 	Username           string `yaml:"username"`
@@ -65,10 +70,11 @@ ui:
   # Address of the web interface. 0.0.0.0 stands for every address of this computer;
   # 127.0.0.1:8025 keeps it to this computer.
   bind: %s
-  # Files in PEM format. Without them the web interface uses plain HTTP.
+  # Files in PEM format. Without them the web interface makes a self-signed certificate.
   tls:
     cert_file: ""
     key_file: ""
+    # self_signed: false   # plain HTTP instead, such as behind a proxy that brings HTTPS
   # Reverse proxies whose X-Forwarded-For and X-Forwarded-Proto are believed, such as 10.0.0.2 or 10.0.0.0/24.
   trusted_proxies: []
 

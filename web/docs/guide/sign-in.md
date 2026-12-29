@@ -17,6 +17,8 @@ People sign in with the account they already have, at any service that speaks Op
 3. Enter the names of the groups for each role, exactly as the service sends them.
 4. Save, sign out, and try the new button.
 
+The return address begins with `https://` if you open CMDsmtp that way. If it was registered with `http://`, change it at the service.
+
 If nobody gets in, check **Claim with the groups**. That is the name under which your service sends the groups.
 
 ## Roles
@@ -43,5 +45,7 @@ The program sends it in a header:
 ```
 curl -H "Authorization: Bearer <token>" http://localhost:8025/api/mail
 ```
+
+From another computer, use `https://` and the address of this one. The program then has to accept the self-signed [certificate](certificates.md#the-web-interface); for curl, that is `--insecure`.
 
 A token can't make other tokens, change the sign-in or make a backup. If you delete it, programs that use it lose access at once.
