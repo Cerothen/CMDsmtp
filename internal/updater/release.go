@@ -38,6 +38,15 @@ const (
 	maxFile  = 200 << 20
 )
 
+func programName(v, goos, arch string) string {
+	name := fmt.Sprintf("%s-%s-%s-%s", program, v, goos, arch)
+	if goos == "windows" {
+		name += ".exe"
+	}
+	return name
+}
+
+// archiveName is what 2026.12.29.0400 had instead of a plain program. It is still needed for the way back to it.
 func archiveName(v, goos, arch string) string {
 	ext := "tar.gz"
 	if goos == "windows" {
@@ -193,7 +202,11 @@ func Pick(list []Release, v string, previews bool) *Release {
 
 // download fetches the program of a release for a system, and checks it.
 func (r *Release) download(ctx context.Context, goos, arch string) ([]byte, error) {
-	b, err := r.verified(ctx, archiveName(r.Version, goos, arch))
+	plain, packed := programName(r.Version, goos, arch), archiveName(r.Version, goos, arch)
+	if r.files[plain] != "" || r.files[packed] == "" {
+		return r.verified(ctx, plain)
+	}
+	b, err := r.verified(ctx, packed)
 	if err != nil {
 		return nil, err
 	}

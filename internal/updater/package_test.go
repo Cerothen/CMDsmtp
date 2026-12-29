@@ -36,7 +36,7 @@ func TestPackage(t *testing.T) {
 	t.Cleanup(func() { tools = before })
 	tools = []tool{{
 		owner:   []string{script("owner", "echo cmdsmtp: here")},
-		file:    func(v, _, _ string) string { return archiveName(v, runtime.GOOS, runtime.GOARCH) },
+		file:    func(v, _, _ string) string { return programName(v, runtime.GOOS, runtime.GOARCH) },
 		about:   []string{script("about", `echo "cmdsmtp $(basename "$1" | cut -d- -f2)-1"`)},
 		install: []string{script("install", `basename "$1" | cut -d- -f2 >> `+log)},
 	}}

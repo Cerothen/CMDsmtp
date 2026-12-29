@@ -24,11 +24,11 @@ The service then runs with a user of its own and starts with the computer (on Ar
 
 The Flatpak is for one user of a desktop: `flatpak install --user ./cmdsmtp-*.flatpak`. It takes mail on port 2525.
 
-Every other system gets an archive with the program in it.
+For every other system, download the program itself, such as `cmdsmtp-<version>-windows-amd64.exe`. There is nothing to unpack.
 
 ## Start
 
-To try it out, just run the program:
+To try it out, just run the program. The commands here call it `cmdsmtp`, so rename the download, or type its full name. On Linux, macOS and FreeBSD, first allow it to run with `chmod +x cmdsmtp`.
 
 ```sh
 ./cmdsmtp

@@ -62,7 +62,7 @@ func archive(name, script string) []byte {
 	return b.Bytes()
 }
 
-func says(v string) []byte { return archive("cmdsmtp", "#!/bin/sh\necho '"+v+"'\n") }
+func says(v string) []byte { return []byte("#!/bin/sh\necho '" + v + "'\n") }
 
 func pretend(t *testing.T) *github {
 	g := &github{files: map[string][]byte{}, status: 200}
@@ -72,7 +72,7 @@ func pretend(t *testing.T) *github {
 		var list []map[string]any
 		for _, v := range []string{older, preview, current, next, "nightly", "2030.01.01.0000"} {
 			var assets []map[string]any
-			for _, n := range []string{archiveName(v, runtime.GOOS, runtime.GOARCH), sumsName} {
+			for _, n := range []string{programName(v, runtime.GOOS, runtime.GOARCH), sumsName} {
 				assets = append(assets, map[string]any{"name": n, "browser_download_url": g.URL + "/" + v + "/" + n})
 			}
 			list = append(list, map[string]any{"tag_name": "v" + v, "prerelease": v == preview, "draft": v[:4] == "2030", "assets": assets, "body": "Notes of " + v})
@@ -97,7 +97,7 @@ func pretend(t *testing.T) *github {
 }
 
 func (g *github) put(v string, b []byte) {
-	n := archiveName(v, runtime.GOOS, runtime.GOARCH)
+	n := programName(v, runtime.GOOS, runtime.GOARCH)
 	g.files[v+"/"+n] = b
 	g.files[v+"/"+sumsName] = fmt.Appendf(nil, "%x  other.zip\n%x  %s\n", sha256.Sum256(nil), sha256.Sum256(b), n)
 }
@@ -242,14 +242,13 @@ func TestRefusesBadDownloads(t *testing.T) {
 	s := Defaults()
 	m, _, _ := manager(t, &s, t.TempDir())
 	m.Check(t.Context())
-	name := next + "/" + archiveName(next, runtime.GOOS, runtime.GOARCH)
+	name := next + "/" + programName(next, runtime.GOOS, runtime.GOARCH)
 	good := m.Before
 	for want, spoil := range map[string]func(){
 		"checksum of": func() { g.files[name] = says(preview) },
 		"not " + next: func() { g.put(next, says(preview)) },
 		"disk full":   func() { m.Before = func(context.Context, string) error { return errors.New("disk full") } },
-		"doesn't run": func() { g.put(next, archive("cmdsmtp", "\x7fELF nonsense")) },
-		"has no cmds": func() { g.put(next, archive("other", "x")) },
+		"doesn't run": func() { g.put(next, []byte("\x7fELF nonsense")) },
 		"no checksum": func() { g.files[next+"/"+sumsName] = nil },
 	} {
 		m.Before = good
@@ -271,6 +270,30 @@ func TestRefusesBadDownloads(t *testing.T) {
 	}
 	if _, err := get(t.Context(), "http://example.com/x", 1); err == nil || !strings.Contains(err.Error(), "https") {
 		t.Error("plain http:", err)
+	}
+}
+
+// The first release had archives.
+func TestDownloadArchive(t *testing.T) {
+	g := pretend(t)
+	plain, packed := programName(next, "linux", "amd64"), archiveName(next, "linux", "amd64")
+	r := Release{Version: next, files: map[string]string{packed: g.URL + "/" + next + "/" + packed, sumsName: g.URL + "/" + next + "/" + sumsName}}
+	give := func(b []byte) {
+		g.files[next+"/"+packed] = b
+		g.files[next+"/"+sumsName] = fmt.Appendf(nil, "%x  %s\n%x  %s\n", sha256.Sum256(b), packed, sha256.Sum256([]byte("plain")), plain)
+	}
+	give(archive("cmdsmtp", "packed"))
+	if b, err := r.download(t.Context(), "linux", "amd64"); err != nil || string(b) != "packed" {
+		t.Errorf("%q %v", b, err)
+	}
+	r.files[plain], g.files[next+"/"+plain] = g.URL+"/"+next+"/"+plain, []byte("plain")
+	if b, err := r.download(t.Context(), "linux", "amd64"); err != nil || string(b) != "plain" {
+		t.Errorf("%q %v", b, err)
+	}
+	delete(r.files, plain)
+	give(archive("other", "x"))
+	if _, err := r.download(t.Context(), "linux", "amd64"); err == nil || !strings.Contains(err.Error(), "has no cmds") {
+		t.Error(err)
 	}
 }
 
