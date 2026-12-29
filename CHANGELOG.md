@@ -11,7 +11,7 @@
 - Before a client or a setting lets strangers send, you have to type a word, and the dashboard warns as long as it stays that way.
 - Notifications by email, Telegram, Microsoft Teams, Slack, Discord, ntfy or webhook: when a provider doesn't work, mail failed, a new client waits, a client reached its limit, or another provider stepped in. Repeats are grouped.
 - Statistics by day, provider, client and rule, also as CSV.
-- A logo of its own: an envelope that is passed on, in the colours of the theme.
+- A logo of its own: an envelope whose lower half is an arrow, in the colours of the theme.
 - Single sign-on with OpenID Connect, with the roles Admin, Operator and Viewer.
 - API tokens that may do only what you choose, with an end date and allowed addresses.
 - Metrics for Prometheus, off until you turn them on.
