@@ -1,4 +1,9 @@
-# CMDsmtp
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/branding/logo-dark.svg">
+    <img src="docs/branding/logo-light.svg" alt="CMDsmtp" height="56">
+  </picture>
+</h1>
 
 A self-hosted SMTP relay in one file: devices and programs send mail to it, and it passes the mail on through your mail service.
 
