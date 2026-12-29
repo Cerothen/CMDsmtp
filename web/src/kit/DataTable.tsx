@@ -2,7 +2,7 @@ import { ActionIcon, Badge, Button, Card, Center, Checkbox, CloseButton, Group, 
 import { useMediaQuery } from '@mantine/hooks';
 import { IconDotsVertical, IconFilter } from '@tabler/icons-react';
 import { DataTable as Table, type DataTableSortStatus } from 'mantine-datatable';
-import { t } from '../i18n';
+import { locale, t } from '../i18n';
 import { useMemo, useState, type ReactNode } from 'react';
 
 export interface Column<T> {
@@ -22,7 +22,7 @@ interface Props<T> {
   /** Either one turns on the tick boxes. */
   bulk?: { label: string; onClick: (rows: T[]) => void }[]; onBulkDelete?: (rows: T[]) => void;
 }
-const cmp = (a: unknown, b: unknown) => (typeof a === 'number' && typeof b === 'number' ? a - b : String(a ?? '').localeCompare(String(b ?? ''), undefined, { numeric: true }));
+const cmp = (a: unknown, b: unknown) => (typeof a === 'number' && typeof b === 'number' ? a - b : String(a ?? '').localeCompare(String(b ?? ''), locale(), { numeric: true }));
 
 /** The one table for every list. */
 export function DataTable<T>(p: Props<T>) {

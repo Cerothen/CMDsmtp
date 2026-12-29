@@ -8,7 +8,7 @@ let program: Program, provider: Server;
 test.beforeAll(async () => { program = await startProgram(PORT, SMTP); provider = fakeProvider(PROVIDER, []); });
 test.afterAll(async () => { provider?.close(); await program?.stop(); });
 
-const PAGES = ['dashboard', 'mail/all', 'mail/queue', 'mail/captured', 'providers/all', 'providers/groups', 'providers/dkim', 'rules/routing', 'rules/transform', 'rules/test', 'clients/all', 'clients/waiting', 'clients/suppressions', 'listeners/all', 'listeners/certificates', 'notifications', 'settings/general', 'settings/sign-in', 'settings/tokens', 'settings/retention', 'settings/backups', 'settings/updates', 'statistics/traffic', 'statistics/providers', 'statistics/clients', 'statistics/rules', 'audit'];
+const PAGES = ['dashboard', 'mail/all', 'mail/queue', 'mail/captured', 'providers/all', 'providers/groups', 'providers/dkim', 'rules/routing', 'rules/transform', 'rules/test', 'clients/all', 'clients/waiting', 'clients/suppressions', 'listeners/all', 'listeners/certificates', 'notifications', 'settings/personal', 'settings/general', 'settings/sign-in', 'settings/tokens', 'settings/retention', 'settings/backups', 'settings/updates', 'statistics/traffic', 'statistics/providers', 'statistics/clients', 'statistics/rules', 'audit'];
 /** Pages with a button that opens an empty editor. */
 const NEW: Record<string, string> = { 'providers/all': 'New provider', 'providers/groups': 'New failover group', 'providers/dkim': 'New DKIM key', 'rules/routing': 'New routing rule', 'rules/transform': 'New transform rule', 'clients/all': 'New client', 'clients/suppressions': 'Add addresses', 'listeners/all': 'New listener', 'listeners/certificates': 'New certificate', notifications: 'New channel', 'settings/tokens': 'New API token' };
 
@@ -22,7 +22,7 @@ async function check(page: Page, where: string) {
 }
 
 test('names, contrast and width of every page and window', async ({ page, browser }) => {
-  test.setTimeout(100_000);
+  test.setTimeout(150_000);
   await signInFirst(page, BASE, program);
   await expect(page.getByRole('navigation')).toBeVisible();
   const make = async (path: string, data: object) => { const r = await page.request.post(`${BASE}/api/${path}`, { data }); expect(r.status(), await r.text()).toBe(200); return ((await r.json()) as { id: number }).id; };
@@ -52,9 +52,9 @@ test('names, contrast and width of every page and window', async ({ page, browse
   // Two pages at once: a wide one with a dark theme, and a phone with a light one.
   const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, storageState: await page.context().storageState() });
   const small = await phone.newPage();
-  let theme = 'temple';
+  let theme = 'temple', language = '';
   // The theme belongs to the person, so the phone gets its own answer about it.
-  await small.route('**/api/session', async (route) => { const r = await route.fetch(); await route.fulfill({ response: r, json: { ...(await r.json()), preferences: { theme } } }); });
+  await small.route('**/api/session', async (route) => { const r = await route.fetch(); await route.fulfill({ response: r, json: { ...(await r.json()), preferences: { theme, language } } }); });
   const visit = async (p: Page, how: string) => {
     for (const path of PAGES) {
       await p.goto(`${BASE}/${path}`);
@@ -80,6 +80,15 @@ test('names, contrast and width of every page and window', async ({ page, browse
     await small.goto(`${BASE}/dashboard`);
     await expect(small.getByRole('heading', { level: 2 }).first()).toBeVisible();
     await check(small, `${theme} dashboard`);
+  }
+  // German has the longest words.
+  language = 'de';
+  for (const path of PAGES) {
+    await small.goto(`${BASE}/${path}`);
+    await expect(small.locator('html')).toHaveAttribute('lang', 'de');
+    await expect(small.getByRole('heading', { level: 2 }).first()).toBeVisible();
+    await expect(small.locator('.mantine-Loader-root')).toHaveCount(0);
+    await check(small, `German ${path}`);
   }
   await phone.close();
   expect([...found]).toEqual([]);

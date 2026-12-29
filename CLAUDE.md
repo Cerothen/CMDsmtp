@@ -34,7 +34,7 @@ Self-hosted SMTP relay in one pure-Go binary, with an embedded React interface (
 - `internal/updater/package.go`: updates through the package manager. `packaging/linux` has what the packages contain; their service is a copy of the unit in `service.go`, and `setup.sh` runs after an install, an update and before a removal. `packaging/linuxpkg` builds them, in a Go module of its own. There are no packages for routers or firewalls, on purpose.
 - `internal/backup`: writes and restores backups. A new table or file that has to survive a move must be covered by `TestBackupOnAnotherComputer`.
 - `internal/api/access.go`: roles, API tokens and single sign-on. `internal/api`: JSON API and web server. New routes go through `user(permission, ...)` with the smallest permission that fits, changes call `record(...)` for the audit log. `relay.go` holds everything about relaying.
-- `web/src/app/tree.tsx`: every page and tab. `web/src/locales/en.json`: every visible text.
+- `web/src/app/tree.tsx`: every page and tab. `web/src/locales`: every visible text, always in all four languages (`src/i18n.test.ts` checks). Lists made at load time hold keys, marked with `tk`; dates and numbers go through `web/src/lib/format.ts`.
 
 ## Commands
 

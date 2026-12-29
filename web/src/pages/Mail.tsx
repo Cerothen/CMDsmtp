@@ -13,7 +13,7 @@ import { EditorWindow, registerEditor, useEditor, WIDE, type EditorProps } from 
 import { Line } from '../kit/parts';
 import { ReportTable, useReportState } from '../kit/ReportTable';
 import { failed } from '../kit/useForm';
-import { bytes, exact, when } from '../lib/format';
+import { bytes, exact, when, seconds } from '../lib/format';
 import { cleanMail } from '../lib/mailHtml';
 
 const COLOR: Record<string, string> = { held: 'yellow', queued: 'blue', sending: 'blue', deferred: 'yellow', sent: 'green', failed: 'red', 'dead-letter': 'red', captured: 'blue', uncertain: 'orange', open: 'gray' };
@@ -111,7 +111,7 @@ function MailWindow({ id }: EditorProps) {
         {tab === 'attempts' && (
           <Stack gap="xs">
             {m.attempts.length === 0 && <Text size="sm" c="dimmed">{t('mail.noAttempts')}</Text>}
-            {m.attempts.map((a, i) => <Entry key={i} title={`${exact(a.at)} · ${a.provider}`} state={a.outcome} text={a.reply} more={[t('mail.took', { n: (a.durationMs / 1000).toFixed(1) }), a.tls ? t('mail.encrypted', { v: a.tls }) : t('mail.plain'), several ? people(a.delivery) : ''].filter(Boolean).join(' · ')} />)}
+            {m.attempts.map((a, i) => <Entry key={i} title={`${exact(a.at)} · ${a.provider}`} state={a.outcome} text={a.reply} more={[t('mail.took', { n: seconds(a.durationMs) }), a.tls ? t('mail.encrypted', { v: a.tls }) : t('mail.plain'), several ? people(a.delivery) : ''].filter(Boolean).join(' · ')} />)}
           </Stack>
         )}
         {reads && !m.hasBody && <Text size="sm" c="dimmed">{t('mail.contentGone')}</Text>}

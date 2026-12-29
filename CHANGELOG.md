@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### NEW
+
+- The web interface speaks English, French, German and Italian. It starts in the language of the browser; choose another under Settings, Personal. Dates and numbers follow the language. Alerts, audit log entries and the answers of providers stay in English.
+- Personal settings for everybody, whatever their role: language, theme and, for the superuser, the password.
+
 ### IMPROVED
 
 - Releases have the program itself for Windows, macOS, Linux and FreeBSD, with nothing to unpack. If you run the program from an archive of 2026.12.29.0400, download the next version once by hand; after that, updates work by themselves again. Installed packages update as before.

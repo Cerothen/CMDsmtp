@@ -25,7 +25,7 @@ export function AuditLog() {
     <Stack>
       <Group align="flex-end">
         <TextInput label={t('audit.search')} placeholder={t('audit.searchHint')} value={text} onChange={(e) => { setText(e.currentTarget.value); setState({}); }} />
-        <Select label={t('audit.action')} placeholder={t('audit.any')} clearable data={Object.entries(en.audit.actions).map(([value, label]) => ({ value, label }))} value={action} onChange={(v) => { setAction(v); setState({}); }} />
+        <Select label={t('audit.action')} placeholder={t('audit.any')} clearable data={Object.keys(en.audit.actions).map((value) => ({ value, label: name(value) }))} value={action} onChange={(v) => { setAction(v); setState({}); }} />
       </Group>
       <ReportTable<AuditEntry>
         rows={data?.rows} total={data?.total ?? 0} error={error} state={state} onState={setState} csv={`/api/audit.csv?${filter}`}

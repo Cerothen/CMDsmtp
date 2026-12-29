@@ -3,6 +3,7 @@ package api
 import (
 	"net/http/httptest"
 	"net/netip"
+	"strings"
 	"testing"
 )
 
@@ -31,5 +32,18 @@ func TestClientIP(t *testing.T) {
 func TestCell(t *testing.T) {
 	if cell("=1+1") != "'=1+1" || cell("fine") != "fine" || cell("") != "" {
 		t.Fatal("formulas")
+	}
+}
+
+func TestPreferences(t *testing.T) {
+	for p, ok := range map[Preferences]bool{
+		{}:                               true,
+		{Theme: "ember", Language: "de"}: true,
+		{Language: "tlh"}:                false,
+		{Theme: strings.Repeat("x", 41)}: false,
+	} {
+		if (p.check() == nil) != ok {
+			t.Errorf("%+v: %v", p, p.check())
+		}
 	}
 }

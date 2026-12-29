@@ -1,7 +1,7 @@
 import { useQuery, type QueryClient } from '@tanstack/react-query';
 import { known, t } from '../i18n';
 
-export interface Session { user: string; mustChangePassword: boolean; role: 'superuser' | 'admin' | 'operator' | 'viewer'; /** What the server allows. */ can: string[]; preferences: { theme: string }; version: string }
+export interface Session { user: string; mustChangePassword: boolean; role: 'superuser' | 'admin' | 'operator' | 'viewer'; /** What the server allows. */ can: string[]; preferences: { theme: string; /** '' is the language of the browser. */ language: string }; version: string }
 export interface Channel { id: number; name: string; kind: string; enabled: boolean; target: string; sender: string; events: string[]; secretSet: boolean; updatedAt: number; version: number }
 export interface ApiToken { id: number; name: string; scopes: string[]; networks: string[]; createdBy: string; createdAt: number; expiresAt: number | null; lastUsedAt: number | null }
 export interface Oidc { settings: { enabled: boolean; label: string; issuer: string; clientId: string; scopes: string; claim: string; admins: string[]; operators: string[]; viewers: string[] }; secretSet: boolean; returnAddress: string }

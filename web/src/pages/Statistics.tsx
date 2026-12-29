@@ -6,12 +6,10 @@ import { api, type StatRow } from '../api/client';
 import { t } from '../i18n';
 import { DataTable, type Column } from '../kit/DataTable';
 import { Bar } from '../kit/parts';
-import { bytes } from '../lib/format';
+import { bytes, day, hour, number, seconds } from '../lib/format';
 
 const PERIODS = ['1', '7', '30', '90', '365'];
 const DAY = 24 * 3600_000;
-const number = new Intl.NumberFormat();
-const day = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }), hour = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
 function useStats(about: string) {
   const [days, setDays] = useState(localStorage.getItem('stats-days') ?? '30');
@@ -33,7 +31,7 @@ function useStats(about: string) {
 
 const n = (r: StatRow, key: string) => r.counts[key] ?? 0;
 const total = (rows: StatRow[], key: string) => rows.reduce((sum, r) => sum + n(r, key), 0);
-const count = (key: string): Column<StatRow> => ({ key, title: t(`stats.${key}`), card: 'line', value: (r) => n(r, key), render: (r) => number.format(n(r, key)) });
+const count = (key: string): Column<StatRow> => ({ key, title: t(`stats.${key}`), card: 'line', value: (r) => n(r, key), render: (r) => number(n(r, key)) });
 const result = (good: string, bad: string[]): Column<StatRow> => ({
   key: 'result', title: t('stats.result'), value: (r) => { const all = n(r, good) + bad.reduce((s, k) => s + n(r, k), 0); return all ? n(r, good) / all : 1; },
   render: (r) => { const wrong = bad.reduce((s, k) => s + n(r, k), 0), all = n(r, good) + wrong; return <div style={{ minWidth: 100 }}><Bar label={t('stats.ofAll', { n: n(r, good), total: all })} full={all} parts={[{ value: n(r, good), color: 'green' }, { value: wrong, color: 'red' }]} /></div>; },
@@ -44,14 +42,14 @@ function Report({ about, first, columns, empty }: { about: string; first?: strin
   if (error && !data) return <Alert color="red">{error.message}</Alert>;
   const rows = data ?? [];
   const start: Column<StatRow> = about === 'time'
-    ? { key: 'at', title: t(hours === 1 ? 'stats.hour' : 'stats.day'), card: 'title', value: (r) => r.at, render: (r) => (hours === 1 ? hour : day).format(r.at) }
+    ? { key: 'at', title: t(hours === 1 ? 'stats.hour' : 'stats.day'), card: 'title', value: (r) => r.at, render: (r) => (hours === 1 ? hour : day)(r.at) }
     : { key: 'name', title: first!, card: 'title', filter: 'text', value: (r) => r.name };
   return (
     <Stack>
       {bar}
       {about === 'time' && (
         <SimpleGrid cols={{ base: 1, xs: 2, md: 4 }}>
-          {(['received', 'delivered', 'failed'] as const).map((k) => <Sum key={k} label={t(`stats.${k}`)} value={number.format(total(rows, k))} />)}
+          {(['received', 'delivered', 'failed'] as const).map((k) => <Sum key={k} label={t(`stats.${k}`)} value={number(total(rows, k))} />)}
           <Sum label={t('stats.bytes')} value={bytes(total(rows, 'bytes'))} />
         </SimpleGrid>
       )}
@@ -61,13 +59,14 @@ function Report({ about, first, columns, empty }: { about: string; first?: strin
 }
 const Sum = ({ label, value }: { label: string; value: string }) => <Card withBorder><Text size="sm" c="dimmed">{label}</Text><Title order={2}>{value}</Title></Card>;
 
-const size: Column<StatRow> = { key: 'bytes', title: t('stats.bytes'), card: 'line', value: (r) => n(r, 'bytes'), render: (r) => bytes(n(r, 'bytes')) };
-const mail = [count('received'), count('recipients'), count('delivered'), count('failed'), result('delivered', ['failed']), size];
-export const Traffic = () => <Report about="time" columns={mail} />;
-export const ClientStats = () => <Report about="client" first={t('mail.client')} columns={mail} />;
+// Made when they are shown, in the language of that moment.
+const size = (): Column<StatRow> => ({ key: 'bytes', title: t('stats.bytes'), card: 'line', value: (r) => n(r, 'bytes'), render: (r) => bytes(n(r, 'bytes')) });
+const mail = () => [count('received'), count('recipients'), count('delivered'), count('failed'), result('delivered', ['failed']), size()];
+export const Traffic = () => <Report about="time" columns={mail()} />;
+export const ClientStats = () => <Report about="client" first={t('mail.client')} columns={mail()} />;
 export const ProviderStats = () => <Report about="provider" first={t('mail.provider')} columns={[
   count('attempts'), { ...count('delivered'), title: t('stats.delivered') }, { ...count('deferred') }, { ...count('failed'), title: t('stats.refused') }, count('uncertain'), result('sent', ['deferred', 'failed', 'uncertain']),
-  { key: 'ms', title: t('stats.duration'), card: 'line', value: (r) => n(r, 'ms') / Math.max(n(r, 'attempts'), 1), render: (r) => t('stats.seconds', { n: (n(r, 'ms') / Math.max(n(r, 'attempts'), 1) / 1000).toFixed(1) }) },
+  { key: 'ms', title: t('stats.duration'), card: 'line', value: (r) => n(r, 'ms') / Math.max(n(r, 'attempts'), 1), render: (r) => t('stats.seconds', { n: seconds(n(r, 'ms') / Math.max(n(r, 'attempts'), 1)) }) },
 ]} />;
 export const RuleStats = () => (
   <Stack gap="xl">

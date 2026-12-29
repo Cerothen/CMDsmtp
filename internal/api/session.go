@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -36,6 +37,21 @@ type User struct {
 // Preferences are kept for each person.
 type Preferences struct {
 	Theme string `json:"theme"`
+	// Language is empty for the one of the browser.
+	Language string `json:"language"`
+}
+
+// languages are those of web/src/i18n.ts.
+var languages = []string{"", "en", "fr", "de", "it"}
+
+func (p Preferences) check() error {
+	if len(p.Theme) > 40 {
+		return invalid("theme", "too_long")
+	}
+	if !slices.Contains(languages, p.Language) {
+		return invalid("language", "not_usable")
+	}
+	return nil
 }
 
 func bearer(r *http.Request) (string, bool) {
@@ -205,8 +221,8 @@ func (s *Server) savePreferences(w http.ResponseWriter, r *http.Request, u *User
 	if err := body(w, r, &p); err != nil {
 		return err
 	}
-	if len(p.Theme) > 40 {
-		return invalid("theme", "too_long")
+	if err := p.check(); err != nil {
+		return err
 	}
 	if err := s.Core.SetPreferences(r.Context(), u.Name, p); err != nil {
 		return err

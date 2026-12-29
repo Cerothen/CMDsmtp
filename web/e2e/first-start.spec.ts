@@ -78,11 +78,20 @@ test('audit log, help, theme and phone', async ({ page }) => {
   await expect(page.getByRole('dialog')).toBeHidden();
 
   await page.getByRole('button', { name: 'Account' }).click();
-  await page.getByRole('menuitem', { name: 'Theme' }).hover();
+  await page.getByRole('menuitem', { name: 'Personal settings' }).click();
+  await page.getByRole('button', { name: 'Theme: Midnight' }).click();
   await page.getByRole('menuitem', { name: 'Temple' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light');
+  await page.getByRole('combobox', { name: 'Language' }).click();
+  await page.getByRole('option', { name: 'Deutsch' }).click();
+  await expect(page.getByRole('heading', { name: 'Einstellungen' })).toBeVisible();
   await page.reload();
   await expect(page.locator('main')).toHaveCSS('background-color', 'rgb(248, 244, 233)');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+  await page.getByRole('combobox', { name: 'Sprache' }).click();
+  await page.getByRole('option', { name: 'Wie der Browser' }).click();
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+  await page.goto(`${base}/audit`);
 
   await page.setViewportSize({ width: 390, height: 800 });
   await expect(page.getByRole('cell')).toHaveCount(0);

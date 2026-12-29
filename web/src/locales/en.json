@@ -93,8 +93,12 @@
     "signOut": "Sign out"
   },
   "account": {
+    "title": "Personal",
+    "settings": "Personal settings",
+    "look": "Look and language",
+    "language": "Language",
+    "browserLanguage": "Same as the browser",
     "theme": "Theme",
-    "password": "Change password",
     "signOut": "Sign out"
   },
   "warning": {
@@ -524,7 +528,7 @@
     "testFromHint": "Most services accept only the address of the account.",
     "testTo": "To",
     "send": "Send",
-    "deleteTitle": "Delete {{count}} provider?",
+    "deleteTitle_one": "Delete {{count}} provider?",
     "deleteTitle_other": "Delete {{count}} providers?",
     "deleteText": "Their mail that is still in the queue goes to the default provider. Without any provider, new mail is refused until you add one.",
     "kind": "Service",
@@ -604,7 +608,7 @@
     "perDay": "Mails in 24 hours",
     "perHint": "0 is no limit. When it is reached, mail waits, or the next provider of a failover group gets it.",
     "certificate": "Client certificate",
-    "certificateHint": "Only for servers that ask for one. Upload it under Listeners, Certificates.",
+    "certificateHint": "Only for servers that ask for one.",
     "noCertificate": "None",
     "senders": "Accepted sender addresses",
     "sendersHint": "Optional. For a whole domain, enter *@example.com. The test of rules warns when a mail comes from another address."
@@ -639,7 +643,7 @@
     "passwordUsed": "Last used",
     "passwordDelete": "Delete the password {{name}}?",
     "passwordDeleteText": "Whatever uses it can't sign in any more.",
-    "deleteTitle": "Delete {{count}} client?",
+    "deleteTitle_one": "Delete {{count}} client?",
     "deleteTitle_other": "Delete {{count}} clients?",
     "deleteText": "Held mail of theirs isn't sent. If they try again, they wait for approval again.",
     "certificates": "Certificates",
@@ -680,7 +684,7 @@
     "plainWarning": "Without encryption, anyone on the way can read mails and passwords.",
     "certificate": "Certificate",
     "ownCertificate": "Made by CMDsmtp",
-    "certificateHint": "The one made by CMDsmtp encrypts, but devices can't check who they are talking to. Upload your own under Certificates.",
+    "certificateHint": "The one made by CMDsmtp encrypts, but devices can't check who they are talking to. For that you need one of your own.",
     "auth": "Password",
     "authModes": {
       "none": "Not offered",
@@ -699,7 +703,7 @@
     "recipients": "Recipients of one mail",
     "connections": "Connections at once",
     "timeout": "Silence until hanging up",
-    "deleteTitle": "Delete {{count}} listener?",
+    "deleteTitle_one": "Delete {{count}} listener?",
     "deleteTitle_other": "Delete {{count}} listeners?",
     "deleteText": "Devices that use it can't send mail any more.",
     "clientCerts": "Client certificate",
@@ -726,7 +730,7 @@
     "key": "Private key",
     "keyHint": "In PEM form, without a password. Stored encrypted.",
     "keyKept": "Stored. Paste a new one to replace it.",
-    "deleteTitle": "Delete {{count}} certificate?",
+    "deleteTitle_one": "Delete {{count}} certificate?",
     "deleteTitle_other": "Delete {{count}} certificates?",
     "deleteText": "A certificate that a listener or a provider uses can't be deleted.",
     "source": "Source",
@@ -821,7 +825,7 @@
     "switchAfterHint": "How often a provider may put one mail off before the next provider gets it. If a provider can't be reached or refuses the sign-in, the next one helps at once.",
     "onPolicy": "Switch when a provider refuses because of its rules",
     "onPolicyHint": "For example when its daily limit is reached or it doesn't accept your sender address. An address that doesn't exist or refused content is never tried elsewhere.",
-    "deleteTitle": "Delete {{count}} failover group?",
+    "deleteTitle_one": "Delete {{count}} failover group?",
     "deleteTitle_other": "Delete {{count}} failover groups?",
     "deleteText": "Their mail that is still in the queue goes to the default provider."
   },
@@ -842,7 +846,7 @@
     "addressesHint": "One in each line, or separated by commas. @example.com stands for everybody there.",
     "days": "For",
     "daysHint": "0 keeps them until you take them off.",
-    "deleteTitle": "Take {{count}} address off the list?",
+    "deleteTitle_one": "Take {{count}} address off the list?",
     "deleteTitle_other": "Take {{count}} addresses off the list?",
     "deleteText": "New mail is sent there again."
   },
@@ -931,7 +935,7 @@
       "fallback": "Same provider again, then the next one",
       "never": "Don't send again"
     },
-    "deleteTitle": "Delete {{count}} routing rule?",
+    "deleteTitle_one": "Delete {{count}} routing rule?",
     "deleteTitle_other": "Delete {{count}} routing rules?",
     "deleteText": "Mail that is in the queue already keeps its way."
   },
@@ -965,7 +969,7 @@
       "sender": "Change the sender address",
       "bcc": "Send a copy to"
     },
-    "deleteTitle": "Delete {{count}} transform rule?",
+    "deleteTitle_one": "Delete {{count}} transform rule?",
     "deleteTitle_other": "Delete {{count}} transform rules?",
     "deleteText": "Mail that is in the queue already keeps its changes."
   },
@@ -997,7 +1001,7 @@
     "sender": "This provider may refuse the mail, because its From address isn't among the accepted sender addresses."
   },
   "diff": {
-    "skipped": "{{count}} equal line",
+    "skipped_one": "{{count}} equal line",
     "skipped_other": "{{count}} equal lines",
     "removed": "Removed:",
     "added": "Added:",
@@ -1064,7 +1068,7 @@
     "test": "Send test notification",
     "testOk": "The notification was sent.",
     "testFailed": "The notification didn't get through: {{text}}",
-    "deleteTitle": "Delete {{count}} channel?",
+    "deleteTitle_one": "Delete {{count}} channel?",
     "deleteTitle_other": "Delete {{count}} channels?",
     "deleteText": "Nothing is sent there any more."
   },
@@ -1152,7 +1156,7 @@
     "make": "Make token",
     "once": "Copy the token now. It isn't shown again.",
     "use": "The program sends it in the Authorization header.",
-    "deleteTitle": "Delete {{count}} API token?",
+    "deleteTitle_one": "Delete {{count}} API token?",
     "deleteTitle_other": "Delete {{count}} API tokens?",
     "deleteText": "Programs that use it lose their access at once."
   },
@@ -1244,7 +1248,7 @@
       "different": "There is a record with this name, but it has another key.",
       "no_answer": "The DNS server didn't answer. Try again."
     },
-    "deleteTitle": "Delete {{count}} DKIM key?",
+    "deleteTitle_one": "Delete {{count}} DKIM key?",
     "deleteTitle_other": "Delete {{count}} DKIM keys?",
     "deleteText": "Mail of this domain is no longer signed. The key can't be restored."
   }
