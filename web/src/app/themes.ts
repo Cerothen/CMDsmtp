@@ -9,11 +9,15 @@ const own: Record<'main' | 'clay', MantineColorsTuple> = {
 /** Greys of the dark theme in the main hue: text, borders, fields and cards. */
 const NIGHT: MantineColorsTuple = ['#e3efec', '#c6d9d5', '#96b2ad', '#6f8f8a', '#1f514c', '#174641', '#0f3a36', '#0a312e', '#062824', '#041d1a'];
 
-/** The same for Ember, the default: warm greys around its surface colour. */
+/** The same for Midnight, the default: blue greys around its surface colour. */
+const MIDNIGHT: MantineColorsTuple = ['#e7eaf5', '#c6cce0', '#98a1bd', '#737d9c', '#38446a', '#2d3858', '#1c2540', '#131a2e', '#0e1424', '#090d19'];
+/** The same for Ember: warm greys. */
 const EMBER: MantineColorsTuple = ['#f5ebe7', '#dccbc4', '#b39d95', '#8f776e', '#5a3f37', '#4a332c', '#35231e', '#2a1b17', '#211512', '#170e0c'];
+const GREYS: Record<string, MantineColorsTuple> = { midnight: MIDNIGHT, ember: EMBER, nightfall: NIGHT };
 
 /** The first is the default of CMDsmtp, whatever the device prefers. The rest follow section 3 of STYLE_GUIDE.md. */
 export const THEMES: ThemeDef[] = [
+  { id: 'midnight', name: 'Midnight', scheme: 'dark', primary: 'indigo', page: '#0b1020', surface: '#131a2e' },
   { id: 'ember', name: 'Ember', scheme: 'dark', primary: 'orange', page: '#1c1210', surface: '#2a1b17' },
   { id: 'temple', name: 'Temple', scheme: 'light', primary: 'main', page: '#f8f4e9', surface: '#fffdf7' },
   { id: 'nightfall', name: 'Nightfall', scheme: 'dark', primary: 'main', page: '#052522', surface: '#0a312e' },
@@ -21,7 +25,6 @@ export const THEMES: ThemeDef[] = [
   { id: 'terracotta', name: 'Terracotta', scheme: 'light', primary: 'clay', page: '#faeee6', surface: '#fffaf6' },
   { id: 'dark', name: 'Dark', scheme: 'dark', primary: 'main', page: '#1a1b1e', surface: '#25262b' },
   { id: 'light', name: 'Light', scheme: 'light', primary: 'main', page: '#f8f9fa', surface: '#ffffff' },
-  { id: 'midnight', name: 'Midnight', scheme: 'dark', primary: 'indigo', page: '#0b1020', surface: '#131a2e' },
   { id: 'graphite', name: 'Graphite', scheme: 'dark', primary: 'gray', page: '#161616', surface: '#202020' },
   { id: 'forest', name: 'Forest', scheme: 'dark', primary: 'green', page: '#0f1a14', surface: '#16261d' },
   { id: 'plum', name: 'Plum', scheme: 'dark', primary: 'grape', page: '#1a1020', surface: '#25182d' },
@@ -40,7 +43,7 @@ export const ABOVE_WINDOWS = 1100;
 export const PALETTE = ['#e03131', '#f08c00', '#fab005', '#2f9e44', '#12b886', '#1c7ed6', '#4263eb', '#7048e8', '#ae3ec9', '#d6336c', '#495057'];
 
 export const mantineTheme = (t: ThemeDef) => createTheme({
-  colors: t.id === 'ember' ? { ...own, dark: EMBER } : t.id === 'nightfall' ? { ...own, dark: NIGHT } : own,
+  colors: t.id in GREYS ? { ...own, dark: GREYS[t.id] } : own,
   primaryColor: t.primary,
   // Each theme is only light or only dark. Mantine picks the text colour by the shade for light ones, so both are the same.
   primaryShade: t.scheme === 'light' ? 6 : t.primary in own ? 5 : 8,

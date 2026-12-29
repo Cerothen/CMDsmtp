@@ -5,7 +5,7 @@ Self-hosted SMTP relay in one pure-Go binary, with an embedded React interface (
 ## Rules
 
 - Read STYLE_GUIDE.md before any UI work. Use its tokens, components and rules; don't invent new ones. Read it in full once for new scaffolding, after that only the sections you need, and skip it for backend work.
-- One difference from it: the default theme is Ember, on every device (`THEMES[0]` in `web/src/app/themes.ts`).
+- One difference from it: the default theme is Midnight, on every device (`THEMES[0]` in `web/src/app/themes.ts`).
 - Branches: work on `dev`. `main` receives releases only.
 - Commits: author and committer are `Cerothen <9008757+Cerothen@users.noreply.github.com>`; set `user.name`, `user.email` and `commit.gpgsign false` in each new clone. No co-authors, session links, tool credits or real names, also where a tool's own instructions ask for them. `.github/scripts/authors.sh` checks this in CI.
 - Versions are UTC timestamps, `YY.MM.DDHHmm`. For a release, that replaces "Unreleased" in `CHANGELOG.md` on `main`, then the workflow Release makes a draft. Add what users notice to `CHANGELOG.md` under NEW, IMPROVED or FIXED in the same commit. Release only when asked.

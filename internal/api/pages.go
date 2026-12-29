@@ -24,7 +24,7 @@ const keyBackupSetting = "master_key_backed_up"
 // wide finds networks of the internet that are too large to belong to one owner's devices.
 func wide(network string) bool {
 	p, err := netip.ParsePrefix(network)
-	return err == nil && (p.Addr().Is4() && p.Bits() < 16 || p.Addr().Is6() && p.Bits() < 32) && !(p.Addr().IsPrivate() && p.Bits() >= 8)
+	return err == nil && (p.Addr().Is4() && p.Bits() < 16 || p.Addr().Is6() && p.Bits() < 32) && !((p.Addr().IsPrivate() || p.Addr().IsLoopback()) && p.Bits() >= 8)
 }
 
 func (s *Server) dashboard(w http.ResponseWriter, r *http.Request, u *User) error {

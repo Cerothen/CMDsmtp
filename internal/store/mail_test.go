@@ -121,6 +121,24 @@ func TestHeldAndPruned(t *testing.T) {
 	}
 }
 
+func TestHeldExpires(t *testing.T) {
+	d := openMail(t)
+	add(t, d, Held, 7, "a@x", "b@x")
+	add(t, d, Queued, 7, "a@x")
+	if err := d.ExpireHeld(t.Context(), time.Now().Add(-time.Hour).UnixMilli()); err != nil {
+		t.Fatal(err)
+	}
+	if c, err := d.Counts(t.Context(), 0); err != nil || c[Held] != 1 {
+		t.Fatal("too early", c, err)
+	}
+	if err := d.ExpireHeld(t.Context(), time.Now().Add(time.Hour).UnixMilli()); err != nil {
+		t.Fatal(err)
+	}
+	if c, err := d.Counts(t.Context(), 0); err != nil || c[Held] != 0 || c[Failed] != 1 || c[Queued] != 1 {
+		t.Fatal(c, err)
+	}
+}
+
 func TestLock(t *testing.T) {
 	dir := t.TempDir()
 	unlock, err := Lock(t.Context(), dir)

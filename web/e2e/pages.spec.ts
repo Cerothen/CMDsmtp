@@ -76,7 +76,7 @@ test('names, contrast and width of every page and window', async ({ page, browse
     await check(p, `${how} key window`);
   };
   await Promise.all([visit(page, 'wide'), visit(small, 'phone')]);
-  for (theme of ['nightfall', 'marble', 'terracotta', 'dark', 'light', 'midnight', 'graphite', 'forest', 'plum', 'paper', 'sky', 'sage', 'sand', 'rose']) {
+  for (theme of ['nightfall', 'marble', 'terracotta', 'dark', 'light', 'ember', 'graphite', 'forest', 'plum', 'paper', 'sky', 'sage', 'sand', 'rose']) {
     await small.goto(`${BASE}/dashboard`);
     await expect(small.getByRole('heading', { level: 2 }).first()).toBeVisible();
     await check(small, `${theme} dashboard`);

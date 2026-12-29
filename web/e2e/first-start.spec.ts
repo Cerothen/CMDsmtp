@@ -52,9 +52,9 @@ test('from the first start to the dashboard', async ({ page }) => {
   await page.getByRole('button', { name: 'Change password' }).click();
 
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
-  // Ember is the default on every device; this browser prefers light.
+  // Midnight is the default on every device; this browser prefers light.
   await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
-  await expect(page.locator('main')).toHaveCSS('background-color', 'rgb(28, 18, 16)');
+  await expect(page.locator('main')).toHaveCSS('background-color', 'rgb(11, 16, 32)');
   await page.getByRole('button', { name: 'I have a copy' }).click();
   await expect(page.getByText('Copy the master key to a safe place')).toBeHidden();
   // Arrives over the live connection, without a reload.

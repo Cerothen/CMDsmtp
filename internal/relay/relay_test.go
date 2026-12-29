@@ -326,6 +326,12 @@ func TestRelaysAndCleansUp(t *testing.T) {
 		t.Fatal("the large mail is not the same")
 	}
 	w.refused(send(c, text+strings.Repeat(strings.Repeat("x", 70)+"\r\n", 50000), "b@example.com"), 552)
+	if err := w.Tidy(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if _, n, err := w.Mail.Mail(t.Context(), store.MailQuery{Limit: 10}); n != 2 || err != nil {
+		t.Fatal("new mail was deleted: ", n, err)
+	}
 }
 
 func TestListenerModes(t *testing.T) {

@@ -62,7 +62,7 @@ const prints = (text: string) => [...(text.match(PEM) ?? []), ...text.replace(PE
 export function wide(n: string) {
   const [ip, size] = n.trim().split('/'), bits = Number(size ?? 128);
   if (ip.includes(':')) return bits < 32 && !(bits >= 8 && /^f[cd]/i.test(ip));
-  return bits < 16 && !(bits >= 8 && /^(10\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.)/.test(ip));
+  return bits < 16 && !(bits >= 8 && /^(10\.|127\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.)/.test(ip));
 }
 
 /** A single address needs no "/32". */

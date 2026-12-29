@@ -494,7 +494,10 @@ func (d *DB) Retry(ctx context.Context, message, provider int64, giveUp time.Dur
 
 // Stop gives up on what waits in the queue.
 func (d *DB) Stop(ctx context.Context, message int64) error {
-	const why = "Stopped by hand."
+	return d.stop(ctx, message, "Stopped by hand.")
+}
+
+func (d *DB) stop(ctx context.Context, message int64, why string) error {
 	return d.Tx(ctx, func(tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx, "UPDATE deliveries SET state = 'failed', reply = ?, updated_at = ? WHERE message_id = ? AND state IN ('held', 'queued', 'deferred')", why, now(), message)
 		if err != nil {
@@ -650,10 +653,10 @@ func (d *DB) Prune(ctx context.Context, bodiesBefore, messagesBefore int64, maxB
 
 // ExpireHeld fails mail whose client nobody approved in time.
 func (d *DB) ExpireHeld(ctx context.Context, before int64) error {
-	ids, err := all(ctx, d, "SELECT message_id FROM deliveries JOIN messages m ON m.id = message_id WHERE state = 'held' AND m.received_at < ?",
+	ids, err := all(ctx, d, "SELECT DISTINCT d.message_id FROM deliveries d JOIN messages m ON m.id = d.message_id WHERE d.state = 'held' AND m.received_at < ?",
 		func(scan func(...any) error, id *int64) error { return scan(id) }, before)
 	for _, id := range ids {
-		if err := d.Stop(ctx, id); err != nil && !errors.Is(err, ErrNotFound) {
+		if err := d.stop(ctx, id, "Nobody approved the client in time."); err != nil && !errors.Is(err, ErrNotFound) {
 			return err
 		}
 	}
