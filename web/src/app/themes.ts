@@ -15,7 +15,7 @@ const MIDNIGHT: MantineColorsTuple = ['#e7eaf5', '#c6cce0', '#98a1bd', '#737d9c'
 const EMBER: MantineColorsTuple = ['#f5ebe7', '#dccbc4', '#b39d95', '#8f776e', '#5a3f37', '#4a332c', '#35231e', '#2a1b17', '#211512', '#170e0c'];
 const GREYS: Record<string, MantineColorsTuple> = { midnight: MIDNIGHT, ember: EMBER, nightfall: NIGHT };
 
-/** The first is the default of CMDsmtp, whatever the device prefers. The rest follow section 3 of STYLE_GUIDE.md. */
+/** The first is the default of CMDsmtp, whatever the device prefers. The rest follow docs/ui/03-colour.md. */
 export const THEMES: ThemeDef[] = [
   { id: 'midnight', name: 'Midnight', scheme: 'dark', primary: 'indigo', page: '#0b1020', surface: '#131a2e' },
   { id: 'ember', name: 'Ember', scheme: 'dark', primary: 'orange', page: '#1c1210', surface: '#2a1b17' },

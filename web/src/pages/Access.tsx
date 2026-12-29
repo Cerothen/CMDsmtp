@@ -1,4 +1,4 @@
-import { Alert, Badge, Button, Center, Checkbox, Code, Fieldset, Group, Loader, NumberInput, PasswordInput, SimpleGrid, Stack, Switch, TagsInput, Text, TextInput } from '@mantine/core';
+import { Alert, Badge, Button, Center, Checkbox, Code, Fieldset, Group, Loader, NumberInput, PasswordInput, SimpleGrid, Stack, Switch, Text, TextInput } from '@mantine/core';
 import { IconPlus } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -9,6 +9,7 @@ import { EditorWindow, registerEditor, useEditor } from '../kit/EditorStack';
 import { info } from '../kit/parts';
 import { useForm } from '../kit/useForm';
 import { useRemove } from '../kit/useRemove';
+import { TagsField } from '../kit/TagsField';
 import { exact, when } from '../lib/format';
 import { CopyField } from './Connect';
 
@@ -44,7 +45,7 @@ function OidcForm({ start }: { start: Oidc }) {
           <Fieldset legend={t('oidc.roles')}>
             <Stack gap="sm">
               <Text size="sm" c="dimmed">{t('oidc.rolesHint')}</Text>
-              {(['admins', 'operators', 'viewers'] as const).map((key) => <TagsInput key={key} label={t(`oidc.${key}`)} {...ORDER} description={t(`oidc.${key}Hint`)} value={d[key]} error={error(key)} onChange={(v) => set({ [key]: v })} />)}
+              {(['admins', 'operators', 'viewers'] as const).map((key) => <TagsField key={key} splitChars={[',']} label={t(`oidc.${key}`)} description={t(`oidc.${key}Hint`)} value={d[key]} error={error(key)} onChange={(v) => set({ [key]: v })} />)}
               <SimpleGrid cols={{ base: 1, sm: 2 }}>
                 <TextInput {...info(t('oidc.claim'), t('oidc.claimHint'))} required {...text('claim')} />
                 <TextInput {...info(t('oidc.scopes'), t('oidc.scopesHint'))} required {...text('scopes')} />
@@ -94,7 +95,7 @@ function NewToken() {
           <Stack gap="xs" mt="xs">{SCOPES.map((s) => <Checkbox key={s} value={s} label={t(`tokens.scope.${s}`)} />)}</Stack>
         </Checkbox.Group>
         <NumberInput label={t('tokens.days')} description={t('tokens.daysHint')} {...ORDER} min={0} max={3650} allowDecimal={false} suffix={t('common.days')} value={d.days} error={error('days')} onChange={(v) => set({ days: Number(v) })} />
-        <TagsInput label={t('tokens.networks')} description={t('tokens.networksHint')} {...ORDER} splitChars={[',', ' ', ';']} value={d.networks} error={error('networks')} onChange={(networks) => set({ networks })} />
+        <TagsField label={t('tokens.networks')} description={t('tokens.networksHint')} value={d.networks} error={error('networks')} onChange={(networks) => set({ networks })} />
       </Stack>
     </EditorWindow>
   );
@@ -129,7 +130,7 @@ export function Backups() {
       <Fieldset legend={t('backup.restore')}>
         <Stack gap="sm">
           <Text size="sm">{t('backup.restoreHow')}</Text>
-          <Code block>cmdsmtp restore --file cmdsmtp-backup.zip</Code>
+          <Code block>{'cmdsmtp restore --file cmdsmtp-backup.zip'}</Code>
           <Text size="sm" c="dimmed">{t('backup.restoreMore')}</Text>
         </Stack>
       </Fieldset>

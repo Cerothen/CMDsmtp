@@ -1,4 +1,4 @@
-import { Alert, Anchor, Badge, Button, Center, Fieldset, Group, Input, List, Loader, NumberInput, PasswordInput, SegmentedControl, Select, SimpleGrid, Stack, Switch, TagsInput, TextInput, Tooltip } from '@mantine/core';
+import { Alert, Anchor, Badge, Button, Center, Fieldset, Group, Input, List, Loader, NumberInput, PasswordInput, SegmentedControl, Select, SimpleGrid, Stack, Switch, TextInput, Tooltip } from '@mantine/core';
 import { IconPlus } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
@@ -9,6 +9,7 @@ import { EditorWindow, registerEditor, useEditor, type EditorProps } from '../ki
 import { Info, info } from '../kit/parts';
 import { useForm } from '../kit/useForm';
 import { useRemove } from '../kit/useRemove';
+import { TagsField } from '../kit/TagsField';
 import { exact, when } from '../lib/format';
 import { Connect, CopyField, returnAddress } from './Connect';
 import { StateBadge, useMail } from './Mail';
@@ -155,7 +156,7 @@ function ProviderForm({ row, onClose, onSaved }: EditorProps & { row?: Provider 
             {d.tlsMode === 'none' && d.auth === 'password' && <Alert color="orange">{t('providers.plainWarning')}</Alert>}
           </Stack>
         </Fieldset>
-        <TagsInput label={t('providers.senders')} description={t('providers.sendersHint')} inputWrapperOrder={ORDER} splitChars={[',', ' ', ';']} value={d.senders.split(' ').filter(Boolean)} error={error('senders')} onChange={(v) => change({ senders: v.join(' ') })} />
+        <TagsField label={t('providers.senders')} description={t('providers.sendersHint')} value={d.senders.split(' ').filter(Boolean)} error={error('senders')} onChange={(v) => change({ senders: v.join(' ') })} />
         <Fieldset legend={t('providers.limits')}>
           <SimpleGrid cols={{ base: 1, sm: 2 }}>
             <NumberInput {...info(t('providers.connections'), t('providers.connectionsHint'))} min={1} max={50} allowDecimal={false} value={d.maxConnections} error={error('maxConnections')} onChange={(v) => change({ maxConnections: Number(v) })} />

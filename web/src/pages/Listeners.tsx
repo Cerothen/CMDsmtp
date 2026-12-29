@@ -1,4 +1,4 @@
-import { Alert, Badge, Button, Center, Fieldset, Group, Input, Loader, NumberInput, SegmentedControl, Select, SimpleGrid, Stack, Switch, TagsInput, Textarea, TextInput, Tooltip } from '@mantine/core';
+import { Alert, Badge, Button, Center, Fieldset, Group, Input, Loader, NumberInput, SegmentedControl, Select, SimpleGrid, Stack, Switch, Textarea, TextInput, Tooltip } from '@mantine/core';
 import { IconPlus } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, useRows, type Certificate, type Listener } from '../api/client';
@@ -8,6 +8,7 @@ import { EditorWindow, registerEditor, useEditor, type EditorProps } from '../ki
 import { Info, info } from '../kit/parts';
 import { failed, useForm } from '../kit/useForm';
 import { useRemove } from '../kit/useRemove';
+import { TagsField } from '../kit/TagsField';
 import { exact, when } from '../lib/format';
 
 const status = (l: Listener) => (l.enabled ? (l.problem ? 'listeners.down' : 'listeners.working') : 'common.off');
@@ -64,7 +65,7 @@ function ListenerForm({ row, onClose, onSaved }: EditorProps & { row?: Listener 
         <Choice label={t('listeners.auth')} hint={t('listeners.authHint')} data={(['none', 'optional', 'required'] as const).map((value) => ({ value, label: t(`listeners.authModes.${value}`) }))} value={d.authMode} onChange={(authMode) => set({ authMode })} />
         <Choice label={t('listeners.unknown')} hint={t('listeners.unknownHint')} data={(['refuse', 'hold'] as const).map((value) => ({ value, label: t(`listeners.unknownModes.${value}`) }))} value={d.unknownClients} onChange={(unknownClients) => set({ unknownClients })} />
         {d.tlsMode !== 'none' && <Choice label={t('listeners.clientCerts')} hint={t('listeners.clientCertsHint')} error={error('clientCerts')} data={(['none', 'optional', 'required'] as const).map((value) => ({ value, label: t(`listeners.clientCertModes.${value}`) }))} value={d.clientCerts} onChange={(clientCerts) => set({ clientCerts })} />}
-        <TagsInput label={t('listeners.proxies')} description={t('listeners.proxiesHint')} splitChars={[',', ' ', ';']} value={d.trustedProxies.split(' ').filter(Boolean)} error={error('trustedProxies')} onChange={(v) => set({ trustedProxies: v.join(' ') })} />
+        <TagsField label={t('listeners.proxies')} description={t('listeners.proxiesHint')} value={d.trustedProxies.split(' ').filter(Boolean)} error={error('trustedProxies')} onChange={(v) => set({ trustedProxies: v.join(' ') })} />
         <TextInput label={t('listeners.tag')} description={t('listeners.tagHint')} inputWrapperOrder={['label', 'input', 'description', 'error']} maxLength={100} value={d.tag} error={error('tag')} onChange={(e) => set({ tag: e.currentTarget.value })} />
         <Fieldset legend={t('listeners.limits')}>
           <SimpleGrid cols={{ base: 1, sm: 2 }}>
@@ -132,7 +133,7 @@ function CertificateForm({ row, onClose, onSaved }: EditorProps & { row?: Certif
         <Input.Wrapper label={t('certificates.source')} labelElement="div"><div><SegmentedControl aria-label={t('certificates.source')} data={[{ value: 'fetch', label: t('certificates.byItself') }, { value: 'paste', label: t('certificates.paste') }]} value={d.fetch ? 'fetch' : 'paste'} onChange={(v) => set({ fetch: v === 'fetch' })} /></div></Input.Wrapper>
         {d.fetch ? (
           <>
-            <TagsInput label={t('certificates.names')} required description={t('certificates.namesHint')} inputWrapperOrder={ORDER} splitChars={[',', ' ', ';']} value={d.acmeNames} error={error('acmeNames')} onChange={(acmeNames) => set({ acmeNames })} />
+            <TagsField label={t('certificates.names')} required description={t('certificates.namesHint')} value={d.acmeNames} error={error('acmeNames')} onChange={(acmeNames) => set({ acmeNames })} />
             <Alert color="blue">{t('certificates.how')}</Alert>
           </>
         ) : (

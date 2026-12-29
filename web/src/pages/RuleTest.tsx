@@ -1,4 +1,4 @@
-import { Alert, Badge, Button, Card, Select, SimpleGrid, Stack, TagsInput, Text, Textarea, TextInput } from '@mantine/core';
+import { Alert, Badge, Button, Card, Select, SimpleGrid, Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { useMutation } from '@tanstack/react-query';
 import { api, useRows, type Client, type Listener, type TestResult } from '../api/client';
 import { t } from '../i18n';
@@ -6,6 +6,7 @@ import { Diff } from '../kit/Diff';
 import { Edits } from '../kit/Edits';
 import { info, Line } from '../kit/parts';
 import { useForm } from '../kit/useForm';
+import { TagsField } from '../kit/TagsField';
 
 const SAMPLE = 'From: Printer <printer@example.com>\nTo: Office <office@example.com>\nSubject: Paper is low\n\nTray 2 needs paper.\n';
 
@@ -26,7 +27,7 @@ export function RuleTest() {
       </SimpleGrid>
       <SimpleGrid cols={{ base: 1, sm: 2 }}>
         <TextInput label={t('mail.sender')} value={d.mailFrom} error={error('mailFrom')} onChange={(e) => set({ mailFrom: e.currentTarget.value })} />
-        <TagsInput label={t('mail.recipients')} required splitChars={[',', ' ', ';']} value={d.to} error={error('to')} onChange={(to) => set({ to })} />
+        <TagsField label={t('mail.recipients')} required value={d.to} error={error('to')} onChange={(to) => set({ to })} />
       </SimpleGrid>
       <Textarea {...info(t('ruleTest.raw'), t('ruleTest.rawHint'))} required autosize minRows={6} maxRows={18} spellCheck={false} styles={{ input: { fontFamily: 'var(--mantine-font-family-monospace)' } }} value={d.raw} error={error('raw')} onChange={(e) => set({ raw: e.currentTarget.value })} />
       <div><Button loading={test.isPending} onClick={() => test.mutate()}>{t('ruleTest.run')}</Button></div>

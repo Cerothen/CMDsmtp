@@ -1,4 +1,4 @@
-import { Alert, Button, Center, Fieldset, Group, Loader, NumberInput, SimpleGrid, Stack, Switch, TagsInput, Text, TextInput } from '@mantine/core';
+import { Alert, Button, Center, Fieldset, Group, Loader, NumberInput, SimpleGrid, Stack, Switch, Text, TextInput } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import type { ComponentType } from 'react';
 import { api, type Settings } from '../api/client';
@@ -6,6 +6,7 @@ import { t } from '../i18n';
 import { useConfirm } from '../kit/Confirm';
 import { info } from '../kit/parts';
 import { useForm } from '../kit/useForm';
+import { TagsField } from '../kit/TagsField';
 
 const ORDER: ('label' | 'input' | 'description' | 'error')[] = ['label', 'input', 'description', 'error'];
 
@@ -51,7 +52,7 @@ function Relay({ start }: { start: Settings }) {
       <Fieldset legend={t('settings.metrics')}>
         <Stack gap="sm">
           <Switch label={t('settings.metricsOn')} description={t('settings.metricsHint')} checked={d.metrics} onChange={(e) => set({ metrics: e.currentTarget.checked })} />
-          {d.metrics && <TagsInput label={t('settings.metricsNetworks')} description={t('settings.metricsNetworksHint')} inputWrapperOrder={ORDER} splitChars={[',', ' ', ';']} value={d.metricsNetworks} error={error('metricsNetworks')} onChange={(metricsNetworks) => set({ metricsNetworks })} />}
+          {d.metrics && <TagsField label={t('settings.metricsNetworks')} description={t('settings.metricsNetworksHint')} value={d.metricsNetworks} error={error('metricsNetworks')} onChange={(metricsNetworks) => set({ metricsNetworks })} />}
         </Stack>
       </Fieldset>
       <Fieldset legend={t('settings.acme')}>

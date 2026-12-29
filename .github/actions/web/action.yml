@@ -18,5 +18,6 @@ runs:
       working-directory: web
       run: |
         npm ci --no-audit --no-fund
+        npm run lint
         npm test
         npm run build

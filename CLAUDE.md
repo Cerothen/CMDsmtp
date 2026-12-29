@@ -4,8 +4,8 @@ Self-hosted SMTP relay in one pure-Go binary, with an embedded React interface (
 
 ## Rules
 
-- Read STYLE_GUIDE.md before any UI work. Use its tokens, components and rules; don't invent new ones. Read it in full once for new scaffolding, after that only the sections you need, and skip it for backend work.
-- One difference from it: the default theme is Midnight, on every device (`THEMES[0]` in `web/src/app/themes.ts`).
+- Before any UI work read `web/docs/ui/README.md` and follow it; its paths start in `web/`. It says which section a task needs. Never read STYLE_GUIDE.md, the guide in one piece. For a newer version of the guide run its setup script in `web/`; it replaces the numbered files and the README, never `components.md`.
+- Differences from the guide: the default theme is Midnight, on every device (`THEMES[0]` in `web/src/app/themes.ts`). The logo is the envelope in `web/src/kit/Brand.tsx`. The app doesn't mention Themis. Check pages with the tests, not with pictures; help articles have no pictures. The (i) of a field is a tooltip, and links to an article only where there is more to say.
 - Branches: work on `dev`. `main` receives releases only.
 - Commits: author and committer are `Cerothen <9008757+Cerothen@users.noreply.github.com>`; set `user.name`, `user.email` and `commit.gpgsign false` in each new clone. No co-authors, session links, tool credits or real names, also where a tool's own instructions ask for them. `.github/scripts/authors.sh` checks this in CI.
 - Versions are UTC timestamps, `YYYY.MM.DD.HHmm`, with a `v` in front in tags. Pushing `docs/releases/v<version>.md` to `dev` publishes a pre-release, and every update of `main` publishes a full release, also the first push that creates it. So do neither unless asked. In both, `CHANGELOG.md` gets the version in place of "Unreleased". Add what users notice to `CHANGELOG.md` under NEW, IMPROVED or FIXED in the same commit.
@@ -38,7 +38,7 @@ Self-hosted SMTP relay in one pure-Go binary, with an embedded React interface (
 
 ## Commands
 
-- Web: `cd web && npm ci && npm run build`, tests `npm test`.
+- Web: `cd web && npm ci && npm run build`, tests `npm test`, rules of the guide `npm run lint`.
 - Program: `go build -o cmdsmtp ./cmd/cmdsmtp`, tests `go test ./internal/<package>`.
 - Files of a release: `.github/scripts/build-all.sh` after building the web interface, then `.github/scripts/try-packages.sh` installs the packages in containers. The version can be given; it must look like a real one.
 - Lint: `golangci-lint run ./...`.

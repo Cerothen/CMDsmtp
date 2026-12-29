@@ -1,0 +1,30 @@
+# Components
+
+Look here before writing one, and open a source file only to change it. A test fails if something in `src/kit` is missing here. One line each: what it is for, then how it is used.
+
+CMDsmtp's data comes from the server, so some parts differ from the guide's starter code: `useForm` does the work of `useDraft`, and ids are numbers.
+
+| Need | Use |
+| --- | --- |
+| Table of things that all fit on one page | `DataTable` `<DataTable rows id columns onOpen actions onBulkDelete />`. A column: `key, title, value, render?, filter?: 'text' \| 'select', card?: 'title' \| 'badge' \| 'line'` |
+| Table that grows without end | `ReportTable` with `useReportState`; the server filters, sorts and pages |
+| Form state, saving, and what the server refused | `useForm` `const { d, set, error, save, dirty } = useForm(start)`; `failed` shows an error that belongs to no field |
+| Question, then delete | `useRemove` `const remove = useRemove('providers')` |
+| Editor window with header, path, Save | `EditorWindow` `<EditorWindow title dirty saving onSave footer?>`; without `onSave` it only shows something |
+| Make an editor known to all others | `registerEditor` `registerEditor('client', ClientEditor)`; `WIDE` as third argument for large windows |
+| Open an editor from anywhere | `useEditor` `useEditor().open('client', id)`; `null` as id makes a new one, `replace` shows another item in the same window |
+| Holds the open editors (once, in the shell) | `EditorStack` |
+| Rows whose order matters | `Sortable` `<Sortable items onOrder />` |
+| Chosen items in order | `OrderedList` |
+| Several typed words: addresses, networks, names | `TagsField` `<TagsField label value onChange />` |
+| Question before deleting or losing something | `useConfirm` `if (await confirm({ title, body, list?, confirmLabel, danger?, typed? }))`; `ConfirmProvider` once, around the app |
+| (i) on a field | `info` `<TextInput {...info(label, text)} />`; `Info` alone for other labels |
+| Input that is checked on leaving it | `CheckedInput` `<CheckedInput rule value onChange />` |
+| Name with its colour dot | `Named`; the dot alone: `ColorDot` |
+| Share of a whole | `Bar` `<Bar parts={[{ value, color }]} full label />` |
+| Label left, value right, in a card | `Line` `<Line label={t('…')}>value</Line>` |
+| What changed between two texts | `Diff` `<Diff changes />` |
+| What the transform rules did | `Edits` `<Edits edits notes />` |
+| Logo and name | `Brand` |
+
+**Straight from Mantine:** buttons, text fields, `Select`, `Switch`, `Checkbox`, `SegmentedControl`, `Card`, `Fieldset`, `Stack`, `Group`, `SimpleGrid`, `Alert`, `Badge`, `Tabs`, `Menu`. **Not in pages:** `Modal`, `Drawer`, `Table`, `MultiSelect`, `TagsInput`; ESLint refuses them there.

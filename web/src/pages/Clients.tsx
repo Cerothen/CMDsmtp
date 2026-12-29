@@ -1,4 +1,4 @@
-import { ActionIcon, Alert, Badge, Button, Center, Code, CopyButton, Fieldset, Group, Input, Loader, NumberInput, SegmentedControl, SimpleGrid, Stack, Switch, TagsInput, Text, Textarea, TextInput } from '@mantine/core';
+import { ActionIcon, Alert, Badge, Button, Center, Code, CopyButton, Fieldset, Group, Input, Loader, NumberInput, SegmentedControl, SimpleGrid, Stack, Switch, Text, Textarea, TextInput } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { IconPlus, IconX } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -11,6 +11,7 @@ import { EditorWindow, registerEditor, useEditor, type EditorProps } from '../ki
 import { info } from '../kit/parts';
 import { failed, useForm } from '../kit/useForm';
 import { useRemove } from '../kit/useRemove';
+import { TagsField } from '../kit/TagsField';
 import { exact, when } from '../lib/format';
 
 const seen = (at: number | null) => (at ? <span title={exact(at)}>{when(at)}</span> : t('common.never'));
@@ -91,9 +92,9 @@ function ClientForm({ row, onClose, onSaved }: EditorProps & { row?: Client }) {
         <Input.Wrapper label={t('clients.state')} labelElement="div">
           <div><SegmentedControl aria-label={t('clients.state')} data={(['approved', 'denied', ...(row?.state === 'pending' ? ['pending' as const] : [])] as const).map((value) => ({ value, label: t(`clients.states.${value}`) }))} value={d.state} onChange={(v) => set({ state: v as Client['state'] })} /></div>
         </Input.Wrapper>
-        <TagsInput label={t('clients.networks')} description={t('clients.networksHint')} inputWrapperOrder={['label', 'input', 'description', 'error']} placeholder={d.networks.length ? undefined : t('clients.networksAdd')} splitChars={[',', ' ', ';']} value={d.networks} error={error('networks')} onChange={(networks) => set({ networks })} />
+        <TagsField label={t('clients.networks')} description={t('clients.networksHint')} placeholder={d.networks.length ? undefined : t('clients.networksAdd')} value={d.networks} error={error('networks')} onChange={(networks) => set({ networks })} />
         <div>
-          <TagsInput {...info(t('clients.macs'), t('clients.macsHint'))} splitChars={[',', ' ', ';']} value={d.macs} error={error('macs')} onChange={(macs) => set({ macs })} />
+          <TagsField {...info(t('clients.macs'), t('clients.macsHint'))} value={d.macs} error={error('macs')} onChange={(macs) => set({ macs })} />
           {row?.near && !d.macs.includes(row.near) && <Group gap="xs" mt={4}><Text size="xs" c="dimmed">{t('clients.near', { mac: row.near })}</Text><Button size="compact-xs" variant="subtle" onClick={() => set({ macs: [...d.macs, row.near] })}>{t('clients.useMac')}</Button></Group>}
         </div>
         <TextInput label={t('clients.user')} autoComplete="off" description={t('clients.userHint')} inputWrapperOrder={['label', 'input', 'description', 'error']} maxLength={100} value={d.username} error={error('username')} onChange={(e) => set({ username: e.currentTarget.value })} />
