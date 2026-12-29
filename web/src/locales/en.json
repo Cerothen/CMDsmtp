@@ -115,7 +115,11 @@
     "auto_approve": "New clients are approved by themselves",
     "auto_approve_text": "Anybody who can reach a listener can send mail in your name. Turn it off under Settings when your devices are set up.",
     "open_client": "{{name}} may send from almost anywhere",
-    "open_client_text": "This client is recognized by a very large network, so strangers can send mail in your name. Enter only the addresses that your devices use."
+    "open_client_text": "This client is recognized by a very large network, so strangers can send mail in your name. Enter only the addresses that your devices use.",
+    "update_available": "Version {{name}} is available",
+    "update_available_text": "See what is new, and install it when it suits you.",
+    "update_failed": "The last update failed",
+    "update_failed_text": "{{text}}"
   },
   "dashboard": {
     "system": "System",
@@ -203,7 +207,8 @@
       "backup.made": "Backup made",
       "dkim.created": "New DKIM key",
       "dkim.changed": "DKIM key change",
-      "dkim.deleted": "DKIM key deleted"
+      "dkim.deleted": "DKIM key deleted",
+      "update.started": "Update"
     }
   },
   "help": {
@@ -285,6 +290,9 @@
     "wrong_password": "The name or the password is wrong.",
     "too_many_attempts": "Too many wrong passwords. Wait a little and try again.",
     "cross_origin": "This request came from another website.",
+    "update_running": "An update is already being installed.",
+    "nothing_newer": "There is nothing newer to install.",
+    "update_by_hand": "This installation can't update itself. The page says how to do it.",
     "other": "That didn't work.",
     "field": {
       "new.too_short": "Use at least 12 characters.",
@@ -1041,7 +1049,8 @@
       "client_waiting": "A new client waits",
       "client_limit": "A client reached its limit",
       "failover": "Another provider stepped in",
-      "certificate": "A certificate can't be fetched"
+      "certificate": "A certificate can't be fetched",
+      "update": "CMDsmtp has a new version"
     },
     "eventHint": {
       "provider": "Its sign-in is refused, or it can't be reached for about 10 minutes. Also when it works again.",
@@ -1049,7 +1058,8 @@
       "client_waiting": "Somebody unknown tried to send mail and needs your answer.",
       "client_limit": "It sent as much as it may in a minute, an hour or a day.",
       "failover": "A group sent mail through its next provider.",
-      "certificate": "Only for certificates that CMDsmtp fetches by itself."
+      "certificate": "Only for certificates that CMDsmtp fetches by itself.",
+      "update": "Also when an update couldn't be installed."
     },
     "test": "Send test notification",
     "testOk": "The notification was sent.",
@@ -1162,6 +1172,50 @@
     "restore": "Restore",
     "restoreHow": "Stop CMDsmtp on the computer that should get the data, then run this command there:",
     "restoreMore": "What was there before is kept in a folder beside it. Mail that waited in the queue is marked as failed instead of being sent, because the old CMDsmtp has probably sent it. With --send-queue it is sent."
+  },
+  "updates": {
+    "title": "Updates",
+    "available": "New version",
+    "newest": "Newest version",
+    "check": "Check now",
+    "checked": "Last checked: {{time}}",
+    "neverChecked": "Not checked yet.",
+    "install": "Install",
+    "installVersion": "Install {{version}}",
+    "installTitle": "Install version {{version}}?",
+    "installText": "CMDsmtp first makes a backup of its settings, then restarts. For a few seconds it takes no mail, and devices try again later. Mail in the queue stays. If the new version doesn't start, the old one comes back.",
+    "installing": "Installing {{version}}",
+    "installingText": "CMDsmtp restarts when it is ready, and this page loads again by itself.",
+    "failed": "The last update failed",
+    "checkFailed": "The check failed",
+    "noReleases": "There are no published versions yet.",
+    "hand": {
+      "development": "This is a development build without a version number. Install a released version once, and it can update itself from then on.",
+      "container": "CMDsmtp runs in a container. Get the new image and make the container again with the same data volume.",
+      "package": "CMDsmtp was installed as a package. Update it the way you installed it.",
+      "capability": "This program was allowed to open low ports with setcap, and a new file would lose that. Run this in the folder of the program, then setcap again, and restart CMDsmtp:",
+      "no_permission": "CMDsmtp may not change its own program. Run this on the computer:"
+    },
+    "when": "Automatic updates",
+    "mode": "New versions",
+    "modes": {
+      "off": "Only when I check",
+      "notify": "Check and tell me",
+      "auto": "Install by themselves"
+    },
+    "modeHint": {
+      "off": "CMDsmtp never asks GitHub by itself.",
+      "notify": "Checks GitHub once a day. A new version shows on the dashboard and goes to your notification channels.",
+      "auto": "Checks GitHub once a day, installs a new version at once and restarts."
+    },
+    "previews": "Include previews",
+    "previewsHint": "Versions for trying out. They can have more mistakes.",
+    "releases": "Versions",
+    "preview": "Preview",
+    "installed": "Installed",
+    "more": "Show all",
+    "less": "Show less",
+    "noNotes": "No notes."
   },
   "dkim": {
     "title": "DKIM",

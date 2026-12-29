@@ -18,7 +18,7 @@ To keep it, install it as a service that starts with the computer:
 sudo ./cmdsmtp --install
 ```
 
-On Windows, open the terminal with "Run as administrator" and leave out `sudo`. The program is copied to `/usr/local/bin`, or to `Program Files\CMDsmtp`, and its data goes to `/var/lib/cmdsmtp` on Linux, `/Library/Application Support/CMDsmtp` on macOS, `/var/db/cmdsmtp` on FreeBSD and `C:\ProgramData\CMDsmtp` on Windows. On Linux with systemd the service has its own user with few rights; elsewhere it runs as the system. `--data-dir` chooses another folder. To update, run `--install` with the new version. `--uninstall` removes the service and leaves the data.
+On Windows, open the terminal with "Run as administrator" and leave out `sudo`. The program is copied to `/usr/local/bin`, or to `Program Files\CMDsmtp`, and its data goes to `/var/lib/cmdsmtp` on Linux, `/Library/Application Support/CMDsmtp` on macOS, `/var/db/cmdsmtp` on FreeBSD and `C:\ProgramData\CMDsmtp` on Windows. On Linux with systemd the service has its own user with few rights; elsewhere it runs as the system. `--data-dir` chooses another folder. `--uninstall` removes the service and leaves the data.
 
 Without `--install`, the first start makes a `data` folder beside the program and prints a password for `admin`. Open http://localhost:8025 and sign in. Then:
 
@@ -62,6 +62,16 @@ The services send you back only to a public HTTPS address or to `localhost`. If 
 - An address that a provider reports as not existing goes on the suppression list for 90 days and gets no more mail. You can change that under **Settings**.
 - The content is kept for 30 days and the log for 180 days. Both can be changed under **Settings**. The content isn't encrypted on the disk, but only the user that runs CMDsmtp can read the files (on Windows, also administrators). Stored passwords are encrypted.
 
+## Updates
+
+CMDsmtp asks GitHub once a day for a new version and tells you on the dashboard and through your notification channels. Under **Settings, Updates** you install it with one click, let it install by itself, or turn the check off. On the command line, `sudo cmdsmtp update` does the same.
+
+- The download is checked against the checksums of the release, and the new program is tried before it takes the old one's place.
+- Before that, the settings are saved to a `before-update-` file in the data folder, without mail and without the master key. The two newest stay. `cmdsmtp restore` reads them.
+- CMDsmtp then restarts. If the new version doesn't work, the old one comes back, and the page says why. That isn't possible once the new version has changed the databases.
+- On Linux with systemd, the service can't change its own program. A small helper, `cmdsmtp-update`, runs as root for that. The service tells it nothing but the version. `systemctl mask --now cmdsmtp-update.path` turns it off.
+- A container isn't updated from inside; get the new image instead.
+
 ## Certificates and DKIM
 
 For encrypted connections from devices, CMDsmtp makes a self-signed certificate. Under **Listeners, Certificates** it can also fetch one from Let's Encrypt and renew it, if port 80 leads from the internet to this computer, or you paste your own. The web interface takes its certificate from the files named in `config.yaml`.
@@ -70,7 +80,7 @@ Most providers sign your mail with DKIM. If yours doesn't, make a key under **Pr
 
 ## Notifications
 
-CMDsmtp can tell you by email, Telegram, Microsoft Teams, Slack, Discord, ntfy or webhook when a provider doesn't work, mail failed, a new client waits, a client reached its limit, another provider stepped in, or a certificate can't be fetched. The same event is told at most once in 30 minutes. An email goes through your own providers, so add a channel of another kind beside it.
+CMDsmtp can tell you by email, Telegram, Microsoft Teams, Slack, Discord, ntfy or webhook when a provider doesn't work, mail failed, a new client waits, a client reached its limit, another provider stepped in, a certificate can't be fetched, or there is a new version. The same event is told at most once in 30 minutes. An email goes through your own providers, so add a channel of another kind beside it.
 
 ## Who may do what
 

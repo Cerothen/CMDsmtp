@@ -4,6 +4,7 @@
 
 ### NEW
 
+- Updates: CMDsmtp looks for a new version once a day and tells you, or installs it by itself if you like. Settings are backed up first, and if the new version doesn't start, the old one comes back. Also with the command `update`.
 - `cmdsmtp --install` makes CMDsmtp a service that starts with the computer, on Linux, Windows, macOS and FreeBSD. `--uninstall` removes it and keeps the data.
 - Certificates from Let's Encrypt, fetched and renewed by CMDsmtp.
 - DKIM signatures for your own domains, with a check of the DNS record.

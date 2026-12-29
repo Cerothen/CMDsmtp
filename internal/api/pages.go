@@ -93,6 +93,11 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request, u *User) erro
 		return err
 	}
 	masterKey := s.Config.MasterKey()
+	if st := s.Updates.State(); st.InstallError != "" {
+		warnings = append(warnings, warning{Code: "update_failed", Text: st.InstallError})
+	} else if st.Available {
+		warnings = append(warnings, warning{Code: "update_available", Name: st.Latest.Version})
+	}
 	if !u.may(mayAdmin) {
 		warnings, recent, masterKey = []warning{}, []store.Entry{}, ""
 	}

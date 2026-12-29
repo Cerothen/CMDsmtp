@@ -12,10 +12,15 @@ import (
 	"slices"
 
 	"github.com/kardianos/service"
+
+	"github.com/Cerothen/CMDsmtp/internal/updater"
 )
 
 // Name is that of the service and, on Linux, of its user.
 const Name = "cmdsmtp"
+
+// ErrRestart ends the program so that the one an update has put in its place can start.
+var ErrRestart = errors.New("restart")
 
 // logFile is for systems that don't keep what a service writes.
 const logFile = "cmdsmtp.log"
@@ -67,6 +72,7 @@ RestrictSUIDSGID=yes
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
 UMask=0077
 ReadWritePaths="{{WorkingDirectory}}"
+ReadWritePaths=-` + updater.Spool + `
 
 [Install]
 WantedBy=multi-user.target
@@ -128,11 +134,32 @@ func Install(data, configPath string, out io.Writer) error {
 	if err := s.Install(); err != nil {
 		return err
 	}
+	if systemd() {
+		if err := installHelper(data, configPath); err != nil {
+			return fmt.Errorf("the update helper can't be installed: %w", err)
+		}
+	}
 	if err := s.Start(); err != nil {
 		return fmt.Errorf("the service was installed but doesn't start: %w", err)
 	}
 	fmt.Fprintf(out, "Installed the service %s.\n\n  program  %s\n  data     %s\n", Name, Program(), data)
 	return nil
+}
+
+// Restart starts the installed service again with the program that is now in its place. It does nothing, and returns
+// false, if exe isn't the program of a service.
+func Restart(exe string) (bool, error) {
+	if exe != Program() {
+		return false, nil
+	}
+	s, err := service.New(idle{}, config(DataDir(), ""))
+	if err != nil {
+		return false, err
+	}
+	if _, err := s.Status(); errors.Is(err, service.ErrNotInstalled) {
+		return false, nil
+	}
+	return true, s.Restart()
 }
 
 // Uninstall leaves the data alone.
@@ -150,6 +177,9 @@ func Uninstall(out io.Writer) error {
 	s.Stop()
 	if err := s.Uninstall(); err != nil {
 		return err
+	}
+	if systemd() {
+		removeHelper()
 	}
 	fmt.Fprintf(out, "Removed the service %s. Its data stays, by default in %s.\n", Name, DataDir())
 	if err := os.Remove(Program()); err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -218,7 +248,7 @@ func (p *program) Start(s service.Service) error {
 		err := p.f()
 		close(p.done)
 		if err != nil {
-			if log, e := s.SystemLogger(nil); e == nil {
+			if log, e := s.SystemLogger(nil); e == nil && !errors.Is(err, ErrRestart) {
 				log.Error(err)
 			}
 			os.Exit(1) // Windows then starts it again

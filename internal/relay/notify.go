@@ -30,9 +30,10 @@ const (
 	EventLimit    = "client_limit"   // a client may not send more for now
 	// EventCertificate: one that CMDsmtp fetches by itself didn't come.
 	EventCertificate = "certificate"
+	EventUpdate      = "update" // there is a newer version, or one couldn't be installed
 )
 
-var Events = []string{EventProvider, EventFailed, EventClient, EventLimit, EventFailover, EventCertificate}
+var Events = []string{EventProvider, EventFailed, EventClient, EventLimit, EventFailover, EventCertificate, EventUpdate}
 
 // telegramAPI is changed by tests only.
 var telegramAPI = "https://api.telegram.org"
@@ -53,6 +54,11 @@ type notice struct {
 	event, title string
 	lines        []string
 	more         int
+}
+
+// UpdateNotice tells about a new version of CMDsmtp.
+func (r *Relay) UpdateNotice(version, title, text string) {
+	r.notify(EventUpdate, EventUpdate+title+version, title, text)
 }
 
 // notify tells everybody who wants to know about an event. Repeats with the same key are grouped.

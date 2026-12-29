@@ -15,6 +15,7 @@ import { Routes, Transforms } from '../pages/Rules';
 import { RuleTest } from '../pages/RuleTest';
 import { General, Retention } from '../pages/Settings';
 import { ClientStats, ProviderStats, RuleStats, Traffic } from '../pages/Statistics';
+import { Updates } from '../pages/Updates';
 import { Suppressions } from '../pages/Suppressions';
 
 export interface Tab { id: string; label: string; render: ComponentType; perm?: string }
@@ -33,7 +34,7 @@ export const tree: PageGroup[] = [
     { id: 'clients', label: t('page.clients'), icon: IconDevices, perm: 'clients', tabs: [{ id: 'all', label: t('clients.all'), render: Clients }, { id: 'waiting', label: t('clients.waiting'), render: WaitingClients }, { id: 'suppressions', label: t('suppressions.title'), render: Suppressions }] },
     { id: 'listeners', label: t('page.listeners'), icon: IconAntenna, perm: 'admin', tabs: [{ id: 'all', label: t('listeners.all'), render: Listeners }, { id: 'certificates', label: t('listeners.certificates'), render: Certificates }] },
     { id: 'notifications', label: t('page.notifications'), icon: IconBell, perm: 'admin', render: Notifications },
-    { id: 'settings', label: t('page.settings'), icon: IconSettings, perm: 'admin', tabs: [{ id: 'general', label: t('common.general'), render: General }, { id: 'sign-in', label: t('oidc.title'), perm: 'own', render: SignInSettings }, { id: 'tokens', label: t('tokens.title'), perm: 'own', render: Tokens }, { id: 'retention', label: t('settings.retention'), render: Retention }, { id: 'backups', label: t('backup.title'), render: Backups }] },
+    { id: 'settings', label: t('page.settings'), icon: IconSettings, perm: 'admin', tabs: [{ id: 'general', label: t('common.general'), render: General }, { id: 'sign-in', label: t('oidc.title'), perm: 'own', render: SignInSettings }, { id: 'tokens', label: t('tokens.title'), perm: 'own', render: Tokens }, { id: 'retention', label: t('settings.retention'), render: Retention }, { id: 'backups', label: t('backup.title'), render: Backups }, { id: 'updates', label: t('updates.title'), render: Updates }] },
   ] },
   { id: 'reports', label: t('group.reports'), pages: [
     { id: 'statistics', label: t('page.statistics'), icon: IconChartBar, perm: 'view', tabs: [{ id: 'traffic', label: t('stats.traffic'), render: Traffic }, { id: 'providers', label: t('page.providers'), render: ProviderStats }, { id: 'clients', label: t('page.clients'), render: ClientStats }, { id: 'rules', label: t('page.rules'), render: RuleStats }] },

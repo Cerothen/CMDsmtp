@@ -9,7 +9,7 @@ import { failed, useForm } from '../kit/useForm';
 import { useRemove } from '../kit/useRemove';
 
 const KINDS = ['email', 'telegram', 'teams', 'slack', 'discord', 'ntfy', 'webhook'];
-const EVENTS = ['provider', 'mail_failed', 'client_waiting', 'client_limit', 'failover', 'certificate'];
+const EVENTS = ['provider', 'mail_failed', 'client_waiting', 'client_limit', 'failover', 'certificate', 'update'];
 
 export function Notifications() {
   const { data, error } = useRows<Channel>('channels');
@@ -38,7 +38,7 @@ function ChannelEditor(p: EditorProps) {
 registerEditor('channel', ChannelEditor);
 
 function Form({ row, onClose, onSaved }: EditorProps & { row?: Channel }) {
-  const { d, set, error, save, dirty } = useForm({ name: row?.name ?? '', kind: row?.kind ?? 'email', enabled: row?.enabled ?? true, key: '', target: row?.target ?? '', sender: row?.sender ?? '', events: row?.events ?? ['provider', 'mail_failed', 'client_waiting', 'certificate'], version: row?.version ?? 0 });
+  const { d, set, error, save, dirty } = useForm({ name: row?.name ?? '', kind: row?.kind ?? 'email', enabled: row?.enabled ?? true, key: '', target: row?.target ?? '', sender: row?.sender ?? '', events: row?.events ?? ['provider', 'mail_failed', 'client_waiting', 'certificate', 'update'], version: row?.version ?? 0 });
   const test = useMutation({ mutationFn: () => api<{ ok: boolean; text: string }>('POST', `/channels/${row!.id}/test`), onError: failed });
   const submit = () => save.mutate(() => api(row ? 'PUT' : 'POST', row ? `/channels/${row.id}` : '/channels', d), { onSuccess: (r) => { onSaved?.(String(r.id)); onClose(); } });
   const kept = !!row?.secretSet && row.kind === d.kind;

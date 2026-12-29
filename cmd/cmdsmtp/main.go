@@ -14,6 +14,7 @@ import (
 
 	"github.com/Cerothen/CMDsmtp/internal/app"
 	"github.com/Cerothen/CMDsmtp/internal/service"
+	"github.com/Cerothen/CMDsmtp/internal/updater"
 )
 
 // version is set by the build of a release.
@@ -26,6 +27,7 @@ Commands:
   backup          Write a backup to the file given with --file, also while CMDsmtp runs
   restore         Put a backup back; CMDsmtp must be stopped
   install         Make CMDsmtp a service that starts with the computer, or update it
+  update          Install the newest release and restart the service
   uninstall       Remove the service; the data stays
   reset-password  Give the superuser a new random password
   healthcheck     Exit with 0 if a running CMDsmtp works
@@ -46,7 +48,7 @@ func run(args []string) error {
 	if len(args) > 0 && args[0] != "" && args[0][0] != '-' {
 		command, args = args[0], args[1:]
 	}
-	o := app.Options{Version: buildVersion(), Stderr: os.Stderr}
+	o := app.Options{Version: buildVersion(), Exe: updater.Executable(), Stderr: os.Stderr}
 	f := flag.NewFlagSet("cmdsmtp", flag.ExitOnError)
 	f.Usage = func() {
 		fmt.Fprint(f.Output(), usage)
@@ -76,6 +78,12 @@ func run(args []string) error {
 		f.StringVar(&b.KeyFile, "key-file", "", "your copy of the master key, if the backup doesn't include it")
 		f.BoolVar(&b.SendQueue, "send-queue", false, "send the mail that was waiting when the backup was made")
 	}
+	var up app.UpdateOptions
+	if command == "update" {
+		f.BoolVar(&up.Check, "check", false, "only say whether there is a newer release")
+		f.BoolVar(&up.Previews, "previews", false, "also releases marked as a preview")
+		f.BoolVar(&up.Requested, "requested", false, "install what the web interface asked for; the update helper uses this")
+	}
 	f.Parse(args)
 	if f.NArg() > 0 {
 		return fmt.Errorf("unexpected %q; see cmdsmtp --help", f.Arg(0))
@@ -85,7 +93,13 @@ func run(args []string) error {
 	defer stop()
 	switch command {
 	case "run":
-		return service.Run(ctx, func(ctx context.Context) error { return app.Run(ctx, o) })
+		err := service.Run(ctx, func(ctx context.Context) error { return app.Run(ctx, o) })
+		if errors.Is(err, service.ErrRestart) {
+			return updater.Restart(o.Exe)
+		}
+		return err
+	case "update":
+		return app.Update(ctx, o, up)
 	case "install":
 		return app.Install(ctx, o)
 	case "uninstall":

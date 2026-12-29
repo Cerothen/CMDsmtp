@@ -28,6 +28,11 @@ export interface Route { id: number; name: string; enabled: boolean; conditions:
 export interface Transform { id: number; name: string; enabled: boolean; conditions: Conditions; actions: Action[]; updatedAt: number; version: number }
 export interface TestResult { to: string[]; route: string; state: MailState; provider: string; group: string; mailFrom: string; refused: Record<string, string>; edits: Edit[] | null; notes: string[] | null; raw: string; cut: boolean; changes: Change[] }
 export interface Settings { hostname: string; autoApprove: boolean; bodyDays: number; logDays: number; maxBodyMb: number; autoSuppress: boolean; suppressDays: number; failedPerHour: number; metrics: boolean; metricsNetworks: string[]; acmeDirectory: string; acmeEmail: string; acmeBind: string }
+export interface Release { version: string; url: string; notes: string; preview: boolean; published: string }
+export interface UpdateData {
+  settings: { mode: 'off' | 'notify' | 'auto'; previews: boolean };
+  state: { current: string; latest: Release | null; available: boolean; checkedAt: number; noReleases: boolean; checkError: string; installing: string; installError: string; install: { how: 'self' | 'helper' | 'hand'; reason?: string }; releases: Release[] };
+}
 export interface DkimKey { id: number; name: string; selector: string; enabled: boolean; public: string; /** The name and text of the DNS record. */ record: string; text: string; updatedAt: number; version: number }
 export interface DashboardData { counts: Partial<Record<MailState, number>>; waiting: Client[]; setup: { provider: boolean; client: boolean; mail: boolean }; warnings: { code: string; id?: number; name?: string; text?: string }[]; masterKey: string; version: string; startedAt: number; sizes: { core: number; mail: number }; recent: AuditEntry[] }
 

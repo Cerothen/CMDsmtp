@@ -22,6 +22,7 @@ import (
 	"github.com/Cerothen/CMDsmtp/internal/guard"
 	"github.com/Cerothen/CMDsmtp/internal/relay"
 	"github.com/Cerothen/CMDsmtp/internal/secret"
+	"github.com/Cerothen/CMDsmtp/internal/service"
 	"github.com/Cerothen/CMDsmtp/internal/store"
 	"github.com/Cerothen/CMDsmtp/web"
 )
@@ -33,6 +34,7 @@ type Options struct {
 	LogFile    string // empty: only what the config names
 	SMTPBind   string // where the first start listens for mail, instead of the usual ports
 	Version    string
+	Exe        string // the running program, for updates
 	Stderr     io.Writer
 	// Ready is called with the address of the web interface once it answers.
 	Ready func(net.Addr)
@@ -44,13 +46,9 @@ const (
 	stopTimeout  = 30 * time.Second
 )
 
-// Run works until ctx ends, then finishes what is in progress.
-func Run(ctx context.Context, o Options) (err error) {
-	dir, err := filepath.Abs(o.DataDir)
-	if err != nil {
-		return err
-	}
-	o.DataDir = dir
+// run works until ctx ends, then finishes what is in progress.
+func run(ctx context.Context, o Options) (err error) {
+	dir := o.DataDir
 	if o.ConfigPath == "" {
 		o.ConfigPath = filepath.Join(dir, "config.yaml")
 	}
@@ -109,13 +107,16 @@ func Run(ctx context.Context, o Options) (err error) {
 	}
 
 	var server *api.Server
+	restart := make(chan struct{}, 1)
 	limiter := guard.New()
 	mails, err := relay.New(ctx, relay.Options{Core: core, Mail: mail, Box: box, Log: log, Limiter: limiter, FirstListener: o.SMTPBind, Changed: func(kind string) { server.Changed(kind) }})
 	if err != nil {
 		return err
 	}
+	updates := newUpdates(o, cfg, core, mail, mails, log, func() { server.Changed("updates") }, func() { restart <- struct{}{} })
 	server, err = api.New(api.Options{
-		Relay: mails, Limiter: limiter,
+		Updates: updates,
+		Relay:   mails, Limiter: limiter,
 		Config: cfg, Core: core, Mail: mail, Box: box, UI: web.Dist(), Log: log, Version: o.Version,
 		PasswordChanged: func() {
 			if err := os.Remove(filepath.Join(dir, passwordFile)); err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -126,10 +127,13 @@ func Run(ctx context.Context, o Options) (err error) {
 	if err != nil {
 		return err
 	}
-	return serve(ctx, cfg, server, mails, log, o)
+	updatesCtx, stopUpdates := context.WithCancel(ctx)
+	defer stopUpdates()
+	go updates.Run(updatesCtx)
+	return serve(ctx, cfg, server, mails, restart, log, o)
 }
 
-func serve(ctx context.Context, cfg *config.Config, server *api.Server, mails *relay.Relay, log *slog.Logger, o Options) error {
+func serve(ctx context.Context, cfg *config.Config, server *api.Server, mails *relay.Relay, restart <-chan struct{}, log *slog.Logger, o Options) error {
 	h := &http.Server{
 		Handler:           server.Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
@@ -166,6 +170,7 @@ func serve(ctx context.Context, cfg *config.Config, server *api.Server, mails *r
 	if o.Ready != nil {
 		o.Ready(l.Addr())
 	}
+	var end error
 	select {
 	case err := <-failed:
 		stopRelay()
@@ -174,6 +179,9 @@ func serve(ctx context.Context, cfg *config.Config, server *api.Server, mails *r
 		h.Close()
 		return err
 	case <-ctx.Done():
+	case <-restart:
+		end = service.ErrRestart
+		stopRelay()
 	}
 	log.Info("stopping")
 	stop, cancel := context.WithTimeout(context.Background(), stopTimeout)
@@ -188,7 +196,7 @@ func serve(ctx context.Context, cfg *config.Config, server *api.Server, mails *r
 		return err
 	}
 	log.Info("stopped")
-	return nil
+	return end
 }
 
 func exists(path string) bool {

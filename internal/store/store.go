@@ -75,6 +75,20 @@ func OpenExisting(path string) (*DB, error) {
 	return &DB{W: r, R: r, Path: path}, nil
 }
 
+// Step tells how far the tables of a database are, also while it is in use. -1: it can't be read.
+func Step(ctx context.Context, path string) int {
+	d, err := OpenExisting(path)
+	if err != nil {
+		return -1
+	}
+	defer d.R.Close()
+	step := -1
+	if d.R.QueryRowContext(ctx, "PRAGMA user_version").Scan(&step) != nil {
+		return -1
+	}
+	return step
+}
+
 // Files are the database and what SQLite keeps beside it while it is open.
 func (d *DB) Files() []string { return []string{d.Path, d.Path + "-wal", d.Path + "-shm"} }
 

@@ -31,11 +31,12 @@ export function Dashboard() {
   return (
     <Stack>
       {data.warnings.map((w) => (
-        <Alert key={`${w.code} ${w.name}`} color="orange" icon={<IconAlertTriangle size={18} />} title={t(`warning.${w.code}`, { name: w.name })}>
+        <Alert key={`${w.code} ${w.name}`} color={w.code === 'update_available' ? 'blue' : 'orange'} icon={<IconAlertTriangle size={18} />} title={t(`warning.${w.code}`, { name: w.name })}>
           <Stack gap="xs" align="flex-start">
             <Text size="sm" style={{ overflowWrap: 'anywhere' }}>{t(`warning.${w.code}_text`, { file: data.masterKey, text: w.text })}</Text>
             {w.code === 'provider_sign_in' && <Button size="compact-sm" onClick={() => editor.open('provider', String(w.id))}>{t('common.open')}</Button>}
             {w.code === 'open_client' && <Button size="compact-sm" onClick={() => editor.open('client', String(w.id))}>{t('common.open')}</Button>}
+            {w.code.startsWith('update_') && <Button size="compact-sm" onClick={go('settings', 'updates')}>{t('common.open')}</Button>}
             {w.code === 'key_not_backed_up' && <Button size="compact-sm" loading={keyDone.isPending} onClick={() => keyDone.mutate()}>{t('warning.key_done')}</Button>}
           </Stack>
         </Alert>

@@ -30,6 +30,7 @@ Self-hosted SMTP relay in one pure-Go binary, with an embedded React interface (
 - `internal/relay/notify.go`: notifications; `notify` groups repeats. `internal/store/stats.go`: counters by hour, written in the same transaction as the mail.
 - `internal/service`: installs CMDsmtp as a service. The systemd unit is in `service.go`; after a change, test it on a system with systemd.
 - `internal/relay/acme.go` fetches certificates, `dkim.go` signs. A signature is stored with its delivery and goes on top of the added lines. `internal/neighbor` finds MAC addresses in the system's table, with one file for each system.
+- `internal/updater`: finds and installs releases. The names of release files are in `release.go`; programs in use look for them, so don't change them. As root, the helper takes only a version from the service (`helper_unix.go`). `internal/app/update.go` starts, checks and takes back a new version. To try it, build with `-ldflags "-X main.version=... -X github.com/Cerothen/CMDsmtp/internal/updater.List=http://127.0.0.1:..."`.
 - `internal/backup`: writes and restores backups. A new table or file that has to survive a move must be covered by `TestBackupOnAnotherComputer`.
 - `internal/api/access.go`: roles, API tokens and single sign-on. `internal/api`: JSON API and web server. New routes go through `user(permission, ...)` with the smallest permission that fits, changes call `record(...)` for the audit log. `relay.go` holds everything about relaying.
 - `web/src/app/tree.tsx`: every page and tab. `web/src/locales/en.json`: every visible text.

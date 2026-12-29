@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -35,5 +36,12 @@ func TestPlace(t *testing.T) {
 	}
 	if left, _ := filepath.Glob(filepath.Join(filepath.Dir(target), ".cmdsmtp-*")); len(left) > 0 {
 		t.Error("left over:", left)
+	}
+}
+
+func TestHelperUnit(t *testing.T) {
+	got := helperUnit(`/srv/100% "mail"`, "/etc/x.yaml")
+	if want := `update --requested --data-dir "/srv/100%% \"mail\"" --config "/etc/x.yaml"` + "\n"; !strings.Contains(got, want) {
+		t.Error(got)
 	}
 }

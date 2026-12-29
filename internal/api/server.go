@@ -21,6 +21,7 @@ import (
 	"github.com/Cerothen/CMDsmtp/internal/relay"
 	"github.com/Cerothen/CMDsmtp/internal/secret"
 	"github.com/Cerothen/CMDsmtp/internal/store"
+	"github.com/Cerothen/CMDsmtp/internal/updater"
 )
 
 type Options struct {
@@ -31,6 +32,8 @@ type Options struct {
 	UI     fs.FS
 	Log    *slog.Logger
 	Relay  *relay.Relay
+	// Updates finds and installs newer versions.
+	Updates *updater.Manager
 	// Limiter slows down password guessing, here and on the listeners together.
 	Limiter *guard.Limiter
 	// Version is shown in the interface.
@@ -105,6 +108,10 @@ func New(o Options) (*Server, error) {
 	user(mayView, "GET /api/stats.csv", s.statsCSV)
 	user(isSuper, "POST /api/backup", s.backup)
 	user(isSuper, "GET /api/backup/{key}", s.fetchBackup)
+	user(mayAdmin, "GET /api/updates", s.updates)
+	user(mayOwn, "PUT /api/updates", s.saveUpdates)
+	user(mayAdmin, "POST /api/updates/check", s.checkUpdates)
+	user(mayOwn, "POST /api/updates/install", s.installUpdate)
 	s.relayRoutes(user)
 	s.ruleRoutes(user)
 	s.contentRoutes(user)
