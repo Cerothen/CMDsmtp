@@ -143,6 +143,12 @@ func update(ctx context.Context, o Options, v string, u UpdateOptions) error {
 			}
 		}
 	}
+	if p, err := updater.GetPackage(ctx, list, r, o.Exe, o.Version); err != nil {
+		return err
+	} else if p != nil {
+		defer p.Close()
+		return updatePackage(ctx, o, p, r.Version)
+	}
 	if err := updater.Replace(ctx, r, o.Exe); err != nil {
 		return err
 	}
@@ -162,6 +168,31 @@ func update(ctx context.Context, o Options, v string, u UpdateOptions) error {
 	}
 	fmt.Fprintf(o.Stderr, "%s doesn't work here: %v\n", r.Version, err)
 	return goBack(ctx, o, r.Version)
+}
+
+// updatePackage does with the package manager what update does with files.
+func updatePackage(ctx context.Context, o Options, p *updater.Package, v string) error {
+	running := HealthCheck(ctx, o) == nil
+	err := p.Install(ctx)
+	if err == nil && running {
+		err = lasting(ctx, o)
+	}
+	if err == nil {
+		fmt.Fprintf(o.Stderr, "Updated to %s.\n", v)
+		return nil
+	}
+	fmt.Fprintf(o.Stderr, "%s doesn't work here: %v\n", v, err)
+	back := p.GoBack(ctx)
+	if back == nil && running {
+		if back = lasting(ctx, o); back != nil {
+			// The databases have probably changed, and they belong to the new version now.
+			back = errors.Join(back, p.Install(ctx))
+		}
+	}
+	if back != nil {
+		return errors.Join(fmt.Errorf("version %s didn't work, and going back to %s didn't either; the log of the service says why", v, o.Version), err, back)
+	}
+	return fmt.Errorf("version %s didn't work on this computer, so %s is installed again: %w", v, o.Version, err)
 }
 
 // goBack starts the version before again. If that one doesn't work either, the databases have probably changed, and

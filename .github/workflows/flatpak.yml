@@ -1,0 +1,51 @@
+name: Flatpak
+# CI and Release use this.
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        default: 2000.01.01.0000
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Flatpak (${{ matrix.cpu }})
+    strategy:
+      matrix:
+        include:
+          - { cpu: x86_64, runner: ubuntu-latest }
+          - { cpu: aarch64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: ./.github/actions/web
+      - name: Tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q flatpak flatpak-builder
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y --noninteractive flathub org.freedesktop.Platform//25.08 org.freedesktop.Sdk//25.08
+      - name: Bundle
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          mkdir -p dist
+          CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o packaging/flatpak/cmdsmtp ./cmd/cmdsmtp
+          packaging/licenses.sh > packaging/flatpak/THIRD_PARTY_LICENSES.md
+          flatpak-builder --user --force-clean --repo=.flatpak-repo .flatpak-build packaging/flatpak/io.github.cerothen.CMDsmtp.yml
+          flatpak build-bundle .flatpak-repo "dist/cmdsmtp-$VERSION-${{ matrix.cpu }}.flatpak" io.github.cerothen.CMDsmtp
+      - name: Start it
+        run: |
+          flatpak install --user -y --noninteractive dist/*.flatpak
+          flatpak run io.github.cerothen.CMDsmtp &
+          for _ in $(seq 20); do curl -fsS http://127.0.0.1:8025/healthz && exit 0; sleep 1; done
+          exit 1
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: flatpak-${{ matrix.cpu }}
+          path: dist/
+          retention-days: 1

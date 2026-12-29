@@ -193,7 +193,15 @@ func Pick(list []Release, v string, previews bool) *Release {
 
 // download fetches the program of a release for a system, and checks it.
 func (r *Release) download(ctx context.Context, goos, arch string) ([]byte, error) {
-	name := archiveName(r.Version, goos, arch)
+	b, err := r.verified(ctx, archiveName(r.Version, goos, arch))
+	if err != nil {
+		return nil, err
+	}
+	return unpack(b, goos)
+}
+
+// verified fetches a file of the release and compares it with its checksum.
+func (r *Release) verified(ctx context.Context, name string) ([]byte, error) {
 	if r.files[name] == "" || r.files[sumsName] == "" {
 		return nil, fmt.Errorf("release %s has no %s with checksums", r.Version, name)
 	}
@@ -217,7 +225,7 @@ func (r *Release) download(ctx context.Context, goos, arch string) ([]byte, erro
 	if sum := sha256.Sum256(b); hex.EncodeToString(sum[:]) != want {
 		return nil, fmt.Errorf("the checksum of %s is wrong; nothing was installed", name)
 	}
-	return unpack(b, goos)
+	return b, nil
 }
 
 // unpack returns the program out of a release archive.

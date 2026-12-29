@@ -1,0 +1,27 @@
+# CMDsmtp for one user of a desktop. .github/workflows/flatpak.yml puts the program and the licenses beside this file.
+# A sandbox can't open ports below 1024, so mail comes in on 2525.
+app-id: io.github.cerothen.CMDsmtp
+runtime: org.freedesktop.Platform
+runtime-version: "25.08"
+sdk: org.freedesktop.Sdk
+command: cmdsmtp-flatpak
+finish-args:
+  - --share=network
+modules:
+  - name: cmdsmtp
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 cmdsmtp /app/bin/cmdsmtp
+      - install -Dm755 cmdsmtp-flatpak.sh /app/bin/cmdsmtp-flatpak
+      - install -Dm644 io.github.cerothen.CMDsmtp.desktop -t /app/share/applications
+      - install -Dm644 io.github.cerothen.CMDsmtp.metainfo.xml -t /app/share/metainfo
+      - install -Dm644 icon.svg /app/share/icons/hicolor/scalable/apps/io.github.cerothen.CMDsmtp.svg
+      - install -Dm644 LICENSE THIRD_PARTY_LICENSES.md -t /app/share/licenses/io.github.cerothen.CMDsmtp
+    sources:
+      - { type: file, path: cmdsmtp }
+      - { type: file, path: cmdsmtp-flatpak.sh }
+      - { type: file, path: io.github.cerothen.CMDsmtp.desktop }
+      - { type: file, path: io.github.cerothen.CMDsmtp.metainfo.xml }
+      - { type: file, path: THIRD_PARTY_LICENSES.md }
+      - { type: file, path: ../../web/public/icon.svg }
+      - { type: file, path: ../../LICENSE }

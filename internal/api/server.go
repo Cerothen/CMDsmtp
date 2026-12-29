@@ -203,7 +203,7 @@ func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
 		s.Log.Error("request failed", "method", r.Method, "path", r.URL.Path, "error", err)
 		e = &Error{Status: http.StatusInternalServerError, Code: "internal", Message: "Something went wrong. The log says more."}
 	}
-	reply(w, e.Status, map[string]any{"error": e})
+	_ = reply(w, e.Status, map[string]any{"error": e})
 }
 
 func reply(w http.ResponseWriter, status int, v any) error {

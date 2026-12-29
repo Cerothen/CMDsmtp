@@ -47,7 +47,7 @@ func failing(t *testing.T, step, answer string) (port int) {
 				return
 			}
 			verb, _, _ := strings.Cut(strings.TrimSpace(line), " ")
-			ok := true
+			var ok bool
 			switch strings.ToUpper(verb) {
 			case "EHLO", "HELO":
 				ok = say(verb, "250-me\r\n250 AUTH PLAIN")

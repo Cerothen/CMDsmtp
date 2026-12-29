@@ -2,7 +2,24 @@
 
 A self-hosted SMTP relay in one file: devices and programs send mail to it, and it passes the mail on through your mail service.
 
-**Early version.** The service has been tested on Linux with systemd only. It relays mail through Google, Microsoft 365, Proton Mail, Exchange or any other SMTP server. If one provider can't send, the next one helps. Rules decide which provider sends what, and can change mail on the way. The sign-in with OAuth is tested against a simulated service, not yet against real Google and Microsoft accounts.
+**Early version.** The service and the packages have been tested on Linux only. It relays mail through Google, Microsoft 365, Proton Mail, Exchange or any other SMTP server. If one provider can't send, the next one helps. Rules decide which provider sends what, and can change mail on the way. The sign-in with OAuth is tested against a simulated service, not yet against real Google and Microsoft accounts.
+
+## Install a package
+
+Each release has packages for Linux on Intel/AMD (`amd64`, `x86_64`) and ARM (`arm64`, `aarch64`):
+
+```sh
+sudo apt install ./cmdsmtp_*_amd64.deb                  # Debian, Ubuntu
+sudo dnf install ./cmdsmtp-*.x86_64.rpm                 # Fedora, RHEL; on openSUSE: zypper install
+sudo pacman -U ./cmdsmtp-*-x86_64.pkg.tar.zst           # Arch
+sudo apk add --allow-untrusted ./cmdsmtp_*_x86_64.apk   # Alpine
+```
+
+The service then runs with a user of its own and starts with the computer (on Arch, first run `sudo systemctl enable --now cmdsmtp`). Open port 8025 of that computer. The first password is in `/var/lib/cmdsmtp/initial-password.txt`, beside the rest of the data. If CMDsmtp was there already with `cmdsmtp --install`, the package takes over the service and its data. Removing the package leaves the data.
+
+The Flatpak is for one user of a desktop: `flatpak install --user ./cmdsmtp-*.flatpak`. It takes mail on port 2525.
+
+Every other system gets an archive with the program in it.
 
 ## Start
 
@@ -70,7 +87,8 @@ CMDsmtp asks GitHub once a day for a new version and tells you on the dashboard 
 - Before that, the settings are saved to a `before-update-` file in the data folder, without mail and without the master key. The two newest stay. `cmdsmtp restore` reads them.
 - CMDsmtp then restarts. If the new version doesn't work, the old one comes back, and the page says why. That isn't possible once the new version has changed the databases.
 - On Linux with systemd, the service can't change its own program. A small helper, `cmdsmtp-update`, runs as root for that. The service tells it nothing but the version. `systemctl mask --now cmdsmtp-update.path` turns it off.
-- A container isn't updated from inside; get the new image instead.
+- If CMDsmtp came as a package, the package manager installs the update. On Alpine, that works only on the command line.
+- A container isn't updated from inside; get the new image instead. For the Flatpak, install the new file.
 
 ## Certificates and DKIM
 

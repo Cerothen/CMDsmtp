@@ -262,17 +262,16 @@ var (
 
 // session is one conversation. It keeps the listener's settings from when it began.
 type session struct {
-	r        *Relay
-	conn     *smtp.Conn
-	l        store.Listener
-	ip       netip.Addr
-	user     *store.Client // set by SMTP AUTH
-	cert     bool          // known by its certificate
-	client   *store.Client
-	from     string
-	utf8     bool
-	to       []string
-	accepted bool
+	r      *Relay
+	conn   *smtp.Conn
+	l      store.Listener
+	ip     netip.Addr
+	user   *store.Client // set by SMTP AUTH
+	cert   bool          // known by its certificate
+	client *store.Client
+	from   string
+	utf8   bool
+	to     []string
 }
 
 func (r *Relay) newSession(c *smtp.Conn, l store.Listener) (smtp.Session, error) {

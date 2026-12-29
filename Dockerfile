@@ -1,10 +1,11 @@
 # The build stages run on the building machine; Go compiles for the target without emulation.
 FROM --platform=$BUILDPLATFORM node:22-alpine AS web
-WORKDIR /src
+WORKDIR /src/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
 COPY web/ ./
-RUN npm run build
+COPY packaging/licenses.sh ../packaging/
+RUN npm run build && ../packaging/licenses.sh npm > /licenses.md
 
 FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS build
 ARG VERSION=
@@ -14,12 +15,16 @@ RUN go mod download
 COPY cmd/ cmd/
 COPY internal/ internal/
 COPY web/embed.go web/
-COPY --from=web /src/dist/ web/dist/
+COPY --from=web /src/web/dist/ web/dist/
+COPY --from=web /licenses.md /out/
+COPY packaging/licenses.sh packaging/
+RUN packaging/licenses.sh go > /out/THIRD_PARTY_LICENSES.md && cat /out/licenses.md >> /out/THIRD_PARTY_LICENSES.md
 ARG TARGETOS TARGETARCH
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o /out/cmdsmtp ./cmd/cmdsmtp && mkdir /out/data
 
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=build /out/cmdsmtp /cmdsmtp
+COPY --from=build /out/THIRD_PARTY_LICENSES.md /
 COPY --from=build --chown=65532:65532 --chmod=700 /out/data /data
 VOLUME /data
 # The web interface, and mail.

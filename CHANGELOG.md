@@ -4,6 +4,7 @@
 
 ### NEW
 
+- Packages for Debian and Ubuntu, Fedora, Arch and Alpine, and a Flatpak. They take over from `cmdsmtp --install`, and update from the web interface too (on Alpine from the command line).
 - Updates: CMDsmtp looks for a new version once a day and tells you, or installs it by itself if you like. Settings are backed up first, and if the new version doesn't start, the old one comes back. Also with the command `update`.
 - `cmdsmtp --install` makes CMDsmtp a service that starts with the computer, on Linux, Windows, macOS and FreeBSD. `--uninstall` removes it and keeps the data.
 - Certificates from Let's Encrypt, fetched and renewed by CMDsmtp.

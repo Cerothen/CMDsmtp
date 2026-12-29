@@ -1,0 +1,25 @@
+# Its pull requests show what is new. CI accepts commits by the maintainer only, so updates are made on dev by hand.
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directories: [/, /packaging/linuxpkg]
+    target-branch: dev
+    schedule: { interval: weekly }
+    groups:
+      go: { update-types: [minor, patch] }
+  - package-ecosystem: npm
+    directory: /web
+    target-branch: dev
+    schedule: { interval: weekly }
+    groups:
+      npm: { update-types: [minor, patch] }
+  - package-ecosystem: docker
+    directory: /
+    target-branch: dev
+    schedule: { interval: weekly }
+  - package-ecosystem: github-actions
+    directories: [/, /.github/actions/web]
+    target-branch: dev
+    schedule: { interval: weekly }
+    groups:
+      actions: { patterns: ["*"] }

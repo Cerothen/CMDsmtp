@@ -99,11 +99,22 @@ type idle struct{}
 func (idle) Start(service.Service) error { return nil }
 func (idle) Stop(service.Service) error  { return nil }
 
+var errPackaged = errors.New("CMDsmtp was installed as a package here; use the package manager of this system")
+
+// packaged says whether a package of the system brought CMDsmtp. Its files come and go together.
+func packaged() bool {
+	_, err := os.Stat("/usr/lib/cmdsmtp/setup.sh")
+	return err == nil
+}
+
 // Install puts this program in its place and starts it as a service. An installed one is replaced, so this is also
 // how to update.
 func Install(data, configPath string, out io.Writer) error {
 	if !elevated() {
 		return errors.New(needRights)
+	}
+	if packaged() {
+		return errPackaged
 	}
 	s, err := service.New(idle{}, config(data, configPath))
 	if err != nil {
@@ -173,6 +184,9 @@ func Uninstall(out io.Writer) error {
 	}
 	if _, err := s.Status(); errors.Is(err, service.ErrNotInstalled) {
 		return errors.New("the service isn't installed")
+	}
+	if _, err := os.Stat(Program()); err != nil && packaged() {
+		return errPackaged
 	}
 	s.Stop()
 	if err := s.Uninstall(); err != nil {

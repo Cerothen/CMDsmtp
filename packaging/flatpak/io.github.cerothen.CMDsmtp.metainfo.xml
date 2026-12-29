@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.cerothen.CMDsmtp</id>
+  <name>CMDsmtp</name>
+  <summary>Self-hosted mail relay with a web interface</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>Apache-2.0</project_license>
+  <developer id="io.github.cerothen">
+    <name>Cerothen</name>
+  </developer>
+  <description>
+    <p>Devices and programs send mail to CMDsmtp, and it passes the mail on through your mail service.</p>
+    <p>The Flatpak runs as you and takes mail on port 2525, because it can't use ports below 1024.</p>
+  </description>
+  <launchable type="desktop-id">io.github.cerothen.CMDsmtp.desktop</launchable>
+  <url type="homepage">https://github.com/Cerothen/CMDsmtp</url>
+  <content_rating type="oars-1.1"/>
+</component>

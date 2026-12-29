@@ -1,0 +1,9 @@
+# To keep the web interface from installing updates: systemctl mask --now cmdsmtp-update.path
+[Unit]
+Description=Watch for updates of CMDsmtp that its web interface asks for
+
+[Path]
+PathExists=/var/spool/cmdsmtp-update/request
+
+[Install]
+WantedBy=multi-user.target

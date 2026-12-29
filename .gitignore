@@ -16,3 +16,7 @@ node_modules/
 Thumbs.db
 .idea/
 .vscode/
+/.build-*/
+/.flatpak-*/
+/packaging/flatpak/cmdsmtp
+/packaging/flatpak/THIRD_PARTY_LICENSES.md

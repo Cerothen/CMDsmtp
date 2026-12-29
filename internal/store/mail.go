@@ -672,7 +672,7 @@ func (d *DB) PutBack(ctx context.Context, id int64, wait time.Duration) error {
 
 // HasSent says whether any mail was ever sent.
 func (d *DB) HasSent(ctx context.Context) (yes bool) {
-	d.R.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM deliveries WHERE state = 'sent')").Scan(&yes)
+	_ = d.R.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM deliveries WHERE state = 'sent')").Scan(&yes)
 	return
 }
 

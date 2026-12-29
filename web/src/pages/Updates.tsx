@@ -10,7 +10,7 @@ import { exact, when } from '../lib/format';
 const KEY = ['updates'];
 const ORDER: ('label' | 'input' | 'description' | 'error')[] = ['label', 'input', 'description', 'error'];
 /** Where a command installs the update. */
-const COMMANDS: Record<string, string> = { no_permission: 'sudo cmdsmtp update', capability: 'sudo ./cmdsmtp update' };
+const COMMANDS: Record<string, string> = { no_permission: 'sudo cmdsmtp update', package: 'sudo cmdsmtp update', capability: 'sudo ./cmdsmtp update' };
 
 /** Settings > Updates: this version, newer ones, and when to install them. */
 export function Updates() {

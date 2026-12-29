@@ -45,3 +45,17 @@ func TestHelperUnit(t *testing.T) {
 		t.Error(got)
 	}
 }
+
+// The unit in the packages is a file of its own, and must not fall behind.
+func TestPackagedUnit(t *testing.T) {
+	b, err := os.ReadFile("../../packaging/linux/cmdsmtp.service")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ours := strings.NewReplacer("{{Path | cmdEscape}}{{range Arguments}} {{. | cmd}}{{end}}", "/usr/bin/cmdsmtp run --data-dir /var/lib/cmdsmtp",
+		"{{Description}}", "CMDsmtp mail relay", "{{UserName}}", Name, "{{WorkingDirectory}}", "/var/lib/cmdsmtp").Replace(unit)
+	_, theirs, _ := strings.Cut(string(b), "[Unit]")
+	if "[Unit]"+theirs != ours {
+		t.Errorf("the packages have\n[Unit]%s\ninstead of\n%s", theirs, ours)
+	}
+}

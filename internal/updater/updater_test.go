@@ -18,6 +18,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -101,7 +102,16 @@ func (g *github) put(v string, b []byte) {
 	g.files[v+"/"+sumsName] = fmt.Appendf(nil, "%x  other.zip\n%x  %s\n", sha256.Sum256(nil), sha256.Sum256(b), n)
 }
 
-type told struct{ found, failed []string }
+type told struct {
+	sync.Mutex
+	found, failed []string
+}
+
+func (x *told) add(list *[]string, v string) {
+	x.Lock()
+	defer x.Unlock()
+	*list = append(*list, v)
+}
 
 func manager(t *testing.T, s *Settings, dir string) (*Manager, *told, chan bool) {
 	t.Helper()
@@ -112,8 +122,8 @@ func manager(t *testing.T, s *Settings, dir string) (*Manager, *told, chan bool)
 	restarted, x := make(chan bool, 1), &told{}
 	m := New(Options{Version: current, Exe: exe, DataDir: dir, Log: slog.New(slog.DiscardHandler),
 		Settings: func(context.Context) Settings { return *s },
-		Found:    func(v string, _ bool) { x.found = append(x.found, v) },
-		Failed:   func(v, _ string) { x.failed = append(x.failed, v) },
+		Found:    func(v string, _ bool) { x.add(&x.found, v) },
+		Failed:   func(v, _ string) { x.add(&x.failed, v) },
 		Before:   func(context.Context, string) error { return nil },
 		Steps:    func() []int { return []int{3, 4} },
 		Restart:  func() { restarted <- true }, Changed: func() {}})

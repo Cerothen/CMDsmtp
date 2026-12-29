@@ -23,7 +23,7 @@ const (
 // Install says how CMDsmtp was installed.
 type Install struct {
 	How    string `json:"how"`
-	Reason string `json:"reason,omitempty"` // development, container, package, capability or no_permission
+	Reason string `json:"reason,omitempty"` // development, container, flatpak, package, capability or no_permission
 	exe    string
 }
 
@@ -44,12 +44,14 @@ func detect(version, exe, spool string) Install {
 	switch {
 	case !valid(version):
 		in.Reason = "development"
+	case os.Getenv("FLATPAK_ID") != "":
+		in.Reason = "flatpak"
 	case exists("/.dockerenv") || exists("/run/.containerenv") || os.Getenv("KUBERNETES_SERVICE_HOST") != "":
 		in.Reason = "container"
-	case exe == "/usr/bin/"+program:
-		in.Reason = "package"
 	case helperReady(spool):
 		in.How = ByHelper
+	case packaged(exe):
+		in.Reason = "package"
 	case exe == "" || !writable(filepath.Dir(exe)):
 		in.Reason = "no_permission"
 	case hasCapability(exe):
@@ -226,6 +228,6 @@ func GoBack(dir, exe, version string, why error, steps func() []int) bool {
 		return false
 	}
 	o.Error, o.At = why.Error(), time.Now()
-	o.write(dir, 0o600)
+	_ = o.write(dir, 0o600)
 	return true
 }

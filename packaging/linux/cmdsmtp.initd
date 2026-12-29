@@ -1,0 +1,18 @@
+#!/sbin/openrc-run
+name="CMDsmtp"
+description="CMDsmtp mail relay"
+supervisor=supervise-daemon
+command=/usr/bin/cmdsmtp
+command_args="run --data-dir /var/lib/cmdsmtp --log-file cmdsmtp.log"
+command_user=cmdsmtp:cmdsmtp
+directory=/var/lib/cmdsmtp
+capabilities="^cap_net_bind_service"
+respawn_delay=5
+respawn_max=0
+retry=TERM/90/KILL/5
+umask=077
+
+depend() {
+	need net
+	after firewall
+}

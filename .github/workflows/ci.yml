@@ -1,11 +1,12 @@
 name: CI
-# Each push to dev is tested and built on Linux, for all systems. Runs on the other systems cost
-# more of the account's minutes, so they start by hand (Actions > CI > Run workflow) and for main.
+# By hand only, to save the account's minutes: Actions > CI > Run workflow.
 on:
-  push:
-    branches: [dev, main]
-  pull_request:
   workflow_dispatch:
+    inputs:
+      systems:
+        description: Also test on macOS and FreeBSD (macOS costs ten times as much per minute in a private repository)
+        type: boolean
+        default: false
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -16,89 +17,129 @@ permissions:
 
 env:
   CGO_ENABLED: 0
+  GOPROXY: https://proxy.golang.org|direct
 
 jobs:
-  build:
+  test:
+    name: Tests
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 0
       - name: Only the maintainer's commits
-        run: .github/scripts/authors.sh "${{ github.event.pull_request.head.sha || github.sha }}"
-      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        run: .github/scripts/authors.sh "$GITHUB_SHA"
+      - uses: ./.github/actions/web
+      - name: Go, with the race detector
+        env:
+          CGO_ENABLED: 1 # only the race detector needs it
+        run: |
+          go test -race -timeout 20m -covermode=atomic -coverpkg=./... -coverprofile=coverage.out ./...
+          { echo '### Coverage'; echo '```'; go tool cover -func=coverage.out | tail -1; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: The program in a browser
+        run: |
+          go build -trimpath -ldflags "-X main.version=2000.01.01.0000" -o dist/cmdsmtp ./cmd/cmdsmtp
+          cd web && CMDSMTP=../dist/cmdsmtp npm run test:browser
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        if: failure()
+        with:
+          name: browser-tests
+          path: web/test-results/
+          retention-days: 3
+          if-no-files-found: ignore
+
+  lint:
+    name: Lint and known weaknesses
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write # the findings of gosec
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
         with:
           go-version-file: go.mod
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-      - name: Web interface
-        working-directory: web
+      - name: Tidy
         run: |
-          npm ci
-          npm test
-          npm run build
-      - name: Go
-        run: |
-          test -z "$(gofmt -l cmd internal web/embed.go)"
+          test -z "$(gofmt -l cmd internal packaging web/embed.go | tee /dev/stderr)"
           go mod tidy -diff
-          go vet ./...
-          go test ./...
-      - name: All systems
-        run: .github/scripts/build-all.sh "dev-${GITHUB_SHA::7}"
-      - name: The program in a browser
-        working-directory: web
-        env:
-          CMDSMTP: ../dist/cmdsmtp-linux-amd64
-        run: npm run test:browser
+          (cd packaging/linuxpkg && go mod tidy -diff && go vet ./...)
+          for f in packaging/*.sh packaging/linux/*.sh packaging/linux/scripts/*.sh; do sh -n "$f"; done
+      - name: golangci-lint
+        run: |
+          go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
+          "$(go env GOPATH)/bin/golangci-lint" run ./...
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+      - name: gosec (only a report)
+        run: go run github.com/securego/gosec/v2/cmd/gosec@latest -no-fail -quiet -fmt sarif -out gosec.sarif ./...
+      # GitHub shows findings under Security for public repositories only.
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        if: ${{ !github.event.repository.private }}
+        with:
+          sarif_file: gosec.sarif
+          category: gosec
+
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version-file: go.mod
+      - run: go vet ./...
+      - run: go test ./...
+
+  macos:
+    name: macOS
+    if: inputs.systems
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version-file: go.mod
+      - run: go test ./...
+
+  freebsd:
+    name: FreeBSD
+    if: inputs.systems
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version-file: go.mod
+      - name: Compile the tests here
+        run: |
+          mkdir tests
+          for p in $(go list -f '{{if .TestGoFiles}}{{.ImportPath}}{{end}}' ./internal/...); do GOOS=freebsd go test -c -o "tests/${p##*/}" "$p"; done
+      - uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915 # v1.6.1
+        with:
+          run: for t in tests/*; do echo "$t"; (cd "internal/${t##*/}" && "../../$t") || exit 1; done
+
+  packages:
+    name: Files of a release
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: ./.github/actions/web
+      - run: .github/scripts/build-all.sh
+      - name: Install and remove each package
+        run: .github/scripts/try-packages.sh
       - name: Docker image
         run: |
           docker build -t cmdsmtp .
           docker run -d --name cmdsmtp cmdsmtp
           for _ in $(seq 20); do docker exec cmdsmtp /cmdsmtp healthcheck --data-dir /data && exit 0; sleep 1; done
           docker logs cmdsmtp; exit 1
-      # Only for a run by hand: the account has little room for files. A full account doesn't fail the checks.
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
-        continue-on-error: true
-        with:
-          name: cmdsmtp
-          path: |
-            dist/
-            web/test-results/
-          retention-days: 3
 
-  systems:
-    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
-        with:
-          go-version-file: go.mod
-      - run: go test ./...
-
-  freebsd:
-    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
-        with:
-          go-version-file: go.mod
-      - name: Compile the tests here
-        run: |
-          mkdir tests
-          for p in api app backup config guard message neighbor relay rules secret service store updater; do GOOS=freebsd go test -c -o "tests/$p" "./internal/$p"; done
-      - uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915 # v1.6.1
-        with:
-          run: for t in tests/*; do echo "$t"; "./$t" || exit 1; done
+  flatpak:
+    uses: ./.github/workflows/flatpak.yml

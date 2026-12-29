@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=CMDsmtp
+GenericName=Mail relay
+Comment=Pass mail from devices and programs on through your mail service
+Exec=cmdsmtp-flatpak --open
+Icon=io.github.cerothen.CMDsmtp
+Terminal=false
+Categories=Network;
+Keywords=smtp;mail;relay;

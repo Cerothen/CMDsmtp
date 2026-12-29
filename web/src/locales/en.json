@@ -1192,7 +1192,8 @@
     "hand": {
       "development": "This is a development build without a version number. Install a released version once, and it can update itself from then on.",
       "container": "CMDsmtp runs in a container. Get the new image and make the container again with the same data volume.",
-      "package": "CMDsmtp was installed as a package. Update it the way you installed it.",
+      "flatpak": "CMDsmtp was installed as a Flatpak. Get the new .flatpak file from the release page and install it over this one.",
+      "package": "CMDsmtp was installed as a package. Run this on the computer:",
       "capability": "This program was allowed to open low ports with setcap, and a new file would lose that. Run this in the folder of the program, then setcap again, and restart CMDsmtp:",
       "no_permission": "CMDsmtp may not change its own program. Run this on the computer:"
     },

@@ -1,0 +1,47 @@
+version: "2"
+linters:
+  default: standard
+  enable: [bodyclose, misspell]
+  settings:
+    staticcheck:
+      # Only style: names, comments, shorter forms, and messages that begin with a proper name.
+      checks: [all, -ST1000, -ST1003, -ST1005, -ST1016, -ST1020, -ST1021, -ST1022, "-QF*"]
+    errcheck:
+      # Nothing useful can follow when these fail; where it can, the code looks at the error.
+      exclude-functions:
+        - (*database/sql.Rows).Close
+        - (*database/sql.Tx).Rollback
+        - (*encoding/json.Encoder).Encode
+        - (io.Closer).Close
+        - (net.Conn).Close
+        - (net/http.ResponseWriter).Write
+        - (*database/sql.Conn).ExecContext
+        - (*flag.FlagSet).Parse
+        - (*github.com/coder/websocket.Conn).CloseNow
+        - (*github.com/emersion/go-message.Entity).Walk
+        - (*github.com/emersion/go-smtp.Client).Quit
+        - (*log/slog.Level).UnmarshalText
+        - (*net/http.ResponseController).SetWriteDeadline
+        - (*net/http.Server).Serve
+        - (*encoding/csv.Writer).Write
+        - (*os/exec.Cmd).Run
+        - (github.com/kardianos/service.Logger).Error
+        - (github.com/kardianos/service.Service).Stop
+        - encoding/pem.Encode
+        - fmt.Fprint
+        - fmt.Fprintf
+        - fmt.Fprintln
+        - io.WriteString
+        - os.Chmod
+        - os.Remove
+        - os.RemoveAll
+  exclusions:
+    presets: [std-error-handling, common-false-positives]
+    rules:
+      - path: _test\.go
+        linters: [errcheck, bodyclose]
+formatters:
+  enable: [gofmt]
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

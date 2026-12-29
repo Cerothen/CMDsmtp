@@ -1,0 +1,12 @@
+# Runs the package manager, so it needs the rights of root. The service tells it nothing but a version; it fetches
+# and checks the package itself.
+[Unit]
+Description=Install an update of CMDsmtp
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/cmdsmtp update --requested --data-dir /var/lib/cmdsmtp
+TimeoutStartSec=30min
+PrivateTmp=yes
