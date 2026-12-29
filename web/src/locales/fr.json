@@ -52,7 +52,8 @@
     "copied": "Copié",
     "seconds": " s",
     "days": " jours",
-    "megabytes": " Mo"
+    "megabytes": " Mo",
+    "noteHint": "Seulement pour vous et vos collègues. Sans effet."
   },
   "confirm": {
     "alsoAffects": "Cela touche aussi",
@@ -99,7 +100,8 @@
     "language": "Langue",
     "browserLanguage": "Celle du navigateur",
     "theme": "Thème",
-    "signOut": "Se déconnecter"
+    "signOut": "Se déconnecter",
+    "languageHint": "Les alertes, les entrées du journal d’audit et les réponses des fournisseurs restent en anglais."
   },
   "warning": {
     "title": "Demande votre attention",
@@ -410,7 +412,9 @@
     "asText": "Texte simple",
     "imagesBlocked": "Les images d’Internet ne sont pas chargées. Les charger peut indiquer à l’expéditeur que quelqu’un lit ceci.",
     "loadImages": "Charger les images",
-    "noText": "Cet e-mail n’a pas de texte."
+    "noText": "Cet e-mail n’a pas de texte.",
+    "senderHint": "L’adresse que les serveurs utilisent entre eux, et qui reçoit les avis de non-remise. Le « De » que voient les gens peut être différent.",
+    "signInHint": "Comment l’appareil prouve qui il est. Les règles peuvent le demander."
   },
   "providers": {
     "new": "Nouveau fournisseur",
@@ -538,7 +542,11 @@
     "certificateHint": "Seulement pour les serveurs qui en demandent un.",
     "noCertificate": "Aucun",
     "senders": "Adresses d’expédition acceptées",
-    "sendersHint": "Facultatif. Pour un domaine entier, saisissez *@example.com. Le test des règles avertit quand un e-mail vient d’une autre adresse."
+    "sendersHint": "Facultatif. Pour un domaine entier, saisissez *@example.com. Le test des règles avertit quand un e-mail vient d’une autre adresse.",
+    "clientIdHint": "Le nom de votre application auprès du service. Il y est affiché après l’inscription de l’application.",
+    "authUrlHint": "La page où vous vous connectez. Le service la donne dans ses instructions pour OAuth, souvent sous le nom authorization endpoint.",
+    "tokenUrlHint": "L’endroit où CMDsmtp obtient et renouvelle l’autorisation. Le service l’appelle souvent token endpoint.",
+    "portHint": "Suit le chiffrement : 587 pour STARTTLS, 465 pour TLS. Ne le changez que si votre service en indique un autre."
   },
   "clients": {
     "all": "Clients",
@@ -643,7 +651,11 @@
     "proxies": "Proxys de confiance",
     "proxiesHint": "Seulement pour un répartiteur de charge qui envoie un en-tête PROXY. Depuis ces adresses, l’en-tête est exigé et nomme le véritable expéditeur.",
     "tag": "Étiquette",
-    "tagHint": "Un mot à vous que les règles peuvent demander, par exemple entrepot."
+    "tagHint": "Un mot à vous que les règles peuvent demander, par exemple entrepot.",
+    "sizeHint": "Les e-mails plus gros sont refusés. Les pièces jointes grossissent d’un tiers en chemin. Votre fournisseur a aussi une limite, souvent 25 Mo.",
+    "recipientsHint": "Un appareil qui veut écrire à plus de personnes à la fois doit envoyer plusieurs e-mails.",
+    "connectionsHint": "Combien d’appareils peuvent remettre des e-mails en même temps. Les autres sont priés de réessayer.",
+    "timeoutHint": "Combien de temps une connexion peut rester muette avant que CMDsmtp y mette fin. Les appareils lents ont besoin de plus."
   },
   "certificates": {
     "new": "Nouveau certificat",
@@ -669,7 +681,8 @@
     "pasted": "Collé",
     "fetchNow": "Réessayer maintenant",
     "namesHint": "Des noms comme mail.example.com qui mènent à cet ordinateur depuis Internet.",
-    "how": "CMDsmtp obtient un certificat gratuit de Let's Encrypt et le renouvelle à temps. Pour vérifier les noms, Let's Encrypt appelle le port 80, votre routeur doit donc transmettre ce port à cet ordinateur. En attendant le certificat, un certificat autosigné est utilisé. En enregistrant, vous acceptez les conditions de Let's Encrypt."
+    "how": "CMDsmtp obtient un certificat gratuit de Let's Encrypt et le renouvelle à temps. Pour vérifier les noms, Let's Encrypt appelle le port 80, votre routeur doit donc transmettre ce port à cet ordinateur. En attendant le certificat, un certificat autosigné est utilisé. En enregistrant, vous acceptez les conditions de Let's Encrypt.",
+    "sourceHint": "« L’obtenir » demande un certificat gratuit à Let's Encrypt et le renouvelle. « Le coller » sert pour un certificat que vous avez déjà."
   },
   "settings": {
     "relay": "Relais",
@@ -775,7 +788,8 @@
     "daysHint": "0 les garde jusqu’à ce que vous les retiriez.",
     "deleteTitle_one": "Retirer {{count}} adresse de la liste ?",
     "deleteTitle_other": "Retirer {{count}} adresses de la liste ?",
-    "deleteText": "Les nouveaux e-mails y sont de nouveau envoyés."
+    "deleteText": "Les nouveaux e-mails y sont de nouveau envoyés.",
+    "reasonHint": "Seulement pour vous, pour savoir encore plus tard pourquoi l’adresse est ici."
   },
   "rules": {
     "everyMail": "Chaque e-mail",
@@ -898,7 +912,9 @@
     },
     "deleteTitle_one": "Supprimer {{count}} règle de transformation ?",
     "deleteTitle_other": "Supprimer {{count}} règles de transformation ?",
-    "deleteText": "Les e-mails déjà dans la file d’attente gardent leurs modifications."
+    "deleteText": "Les e-mails déjà dans la file d’attente gardent leurs modifications.",
+    "headerHint": "Le nom d’un en-tête, sans les deux-points.",
+    "inHint": "La plupart des e-mails contiennent leur texte deux fois : en texte simple et en HTML. Modifiez les deux, sinon le texte diffère selon le logiciel de messagerie."
   },
   "ruleTest": {
     "title": "Tester un message",
@@ -913,7 +929,8 @@
     "captured": "Personne. Il est gardé sous Capturés.",
     "group": "{{provider}}, premier du groupe de secours {{group}}",
     "nobody": "Personne ne peut l’envoyer",
-    "refused": "{{to}} ne reçoit rien."
+    "refused": "{{to}} ne reçoit rien.",
+    "ipHint": "Compte si une règle demande l’adresse. Laissée vide, c’est l’adresse de cet ordinateur."
   },
   "edits": {
     "by": "{{kind}}, par la règle {{rule}}",
@@ -1058,7 +1075,8 @@
       "stale": "Cette connexion a pris trop de temps ou a déjà servi. Réessayez.",
       "refused": "Le service de connexion ne vous a pas laissé entrer.",
       "no_role": "Votre compte n’a pas de rôle ici. Demandez à qui gère CMDsmtp."
-    }
+    },
+    "clientHint": "Vous recevez les deux en inscrivant CMDsmtp comme application auprès du service. Saisissez-y l’adresse de retour ci-dessous."
   },
   "tokens": {
     "title": "Jetons d’API",
@@ -1085,7 +1103,8 @@
     "use": "Le programme l’envoie dans l’en-tête Authorization.",
     "deleteTitle_one": "Supprimer {{count}} jeton d’API ?",
     "deleteTitle_other": "Supprimer {{count}} jetons d’API ?",
-    "deleteText": "Les programmes qui l’utilisent perdent aussitôt leur accès."
+    "deleteText": "Les programmes qui l’utilisent perdent aussitôt leur accès.",
+    "scopesHint": "Ne cochez que ce dont le programme a besoin. Si le jeton tombe entre de mauvaises mains, il ne permet rien d’autre."
   },
   "backup": {
     "title": "Sauvegardes",
@@ -1102,7 +1121,8 @@
     "download": "Télécharger la sauvegarde",
     "restore": "Restaurer",
     "restoreHow": "Arrêtez CMDsmtp sur l’ordinateur qui doit recevoir les données, puis exécutez-y cette commande :",
-    "restoreMore": "Ce qui s’y trouvait est gardé dans un dossier à côté. Les e-mails qui attendaient dans la file sont marqués comme échoués au lieu d’être envoyés, car l’ancien CMDsmtp les a sans doute envoyés. Avec --send-queue, ils sont envoyés."
+    "restoreMore": "Ce qui s’y trouvait est gardé dans un dossier à côté. Les e-mails qui attendaient dans la file sont marqués comme échoués au lieu d’être envoyés, car l’ancien CMDsmtp les a sans doute envoyés. Avec --send-queue, ils sont envoyés.",
+    "passwordHint": "Demandé à nouveau, pour que personne d’autre ne puisse prendre une sauvegarde sur un ordinateur resté ouvert."
   },
   "updates": {
     "title": "Mises à jour",
@@ -1195,6 +1215,7 @@
     "missing": "Cet article n’existe pas.",
     "english": "Les articles sont en anglais.",
     "none": "Rien trouvé.",
-    "newTab": "Nouvel onglet"
+    "newTab": "Nouvel onglet",
+    "more": "Plus dans l’aide"
   }
 }

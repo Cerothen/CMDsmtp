@@ -31,3 +31,9 @@ it('lists every article in the contents', async () => {
   const home = await loadDoc(HOME);
   expect(allDocs.filter((d) => d !== HOME && !home.includes(`](${d})`))).toEqual([]);
 });
+it('has the articles that an (i) links to', async () => {
+  const code = Object.values(import.meta.glob('../pages/*.tsx', { query: '?raw', import: 'default', eager: true }) as Record<string, string>).join('\n');
+  const missing: string[] = [];
+  for (const [to] of code.matchAll(/(?<=['"])[a-z-]+\.md(#[a-z0-9-]+)?(?=['"])/g)) if (!(await found(to))) missing.push(to);
+  expect(missing).toEqual([]);
+});

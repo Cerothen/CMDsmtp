@@ -52,7 +52,8 @@
     "copied": "Copiato",
     "seconds": " s",
     "days": " giorni",
-    "megabytes": " MB"
+    "megabytes": " MB",
+    "noteHint": "Solo per te e i tuoi colleghi. Non ha alcun effetto."
   },
   "confirm": {
     "alsoAffects": "Questo riguarda anche",
@@ -99,7 +100,8 @@
     "language": "Lingua",
     "browserLanguage": "Quella del browser",
     "theme": "Tema",
-    "signOut": "Esci"
+    "signOut": "Esci",
+    "languageHint": "Gli avvisi, le voci del registro e le risposte dei provider restano in inglese."
   },
   "warning": {
     "title": "Richiede la tua attenzione",
@@ -410,7 +412,9 @@
     "asText": "Solo testo",
     "imagesBlocked": "Le immagini da Internet non vengono caricate. Caricarle può dire al mittente che qualcuno sta leggendo.",
     "loadImages": "Carica le immagini",
-    "noText": "Questa e-mail non ha testo."
+    "noText": "Questa e-mail non ha testo.",
+    "senderHint": "L’indirizzo che i server usano tra loro, e a cui arrivano gli avvisi di mancata consegna. Il «Da» che le persone vedono può essere un altro.",
+    "signInHint": "Come il dispositivo dimostra chi è. Le regole possono richiederlo."
   },
   "providers": {
     "new": "Nuovo provider",
@@ -538,7 +542,11 @@
     "certificateHint": "Solo per i server che ne chiedono uno.",
     "noCertificate": "Nessuno",
     "senders": "Indirizzi mittente accettati",
-    "sendersHint": "Facoltativo. Per un dominio intero, inserisci *@example.com. La prova delle regole avvisa quando un’e-mail viene da un altro indirizzo."
+    "sendersHint": "Facoltativo. Per un dominio intero, inserisci *@example.com. La prova delle regole avvisa quando un’e-mail viene da un altro indirizzo.",
+    "clientIdHint": "Il nome della tua app nel servizio. Viene mostrato lì dopo aver registrato l’app.",
+    "authUrlHint": "La pagina in cui accedi. Il servizio la indica nelle istruzioni per OAuth, spesso come authorization endpoint.",
+    "tokenUrlHint": "Dove CMDsmtp ottiene e rinnova il permesso. Il servizio lo chiama spesso token endpoint.",
+    "portHint": "Segue la cifratura: 587 per STARTTLS, 465 per TLS. Cambiala solo se il tuo servizio ne indica un’altra."
   },
   "clients": {
     "all": "Client",
@@ -643,7 +651,11 @@
     "proxies": "Proxy fidati",
     "proxiesHint": "Solo per un bilanciatore di carico che invia un’intestazione PROXY. Da questi indirizzi l’intestazione è obbligatoria e indica il vero mittente.",
     "tag": "Etichetta",
-    "tagHint": "Una parola tua che le regole possono richiedere, per esempio magazzino."
+    "tagHint": "Una parola tua che le regole possono richiedere, per esempio magazzino.",
+    "sizeHint": "Le e-mail più grandi vengono rifiutate. Gli allegati crescono di un terzo lungo il percorso. Anche il tuo provider ha un limite, spesso 25 MB.",
+    "recipientsHint": "Un dispositivo che vuole raggiungere più persone insieme deve inviare più e-mail.",
+    "connectionsHint": "Quanti dispositivi possono consegnare e-mail nello stesso momento. Agli altri viene chiesto di riprovare.",
+    "timeoutHint": "Quanto può restare muta una connessione prima che CMDsmtp la chiuda. I dispositivi lenti hanno bisogno di più tempo."
   },
   "certificates": {
     "new": "Nuovo certificato",
@@ -669,7 +681,8 @@
     "pasted": "Incollato",
     "fetchNow": "Riprova ora",
     "namesHint": "Nomi come mail.example.com che da Internet portano a questo computer.",
-    "how": "CMDsmtp ottiene un certificato gratuito da Let's Encrypt e lo rinnova in tempo. Per controllare i nomi, Let's Encrypt chiama la porta 80, quindi il tuo router deve inoltrare quella porta a questo computer. Finché il certificato non arriva, se ne usa uno autofirmato. Salvando accetti le condizioni di Let's Encrypt."
+    "how": "CMDsmtp ottiene un certificato gratuito da Let's Encrypt e lo rinnova in tempo. Per controllare i nomi, Let's Encrypt chiama la porta 80, quindi il tuo router deve inoltrare quella porta a questo computer. Finché il certificato non arriva, se ne usa uno autofirmato. Salvando accetti le condizioni di Let's Encrypt.",
+    "sourceHint": "«Ottienilo» prende un certificato gratuito da Let's Encrypt e lo rinnova. «Incollalo» è per uno che hai già."
   },
   "settings": {
     "relay": "Relay",
@@ -775,7 +788,8 @@
     "daysHint": "0 li tiene finché non li togli.",
     "deleteTitle_one": "Togliere {{count}} indirizzo dalla lista?",
     "deleteTitle_other": "Togliere {{count}} indirizzi dalla lista?",
-    "deleteText": "Le nuove e-mail vengono di nuovo inviate lì."
+    "deleteText": "Le nuove e-mail vengono di nuovo inviate lì.",
+    "reasonHint": "Solo per te, per sapere anche più tardi perché l’indirizzo è qui."
   },
   "rules": {
     "everyMail": "Ogni e-mail",
@@ -898,7 +912,9 @@
     },
     "deleteTitle_one": "Eliminare {{count}} regola di modifica?",
     "deleteTitle_other": "Eliminare {{count}} regole di modifica?",
-    "deleteText": "Le e-mail già in coda mantengono le loro modifiche."
+    "deleteText": "Le e-mail già in coda mantengono le loro modifiche.",
+    "headerHint": "Il nome di un’intestazione, senza i due punti.",
+    "inHint": "La maggior parte delle e-mail contiene il testo due volte: come testo semplice e come HTML. Modifica entrambi, altrimenti il testo cambia secondo il programma di posta."
   },
   "ruleTest": {
     "title": "Prova un messaggio",
@@ -913,7 +929,8 @@
     "captured": "Nessuno. Resta in Catturate.",
     "group": "{{provider}}, primo nel gruppo di riserva {{group}}",
     "nobody": "Nessuno può inviarla",
-    "refused": "{{to}} non riceve niente."
+    "refused": "{{to}} non riceve niente.",
+    "ipHint": "Conta se una regola chiede l’indirizzo. Se è vuoto, è l’indirizzo di questo computer."
   },
   "edits": {
     "by": "{{kind}}, con la regola {{rule}}",
@@ -1058,7 +1075,8 @@
       "stale": "Questo accesso è durato troppo o è già stato usato. Riprova.",
       "refused": "Il servizio di accesso non ti ha fatto entrare.",
       "no_role": "Il tuo account non ha un ruolo qui. Chiedi a chi gestisce CMDsmtp."
-    }
+    },
+    "clientHint": "Li ricevi entrambi registrando CMDsmtp come app nel servizio. Inserisci lì l’indirizzo di ritorno qui sotto."
   },
   "tokens": {
     "title": "Token API",
@@ -1085,7 +1103,8 @@
     "use": "Il programma lo invia nell’intestazione Authorization.",
     "deleteTitle_one": "Eliminare {{count}} token API?",
     "deleteTitle_other": "Eliminare {{count}} token API?",
-    "deleteText": "I programmi che lo usano perdono subito l’accesso."
+    "deleteText": "I programmi che lo usano perdono subito l’accesso.",
+    "scopesHint": "Seleziona solo ciò che serve al programma. Se il token finisce in mani sbagliate, non permette altro."
   },
   "backup": {
     "title": "Backup",
@@ -1102,7 +1121,8 @@
     "download": "Scarica il backup",
     "restore": "Ripristina",
     "restoreHow": "Ferma CMDsmtp sul computer che deve ricevere i dati, poi esegui lì questo comando:",
-    "restoreMore": "Ciò che c’era prima resta in una cartella accanto. Le e-mail che aspettavano in coda vengono segnate come non riuscite invece di essere inviate, perché il vecchio CMDsmtp le ha probabilmente inviate. Con --send-queue vengono inviate."
+    "restoreMore": "Ciò che c’era prima resta in una cartella accanto. Le e-mail che aspettavano in coda vengono segnate come non riuscite invece di essere inviate, perché il vecchio CMDsmtp le ha probabilmente inviate. Con --send-queue vengono inviate.",
+    "passwordHint": "Viene chiesta di nuovo, così nessun altro può prendere un backup da un computer lasciato aperto."
   },
   "updates": {
     "title": "Aggiornamenti",
@@ -1195,6 +1215,7 @@
     "missing": "Questo articolo non esiste.",
     "english": "Gli articoli sono in inglese.",
     "none": "Nessun risultato.",
-    "newTab": "Nuova scheda"
+    "newTab": "Nuova scheda",
+    "more": "Altro nell’aiuto"
   }
 }

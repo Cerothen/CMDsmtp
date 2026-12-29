@@ -91,7 +91,7 @@ function ClientForm({ row, onClose, onSaved }: ItemProps<Client>) {
           <SimpleGrid cols={{ base: 1, xs: 3 }}>{number('perMinute')}{number('perHour')}{number('perDay')}</SimpleGrid>
           <Text size="xs" c="dimmed" mt={4}>{t('clients.limitsHint')}</Text>
         </Fieldset>
-        <Textarea label={t('common.note')} autosize minRows={1} maxRows={5} maxLength={2000} value={d.note} error={error('note')} onChange={(e) => set({ note: e.currentTarget.value })} />
+        <Textarea {...info(t('common.note'), t('common.noteHint'))} autosize minRows={1} maxRows={5} maxLength={2000} value={d.note} error={error('note')} onChange={(e) => set({ note: e.currentTarget.value })} />
       </Stack>
     </EditorWindow>
   );

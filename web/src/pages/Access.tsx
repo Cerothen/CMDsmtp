@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { api, useSession, type ApiToken, type Oidc } from '../api/client';
 import { t } from '../i18n';
 import { EditorWindow, registerEditor } from '../kit/EditorStack';
-import { info } from '../kit/parts';
+import { Info, info } from '../kit/parts';
 import { useForm } from '../kit/useForm';
 import { TagsField } from '../kit/TagsField';
 import { exact } from '../lib/format';
@@ -34,7 +34,7 @@ function OidcForm({ start }: { start: Oidc }) {
               <SimpleGrid cols={{ base: 1, sm: 2 }}>
                 <TextInput {...info(t('oidc.label'), t('oidc.labelHint'))} required {...text('label')} />
                 <TextInput {...info(t('oidc.issuer'), t('oidc.issuerHint'))} required placeholder="https://login.example.com" {...text('issuer')} />
-                <TextInput label={t('oidc.clientId')} required {...text('clientId')} />
+                <TextInput {...info(t('oidc.clientId'), t('oidc.clientHint'), 'sign-in.md#single-sign-on')} required {...text('clientId')} />
                 <PasswordInput label={t('oidc.secret')} autoComplete="off" {...ORDER} description={start.secretSet ? t('channels.kept') : undefined} value={d.secret} error={error('secret')} onChange={(e) => set({ secret: e.currentTarget.value })} />
               </SimpleGrid>
               <CopyField label={t('connect.return')} hint={t('connect.returnHint')} value={start.returnAddress} />
@@ -45,7 +45,7 @@ function OidcForm({ start }: { start: Oidc }) {
               <Text size="sm" c="dimmed">{t('oidc.rolesHint')}</Text>
               {(['admins', 'operators', 'viewers'] as const).map((key) => <TagsField key={key} splitChars={[',']} label={t(`oidc.${key}`)} description={t(`oidc.${key}Hint`)} value={d[key]} error={error(key)} onChange={(v) => set({ [key]: v })} />)}
               <SimpleGrid cols={{ base: 1, sm: 2 }}>
-                <TextInput {...info(t('oidc.claim'), t('oidc.claimHint'))} required {...text('claim')} />
+                <TextInput {...info(t('oidc.claim'), t('oidc.claimHint'), 'sign-in.md#single-sign-on')} required {...text('claim')} />
                 <TextInput {...info(t('oidc.scopes'), t('oidc.scopesHint'))} required {...text('scopes')} />
               </SimpleGrid>
             </Stack>
@@ -81,7 +81,7 @@ function NewToken() {
     <EditorWindow title={t('tokens.new')} dirty={dirty} saving={save.isPending} saveLabel={t('tokens.make')} onSave={submit}>
       <Stack gap="sm">
         <TextInput label={t('common.name')} required data-autofocus maxLength={100} value={d.name} error={error('name')} onChange={(e) => set({ name: e.currentTarget.value })} />
-        <Checkbox.Group label={t('tokens.scopes')} required value={d.scopes} error={error('scopes')} onChange={(scopes) => set({ scopes })}>
+        <Checkbox.Group label={<>{t('tokens.scopes')}<Info text={t('tokens.scopesHint')} /></>} required value={d.scopes} error={error('scopes')} onChange={(scopes) => set({ scopes })}>
           <Stack gap="xs" mt="xs">{SCOPES.map((s) => <Checkbox key={s} value={s} label={t(`tokens.scope.${s}`)} />)}</Stack>
         </Checkbox.Group>
         <NumberInput label={t('tokens.days')} description={t('tokens.daysHint')} {...ORDER} min={0} max={3650} allowDecimal={false} suffix={t('common.days')} value={d.days} error={error('days')} onChange={(v) => set({ days: Number(v) })} />
@@ -111,7 +111,7 @@ export function Backups() {
             <Checkbox label={t('backup.key')} description={t('backup.keyHint')} checked={d.key} onChange={(e) => set({ key: e.currentTarget.checked })} />
             <SimpleGrid cols={{ base: 1, sm: 2 }}>
               <PasswordInput label={t('backup.passphrase')} required={d.key} autoComplete="new-password" description={t('backup.passphraseHint')} {...ORDER} value={d.passphrase} error={error('passphrase')} onChange={(e) => set({ passphrase: e.currentTarget.value })} />
-              <PasswordInput label={t('backup.password')} required autoComplete="current-password" value={d.password} error={error('password')} onChange={(e) => set({ password: e.currentTarget.value })} />
+              <PasswordInput {...info(t('backup.password'), t('backup.passwordHint'))} required autoComplete="current-password" value={d.password} error={error('password')} onChange={(e) => set({ password: e.currentTarget.value })} />
             </SimpleGrid>
             <Group justify="flex-end"><Button loading={make.isPending} disabled={!d.password} onClick={() => make.mutate()}>{t('backup.download')}</Button></Group>
           </Stack>

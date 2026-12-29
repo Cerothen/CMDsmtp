@@ -135,7 +135,7 @@ function RouteForm({ row, onClose, onSaved }: ItemProps<Route>) {
             {d.destination === 'provider' && <PickLink kind="provider" label={t('routes.provider')} required options={providers} value={d.providerId} error={error('providerId')} onChange={(providerId) => set({ providerId })} />}
             {d.destination === 'group' && <PickLink kind="group" label={t('routes.group')} required options={groups} value={d.groupId} error={error('groupId')} onChange={(groupId) => set({ groupId })} />}
           </SimpleGrid>
-          {d.destination !== 'capture' && <Select mt="sm" {...info(t('routes.uncertain'), t('routes.uncertainHint'))} allowDeselect={false} data={(['same', 'fallback', 'never'] as const).filter((x) => x !== 'fallback' || chain || d.uncertain === x).map((value) => ({ value, label: t(`routes.uncertainModes.${value}`) }))} value={d.uncertain} onChange={(v) => set({ uncertain: v as Route['uncertain'] })} />}
+          {d.destination !== 'capture' && <Select mt="sm" {...info(t('routes.uncertain'), t('routes.uncertainHint'), 'routing-rules.md#when-a-provider-goes-silent')} allowDeselect={false} data={(['same', 'fallback', 'never'] as const).filter((x) => x !== 'fallback' || chain || d.uncertain === x).map((value) => ({ value, label: t(`routes.uncertainModes.${value}`) }))} value={d.uncertain} onChange={(v) => set({ uncertain: v as Route['uncertain'] })} />}
         </Fieldset>
       </Stack>
     </EditorWindow>
@@ -164,10 +164,10 @@ function TransformForm({ row, onClose, onSaved }: ItemProps<Transform>) {
                 <Stack key={i} gap="xs" role="group" aria-label={kind}>
                   <Group justify="space-between" wrap="nowrap"><Group gap="xs"><Badge variant="light" circle>{i + 1}</Badge><Text size="sm" fw={600}>{kind}</Text></Group><ActionIcon variant="subtle" color="red" aria-label={t('order.remove', { name: kind })} onClick={() => set({ actions: d.actions.filter((_, k) => k !== i) })}><IconX size={16} /></ActionIcon></Group>
                   <SimpleGrid cols={{ base: 1, sm: 2 }}>
-                    {header && <TextInput label={t('rules.header')} required placeholder="Reply-To" value={a.header ?? ''} error={e('header')} onChange={(x) => put(i, { header: x.currentTarget.value })} />}
+                    {header && <TextInput {...info(t('rules.header'), t('transforms.headerHint'))} required placeholder="Reply-To" value={a.header ?? ''} error={e('header')} onChange={(x) => put(i, { header: x.currentTarget.value })} />}
                     {replace && <TextInput label={t('transforms.find')} required value={a.find ?? ''} error={e('find')} onChange={(x) => put(i, { find: x.currentTarget.value })} />}
                     {a.kind !== 'header_remove' && !body && <TextInput label={t(replace ? 'transforms.with' : a.kind === 'sender' || a.kind === 'bcc' ? 'transforms.address' : 'transforms.text')} required={!replace} value={a.value ?? ''} error={e('value')} onChange={(x) => put(i, { value: x.currentTarget.value })} />}
-                    {body && <Select label={t('transforms.in')} allowDeselect={false} data={['', 'text', 'html'].map((v) => ({ value: v || 'both', label: t(`transforms.parts.${v || 'both'}`) }))} value={a.in || 'both'} onChange={(v) => put(i, { in: v === 'both' ? '' : v! })} />}
+                    {body && <Select {...info(t('transforms.in'), t('transforms.inHint'))} allowDeselect={false} data={['', 'text', 'html'].map((v) => ({ value: v || 'both', label: t(`transforms.parts.${v || 'both'}`) }))} value={a.in || 'both'} onChange={(v) => put(i, { in: v === 'both' ? '' : v! })} />}
                   </SimpleGrid>
                   {body && <Textarea label={t(replace ? 'transforms.with' : 'transforms.text')} required={!replace} autosize minRows={2} maxRows={10} value={a.value ?? ''} error={e('value')} onChange={(x) => put(i, { value: x.currentTarget.value })} />}
                   {replace && <Checkbox label={t('transforms.regex')} checked={a.regex ?? false} onChange={(x) => put(i, { regex: x.currentTarget.checked })} />}

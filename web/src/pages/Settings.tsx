@@ -58,7 +58,7 @@ function Relay({ start }: { start: Settings }) {
       <Fieldset legend={t('settings.acme')}>
         <SimpleGrid cols={{ base: 1, sm: 2 }}>
           <TextInput {...info(t('settings.acmeEmail'), t('settings.acmeEmailHint'))} type="email" value={d.acmeEmail} error={error('acmeEmail')} onChange={(e) => set({ acmeEmail: e.currentTarget.value })} />
-          <TextInput {...info(t('settings.acmeBind'), t('settings.acmeBindHint'))} value={d.acmeBind} error={error('acmeBind')} onChange={(e) => set({ acmeBind: e.currentTarget.value })} />
+          <TextInput {...info(t('settings.acmeBind'), t('settings.acmeBindHint'), 'certificates.md#fetch-one-from-lets-encrypt')} value={d.acmeBind} error={error('acmeBind')} onChange={(e) => set({ acmeBind: e.currentTarget.value })} />
           <TextInput {...info(t('settings.acmeDirectory'), t('settings.acmeDirectoryHint'))} value={d.acmeDirectory} error={error('acmeDirectory')} onChange={(e) => set({ acmeDirectory: e.currentTarget.value })} />
         </SimpleGrid>
       </Fieldset>

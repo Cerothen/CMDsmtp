@@ -52,7 +52,8 @@
     "copied": "Kopiert",
     "seconds": " s",
     "days": " Tage",
-    "megabytes": " MB"
+    "megabytes": " MB",
+    "noteHint": "Nur für Sie und Ihre Kollegen. Sie bewirkt nichts."
   },
   "confirm": {
     "alsoAffects": "Das betrifft außerdem",
@@ -99,7 +100,8 @@
     "language": "Sprache",
     "browserLanguage": "Wie der Browser",
     "theme": "Design",
-    "signOut": "Abmelden"
+    "signOut": "Abmelden",
+    "languageHint": "Meldungen, Einträge im Protokoll und die Antworten der Anbieter bleiben englisch."
   },
   "warning": {
     "title": "Braucht Ihre Aufmerksamkeit",
@@ -410,7 +412,9 @@
     "asText": "Nur Text",
     "imagesBlocked": "Bilder aus dem Internet werden nicht geladen. Sonst könnte der Absender erfahren, dass jemand das liest.",
     "loadImages": "Bilder laden",
-    "noText": "Diese E-Mail hat keinen Text."
+    "noText": "Diese E-Mail hat keinen Text.",
+    "senderHint": "Die Adresse, die die Server untereinander benutzen und an die Meldungen über Fehler gehen. Das „Von“, das die Leute sehen, kann eine andere sein.",
+    "signInHint": "Womit das Gerät zeigt, wer es ist. Regeln können danach fragen."
   },
   "providers": {
     "new": "Neuer Anbieter",
@@ -538,7 +542,11 @@
     "certificateHint": "Nur für Server, die danach fragen.",
     "noCertificate": "Keines",
     "senders": "Erlaubte Absenderadressen",
-    "sendersHint": "Freiwillig. Für eine ganze Domain geben Sie *@example.com ein. Der Test der Regeln warnt, wenn eine E-Mail von einer anderen Adresse kommt."
+    "sendersHint": "Freiwillig. Für eine ganze Domain geben Sie *@example.com ein. Der Test der Regeln warnt, wenn eine E-Mail von einer anderen Adresse kommt.",
+    "clientIdHint": "Der Name Ihrer App beim Dienst. Er wird dort angezeigt, sobald Sie die App registriert haben.",
+    "authUrlHint": "Die Seite, auf der Sie sich anmelden. Der Dienst nennt sie in seiner Anleitung zu OAuth, oft als authorization endpoint.",
+    "tokenUrlHint": "Dort holt und erneuert CMDsmtp die Erlaubnis. Der Dienst nennt es oft token endpoint.",
+    "portHint": "Richtet sich nach der Verschlüsselung: 587 für STARTTLS, 465 für TLS. Ändern Sie ihn nur, wenn Ihr Dienst einen anderen nennt."
   },
   "clients": {
     "all": "Clients",
@@ -643,7 +651,11 @@
     "proxies": "Vertrauenswürdige Proxys",
     "proxiesHint": "Nur für einen Load Balancer, der einen PROXY-Header sendet. Von diesen Adressen ist der Header Pflicht und nennt den wahren Absender.",
     "tag": "Schlagwort für Regeln",
-    "tagHint": "Ein eigenes Wort, nach dem Regeln fragen können, zum Beispiel lager."
+    "tagHint": "Ein eigenes Wort, nach dem Regeln fragen können, zum Beispiel lager.",
+    "sizeHint": "Größere E-Mails werden abgelehnt. Anhänge wachsen unterwegs um ein Drittel. Auch Ihr Anbieter hat eine Grenze, oft 25 MB.",
+    "recipientsHint": "Ein Gerät, das mehr Leute auf einmal erreichen will, muss mehrere E-Mails senden.",
+    "connectionsHint": "Wie viele Geräte gleichzeitig E-Mails abgeben können. Andere werden gebeten, es noch einmal zu versuchen.",
+    "timeoutHint": "Wie lange eine Verbindung stumm bleiben darf, bevor CMDsmtp sie beendet. Langsame Geräte brauchen mehr."
   },
   "certificates": {
     "new": "Neues Zertifikat",
@@ -669,7 +681,8 @@
     "pasted": "Eingefügt",
     "fetchNow": "Jetzt noch einmal versuchen",
     "namesHint": "Namen wie mail.example.com, die aus dem Internet zu diesem Computer führen.",
-    "how": "CMDsmtp holt ein kostenloses Zertifikat von Let's Encrypt und erneuert es rechtzeitig. Zur Prüfung der Namen ruft Let's Encrypt Port 80 auf, Ihr Router muss diesen Port also an diesen Computer weiterleiten. Bis das Zertifikat da ist, gilt ein selbst signiertes. Mit dem Speichern nehmen Sie die Bedingungen von Let's Encrypt an."
+    "how": "CMDsmtp holt ein kostenloses Zertifikat von Let's Encrypt und erneuert es rechtzeitig. Zur Prüfung der Namen ruft Let's Encrypt Port 80 auf, Ihr Router muss diesen Port also an diesen Computer weiterleiten. Bis das Zertifikat da ist, gilt ein selbst signiertes. Mit dem Speichern nehmen Sie die Bedingungen von Let's Encrypt an.",
+    "sourceHint": "„Holen“ besorgt ein kostenloses Zertifikat von Let's Encrypt und erneuert es. „Einfügen“ ist für eines, das Sie schon haben."
   },
   "settings": {
     "relay": "Relay",
@@ -775,7 +788,8 @@
     "daysHint": "0 behält sie, bis Sie sie von der Liste nehmen.",
     "deleteTitle_one": "{{count}} Adresse von der Liste nehmen?",
     "deleteTitle_other": "{{count}} Adressen von der Liste nehmen?",
-    "deleteText": "Neue E-Mails werden wieder dorthin gesendet."
+    "deleteText": "Neue E-Mails werden wieder dorthin gesendet.",
+    "reasonHint": "Nur für Sie, damit Sie später noch wissen, warum die Adresse hier steht."
   },
   "rules": {
     "everyMail": "Jede E-Mail",
@@ -898,7 +912,9 @@
     },
     "deleteTitle_one": "{{count}} Änderungsregel löschen?",
     "deleteTitle_other": "{{count}} Änderungsregeln löschen?",
-    "deleteText": "E-Mails, die schon in der Warteschlange sind, behalten ihre Änderungen."
+    "deleteText": "E-Mails, die schon in der Warteschlange sind, behalten ihre Änderungen.",
+    "headerHint": "Der Name einer Kopfzeile, ohne den Doppelpunkt.",
+    "inHint": "Die meisten E-Mails enthalten ihren Text doppelt: als einfachen Text und als HTML. Ändern Sie beides, sonst sehen die Leute je nach Mailprogramm Verschiedenes."
   },
   "ruleTest": {
     "title": "Nachricht testen",
@@ -913,7 +929,8 @@
     "captured": "Niemanden. Sie bleibt unter „Abgefangen“.",
     "group": "{{provider}}, zuerst in der Ausfallgruppe {{group}}",
     "nobody": "Niemand kann sie senden",
-    "refused": "{{to}} bekommt nichts."
+    "refused": "{{to}} bekommt nichts.",
+    "ipHint": "Wichtig, wenn eine Regel nach der Adresse fragt. Leer gelassen, ist es die Adresse dieses Computers."
   },
   "edits": {
     "by": "{{kind}}, durch die Regel {{rule}}",
@@ -1058,7 +1075,8 @@
       "stale": "Diese Anmeldung dauerte zu lange oder wurde schon benutzt. Versuchen Sie es noch einmal.",
       "refused": "Der Anmeldedienst hat Sie nicht hereingelassen.",
       "no_role": "Ihr Konto hat hier keine Rolle. Fragen Sie, wer CMDsmtp betreibt."
-    }
+    },
+    "clientHint": "Beides erhalten Sie, wenn Sie CMDsmtp beim Dienst als App registrieren. Geben Sie dort die Rücksprungadresse unten ein."
   },
   "tokens": {
     "title": "API-Token",
@@ -1085,7 +1103,8 @@
     "use": "Das Programm sendet es im Header Authorization.",
     "deleteTitle_one": "{{count}} API-Token löschen?",
     "deleteTitle_other": "{{count}} API-Token löschen?",
-    "deleteText": "Programme, die es benutzen, verlieren sofort den Zugang."
+    "deleteText": "Programme, die es benutzen, verlieren sofort den Zugang.",
+    "scopesHint": "Kreuzen Sie nur an, was das Programm braucht. Gerät das Token in falsche Hände, geht damit sonst nichts."
   },
   "backup": {
     "title": "Sicherungen",
@@ -1102,7 +1121,8 @@
     "download": "Sicherung herunterladen",
     "restore": "Wiederherstellen",
     "restoreHow": "Beenden Sie CMDsmtp auf dem Computer, der die Daten bekommen soll, und führen Sie dort diesen Befehl aus:",
-    "restoreMore": "Was vorher da war, bleibt in einem Ordner daneben. E-Mails aus der Warteschlange werden als fehlgeschlagen markiert und nicht gesendet, weil das alte CMDsmtp sie wahrscheinlich schon gesendet hat. Mit --send-queue werden sie gesendet."
+    "restoreMore": "Was vorher da war, bleibt in einem Ordner daneben. E-Mails aus der Warteschlange werden als fehlgeschlagen markiert und nicht gesendet, weil das alte CMDsmtp sie wahrscheinlich schon gesendet hat. Mit --send-queue werden sie gesendet.",
+    "passwordHint": "Wird noch einmal gefragt, damit niemand sonst an einem offen gelassenen Computer eine Sicherung ziehen kann."
   },
   "updates": {
     "title": "Updates",
@@ -1195,6 +1215,7 @@
     "missing": "Diesen Artikel gibt es nicht.",
     "english": "Die Artikel sind auf Englisch.",
     "none": "Nichts gefunden.",
-    "newTab": "Neuer Tab"
+    "newTab": "Neuer Tab",
+    "more": "Mehr in der Hilfe"
   }
 }

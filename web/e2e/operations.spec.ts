@@ -132,7 +132,7 @@ test('notifications, statistics, tokens, a backup and single sign-on', async ({ 
   await guest.getByRole('link', { name: 'Sign in with Office' }).click();
   const nav = guest.getByRole('navigation');
   await expect(nav.getByRole('button', { name: 'Statistics' })).toBeVisible();
-  expect(await nav.getByRole('button').allInnerTexts()).toEqual(['Dashboard', 'Mail', 'Settings', 'Statistics']);
+  expect(await nav.getByRole('button').allInnerTexts()).toEqual(['Dashboard', 'Mail', 'Settings', 'Statistics', 'Help']);
   await expect(guest.getByText('Recent activity')).toBeHidden();
   await nav.getByRole('button', { name: 'Mail' }).click();
   await guest.getByRole('row', { name: /Two/ }).click();

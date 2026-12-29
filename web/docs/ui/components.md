@@ -26,7 +26,7 @@ CMDsmtp's data comes from the server, so some parts differ from the guide's star
 | What links to an item | `usesOf` on `ItemList`, from `app/uses.ts`; the badge alone is `UsedBy` |
 | Several typed words: addresses, networks, names | `TagsField` `<TagsField label value onChange />` |
 | Question before deleting or losing something | `useConfirm` `if (await confirm({ title, body, list?, confirmLabel, danger?, typed? }))`; `ConfirmProvider` once, around the app |
-| (i) on a field | `info` `<TextInput {...info(label, text)} />`; `Info` alone for other labels |
+| (i) on a field | `info` `<TextInput {...info(label, text, article?)} />`, with a link to an article only where there is more to say; `Info` alone for other labels |
 | Input that is checked on leaving it | `CheckedInput` `<CheckedInput rule value onChange />` |
 | Name with its colour dot | `Named`; the dot alone: `ColorDot` |
 | Share of a whole | `Bar` `<Bar parts={[{ value, color }]} full label />` |

@@ -33,7 +33,7 @@ function GroupForm({ row, onClose, onSaved }: ItemProps<FailoverGroup>) {
       <Stack gap="sm">
         <TextInput label={t('common.name')} required data-autofocus maxLength={100} value={d.name} error={error('name')} onChange={(e) => set({ name: e.currentTarget.value })} />
         <Switch label={t('groups.default')} description={t('groups.defaultHint')} checked={d.default} onChange={(e) => set({ default: e.currentTarget.checked })} />
-        <LinkList kind="provider" label={<>{t('groups.order')}<Info text={t('groups.orderHint')} /></>} add={t('groups.add')} empty={t('groups.none')} value={d.providers} error={error('providers')} onChange={(ids) => set({ providers: ids })}
+        <LinkList kind="provider" label={<>{t('groups.order')}<Info text={t('groups.orderHint')} more="failover-groups.md#when-the-next-one-sends" /></>} add={t('groups.add')} empty={t('groups.none')} value={d.providers} error={error('providers')} onChange={(ids) => set({ providers: ids })}
           options={providers.map((p) => ({ id: p.id, name: p.name, mark: p.enabled ? undefined : t('common.off') }))} />
         <SimpleGrid cols={{ base: 1, sm: 2 }}>
           <NumberInput {...info(t('groups.switchAfter'), t('groups.switchAfterHint'))} min={1} max={20} allowDecimal={false} value={d.switchAfter} error={error('switchAfter')} onChange={(v) => set({ switchAfter: Number(v) })} />

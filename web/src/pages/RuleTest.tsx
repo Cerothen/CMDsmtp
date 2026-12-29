@@ -22,11 +22,11 @@ export function RuleTest() {
       <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }}>
         <PickLink kind="client" noNew label={t('mail.client')} placeholder={t('ruleTest.none')} options={clients} value={d.clientId} onChange={(id) => set({ clientId: id ?? 0 })} />
         <PickLink kind="listener" noNew label={t('mail.listener')} placeholder={t('ruleTest.none')} options={listeners} value={d.listenerId} onChange={(id) => set({ listenerId: id ?? 0 })} />
-        <Select label={t('mail.signIn')} allowDeselect={false} data={['address', 'password', 'certificate'].map((value) => ({ value, label: t(`rules.auth.${value}`) }))} value={d.auth} onChange={(v) => set({ auth: v! })} />
-        <TextInput label={t('ruleTest.ip')} placeholder="127.0.0.1" value={d.ip} error={error('ip')} onChange={(e) => set({ ip: e.currentTarget.value })} />
+        <Select {...info(t('mail.signIn'), t('mail.signInHint'))} allowDeselect={false} data={['address', 'password', 'certificate'].map((value) => ({ value, label: t(`rules.auth.${value}`) }))} value={d.auth} onChange={(v) => set({ auth: v! })} />
+        <TextInput {...info(t('ruleTest.ip'), t('ruleTest.ipHint'))} placeholder="127.0.0.1" value={d.ip} error={error('ip')} onChange={(e) => set({ ip: e.currentTarget.value })} />
       </SimpleGrid>
       <SimpleGrid cols={{ base: 1, sm: 2 }}>
-        <TextInput label={t('mail.sender')} value={d.mailFrom} error={error('mailFrom')} onChange={(e) => set({ mailFrom: e.currentTarget.value })} />
+        <TextInput {...info(t('mail.sender'), t('mail.senderHint'))} value={d.mailFrom} error={error('mailFrom')} onChange={(e) => set({ mailFrom: e.currentTarget.value })} />
         <TagsField label={t('mail.recipients')} required value={d.to} error={error('to')} onChange={(to) => set({ to })} />
       </SimpleGrid>
       <Textarea {...info(t('ruleTest.raw'), t('ruleTest.rawHint'))} required autosize minRows={6} maxRows={18} spellCheck={false} styles={{ input: { fontFamily: 'var(--mantine-font-family-monospace)' } }} value={d.raw} error={error('raw')} onChange={(e) => set({ raw: e.currentTarget.value })} />

@@ -52,7 +52,8 @@
     "copied": "Copied",
     "seconds": " s",
     "days": " days",
-    "megabytes": " MB"
+    "megabytes": " MB",
+    "noteHint": "Only for you and your colleagues. It has no effect."
   },
   "confirm": {
     "alsoAffects": "This also affects",
@@ -99,7 +100,8 @@
     "language": "Language",
     "browserLanguage": "Same as the browser",
     "theme": "Theme",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "languageHint": "Alerts, entries of the audit log and the answers of providers stay in English."
   },
   "warning": {
     "title": "Needs your attention",
@@ -410,7 +412,9 @@
     "asText": "Plain text",
     "imagesBlocked": "Pictures from the internet aren't loaded. Loading them can tell the sender that somebody reads this.",
     "loadImages": "Load pictures",
-    "noText": "This mail has no text."
+    "noText": "This mail has no text.",
+    "senderHint": "The address that the servers use among themselves, and where a notice of failure goes. The From that people see can be another one.",
+    "signInHint": "How the device proves who it is. Rules can ask for this."
   },
   "providers": {
     "new": "New provider",
@@ -538,7 +542,11 @@
     "certificateHint": "Only for servers that ask for one.",
     "noCertificate": "None",
     "senders": "Accepted sender addresses",
-    "sendersHint": "Optional. For a whole domain, enter *@example.com. The test of rules warns when a mail comes from another address."
+    "sendersHint": "Optional. For a whole domain, enter *@example.com. The test of rules warns when a mail comes from another address.",
+    "clientIdHint": "The name of your app at the service. It is shown there after you register the app.",
+    "authUrlHint": "The page where you sign in. The service names it in its instructions for OAuth, often as authorization endpoint.",
+    "tokenUrlHint": "Where CMDsmtp gets and renews the permission. The service often calls it token endpoint.",
+    "portHint": "Follows the encryption: 587 for STARTTLS, 465 for TLS. Change it only if your service names another one."
   },
   "clients": {
     "all": "Clients",
@@ -643,7 +651,11 @@
     "proxies": "Trusted proxies",
     "proxiesHint": "Only for a load balancer that sends a PROXY header. From these addresses the header is required and names the real sender.",
     "tag": "Tag",
-    "tagHint": "A word of your own that rules can ask for, for example warehouse."
+    "tagHint": "A word of your own that rules can ask for, for example warehouse.",
+    "sizeHint": "Larger mail is refused. Attachments grow by a third on the way. Your provider has a limit too, often 25 MB.",
+    "recipientsHint": "A device that wants to reach more people at once has to send several mails.",
+    "connectionsHint": "How many devices can hand over mail at the same time. Others are asked to try again.",
+    "timeoutHint": "How long a connection may stay without a word before CMDsmtp ends it. Slow devices need more."
   },
   "certificates": {
     "new": "New certificate",
@@ -669,7 +681,8 @@
     "pasted": "Pasted",
     "fetchNow": "Try again now",
     "namesHint": "Names such as mail.example.com that lead to this computer from the internet.",
-    "how": "CMDsmtp gets a free certificate from Let's Encrypt and renews it in time. To check the names, Let's Encrypt calls port 80, so your router must pass that port on to this computer. Until the certificate arrives, a self-signed one is used. By saving, you accept the terms of Let's Encrypt."
+    "how": "CMDsmtp gets a free certificate from Let's Encrypt and renews it in time. To check the names, Let's Encrypt calls port 80, so your router must pass that port on to this computer. Until the certificate arrives, a self-signed one is used. By saving, you accept the terms of Let's Encrypt.",
+    "sourceHint": "Fetch it gets a free certificate from Let's Encrypt and renews it. Paste it is for one that you already have."
   },
   "settings": {
     "relay": "Relay",
@@ -775,7 +788,8 @@
     "daysHint": "0 keeps them until you take them off.",
     "deleteTitle_one": "Take {{count}} address off the list?",
     "deleteTitle_other": "Take {{count}} addresses off the list?",
-    "deleteText": "New mail is sent there again."
+    "deleteText": "New mail is sent there again.",
+    "reasonHint": "Only for you, so that you still know later why the address is here."
   },
   "rules": {
     "everyMail": "Every mail",
@@ -898,7 +912,9 @@
     },
     "deleteTitle_one": "Delete {{count}} transform rule?",
     "deleteTitle_other": "Delete {{count}} transform rules?",
-    "deleteText": "Mail that is in the queue already keeps its changes."
+    "deleteText": "Mail that is in the queue already keeps its changes.",
+    "headerHint": "The name of a header, without the colon.",
+    "inHint": "Most mails hold their text twice: as plain text and as HTML. Change both, or people see different texts depending on their mail program."
   },
   "ruleTest": {
     "title": "Test a message",
@@ -913,7 +929,8 @@
     "captured": "Nobody. It is kept under Captured.",
     "group": "{{provider}}, first in the failover group {{group}}",
     "nobody": "Nobody can send it",
-    "refused": "{{to}} gets nothing."
+    "refused": "{{to}} gets nothing.",
+    "ipHint": "Matters if a rule asks for the address. Left empty, it is the address of this computer."
   },
   "edits": {
     "by": "{{kind}}, by the rule {{rule}}",
@@ -1058,7 +1075,8 @@
       "stale": "This sign-in took too long or was used already. Try again.",
       "refused": "The sign-in service didn't let you in.",
       "no_role": "Your account has no role here. Ask whoever runs CMDsmtp."
-    }
+    },
+    "clientHint": "You get both when you register CMDsmtp as an app at the service. Enter the return address below there."
   },
   "tokens": {
     "title": "API tokens",
@@ -1085,7 +1103,8 @@
     "use": "The program sends it in the Authorization header.",
     "deleteTitle_one": "Delete {{count}} API token?",
     "deleteTitle_other": "Delete {{count}} API tokens?",
-    "deleteText": "Programs that use it lose their access at once."
+    "deleteText": "Programs that use it lose their access at once.",
+    "scopesHint": "Tick only what the program needs. If the token gets into wrong hands, nothing else is possible with it."
   },
   "backup": {
     "title": "Backups",
@@ -1102,7 +1121,8 @@
     "download": "Download backup",
     "restore": "Restore",
     "restoreHow": "Stop CMDsmtp on the computer that should get the data, then run this command there:",
-    "restoreMore": "What was there before is kept in a folder beside it. Mail that waited in the queue is marked as failed instead of being sent, because the old CMDsmtp has probably sent it. With --send-queue it is sent."
+    "restoreMore": "What was there before is kept in a folder beside it. Mail that waited in the queue is marked as failed instead of being sent, because the old CMDsmtp has probably sent it. With --send-queue it is sent.",
+    "passwordHint": "Asked again, so that nobody else can take a backup at a computer that you left open."
   },
   "updates": {
     "title": "Updates",
@@ -1195,6 +1215,7 @@
     "missing": "This article doesn't exist.",
     "english": "The articles are in English.",
     "none": "Nothing found.",
-    "newTab": "New tab"
+    "newTab": "New tab",
+    "more": "More in the help"
   }
 }

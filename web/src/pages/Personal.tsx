@@ -4,6 +4,7 @@ import { useSession } from '../api/client';
 import { PasswordForm } from '../app/PasswordForm';
 import { usePreferences } from '../app/preferences';
 import { ThemeChoice } from '../app/ThemeChoice';
+import { info } from '../kit/parts';
 import { LANGUAGES, t } from '../i18n';
 
 /** What people choose for themselves, whatever their role. */
@@ -14,7 +15,7 @@ export function Personal() {
     <Stack maw={780}>
       <Fieldset legend={t('account.look')}>
         <SimpleGrid cols={{ base: 1, sm: 2 }}>
-          <Select label={t('account.language')} allowDeselect={false} data={[{ value: '', label: t('account.browserLanguage') }, ...LANGUAGES.map((l) => ({ value: l.id, label: l.name }))]} value={preferences.language} onChange={(v) => choose({ language: v ?? '' })} />
+          <Select {...info(t('account.language'), t('account.languageHint'))} allowDeselect={false} data={[{ value: '', label: t('account.browserLanguage') }, ...LANGUAGES.map((l) => ({ value: l.id, label: l.name }))]} value={preferences.language} onChange={(v) => choose({ language: v ?? '' })} />
           <ThemeChoice />
         </SimpleGrid>
       </Fieldset>

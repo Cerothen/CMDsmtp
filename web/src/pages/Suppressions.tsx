@@ -3,6 +3,7 @@ import { api, type Suppression } from '../api/client';
 import { t } from '../i18n';
 import { EditorWindow, registerEditor, type EditorProps } from '../kit/EditorStack';
 import { useForm } from '../kit/useForm';
+import { info } from '../kit/parts';
 import { ItemList, Moment } from '../kit/ItemList';
 
 export function Suppressions() {
@@ -24,7 +25,7 @@ function Add({ onClose }: EditorProps) {
     <EditorWindow title={t('suppressions.new')} dirty={dirty} saving={save.isPending} onSave={submit}>
       <Stack gap="sm">
         <Textarea label={t('suppressions.addresses')} required data-autofocus autosize minRows={2} maxRows={10} description={t('suppressions.addressesHint')} value={d.text} error={error('addresses')} onChange={(e) => set({ text: e.currentTarget.value, addresses: e.currentTarget.value.split(/[\s,;]+/).filter(Boolean) })} />
-        <TextInput label={t('suppressions.reason')} maxLength={500} value={d.reason} error={error('reason')} onChange={(e) => set({ reason: e.currentTarget.value })} />
+        <TextInput {...info(t('suppressions.reason'), t('suppressions.reasonHint'))} maxLength={500} value={d.reason} error={error('reason')} onChange={(e) => set({ reason: e.currentTarget.value })} />
         <NumberInput label={t('suppressions.days')} description={t('suppressions.daysHint')} min={0} max={3650} allowDecimal={false} suffix={t('common.days')} value={d.days} error={error('days')} onChange={(v) => set({ days: Number(v) })} />
       </Stack>
     </EditorWindow>

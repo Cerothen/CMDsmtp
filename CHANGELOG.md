@@ -12,6 +12,7 @@
 
 ### IMPROVED
 
+- More fields explain themselves: the (i) beside the name says what a field does, with a link to the help where there is more to say.
 - Releases have the program itself for Windows, macOS, Linux and FreeBSD, with nothing to unpack. If you run the program from an archive of 2026.12.29.0400, download the next version once by hand; after that, updates work by themselves again. Installed packages update as before.
 
 ## v2026.12.29.0400
