@@ -9,6 +9,7 @@ import { info } from '../kit/parts';
 import { Sortable } from '../kit/Sortable';
 import { failed, useForm } from '../kit/useForm';
 import { registerItem, type ItemProps } from '../kit/ItemEditor';
+import { PickLink } from '../kit/Links';
 import { useRemove } from '../kit/useRemove';
 
 const TEXTS = ['contains', 'is', 'wildcard', 'regex'];
@@ -120,7 +121,6 @@ function RouteForm({ row, onClose, onSaved }: ItemProps<Route>) {
   const providers = useRows<Provider>('providers').data ?? [], groups = useRows<FailoverGroup>('groups').data ?? [];
   const { d, set, error, save, dirty } = useForm(pick(blankRoute, row));
   const submit = () => save.mutate(() => saveItem('routes', row, d), { onSuccess: (r) => { onSaved?.(String(r.id)); onClose(); } });
-  const options = (rows: { id: number; name: string }[]) => rows.map((x) => ({ value: String(x.id), label: x.name }));
   // Another provider only comes into play where there is one.
   const chain = d.destination === 'group' || (d.destination === 'default' && groups.some((g) => g.default));
   return (
@@ -132,8 +132,8 @@ function RouteForm({ row, onClose, onSaved }: ItemProps<Route>) {
         <Fieldset legend={t('routes.destination')}>
           <SimpleGrid cols={{ base: 1, sm: 2 }}>
             <Select label={t('routes.send')} allowDeselect={false} data={(['provider', 'group', 'default', 'capture'] as const).map((value) => ({ value, label: t(`routes.destinations.${value}`) }))} value={d.destination} error={error('destination')} onChange={(v) => set({ destination: v as Route['destination'] })} />
-            {d.destination === 'provider' && <Select label={t('routes.provider')} required data={options(providers)} value={d.providerId ? String(d.providerId) : null} error={error('providerId')} onChange={(v) => set({ providerId: Number(v) || null })} />}
-            {d.destination === 'group' && <Select label={t('routes.group')} required data={options(groups)} value={d.groupId ? String(d.groupId) : null} error={error('groupId')} onChange={(v) => set({ groupId: Number(v) || null })} />}
+            {d.destination === 'provider' && <PickLink kind="provider" label={t('routes.provider')} required options={providers} value={d.providerId} error={error('providerId')} onChange={(providerId) => set({ providerId })} />}
+            {d.destination === 'group' && <PickLink kind="group" label={t('routes.group')} required options={groups} value={d.groupId} error={error('groupId')} onChange={(groupId) => set({ groupId })} />}
           </SimpleGrid>
           {d.destination !== 'capture' && <Select mt="sm" {...info(t('routes.uncertain'), t('routes.uncertainHint'))} allowDeselect={false} data={(['same', 'fallback', 'never'] as const).filter((x) => x !== 'fallback' || chain || d.uncertain === x).map((value) => ({ value, label: t(`routes.uncertainModes.${value}`) }))} value={d.uncertain} onChange={(v) => set({ uncertain: v as Route['uncertain'] })} />}
         </Fieldset>

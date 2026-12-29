@@ -1178,5 +1178,14 @@
     "deleteTitle_one": "Supprimer {{count}} clé DKIM ?",
     "deleteTitle_other": "Supprimer {{count}} clés DKIM ?",
     "deleteText": "Les e-mails de ce domaine ne sont plus signés. La clé ne peut pas être restaurée."
+  },
+  "links": {
+    "open": "Ouvrir {{name}}",
+    "new": "Nouveau",
+    "createNew": "En créer un nouveau",
+    "find": "Rechercher",
+    "usedBy": "Utilisé par",
+    "usedByCount_one": "Utilisé par {{count}} élément",
+    "usedByCount_other": "Utilisé par {{count}} éléments"
   }
 }

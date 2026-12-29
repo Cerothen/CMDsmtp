@@ -6,6 +6,7 @@ import { Diff } from '../kit/Diff';
 import { Edits } from '../kit/Edits';
 import { info, Line } from '../kit/parts';
 import { useForm } from '../kit/useForm';
+import { PickLink } from '../kit/Links';
 import { TagsField } from '../kit/TagsField';
 
 const SAMPLE = 'From: Printer <printer@example.com>\nTo: Office <office@example.com>\nSubject: Paper is low\n\nTray 2 needs paper.\n';
@@ -15,13 +16,12 @@ export function RuleTest() {
   const listeners = useRows<Listener>('listeners').data ?? [], clients = useRows<Client>('clients').data ?? [];
   const { d, set, error, refuse } = useForm({ listenerId: 0, clientId: 0, ip: '', auth: 'address', mailFrom: 'printer@example.com', to: ['office@example.com'], raw: SAMPLE });
   const test = useMutation({ mutationFn: () => api<{ rows: TestResult[] }>('POST', '/rule-test', d).then((r) => r.rows), onError: refuse });
-  const options = (rows: { id: number; name: string }[]) => rows.map((x) => ({ value: String(x.id), label: x.name }));
   return (
     <Stack>
       <Text size="sm" c="dimmed">{t('ruleTest.how')}</Text>
       <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }}>
-        <Select label={t('mail.client')} placeholder={t('ruleTest.none')} clearable searchable data={options(clients)} value={d.clientId ? String(d.clientId) : null} onChange={(v) => set({ clientId: Number(v) })} />
-        <Select label={t('mail.listener')} placeholder={t('ruleTest.none')} clearable data={options(listeners)} value={d.listenerId ? String(d.listenerId) : null} onChange={(v) => set({ listenerId: Number(v) })} />
+        <PickLink kind="client" noNew label={t('mail.client')} placeholder={t('ruleTest.none')} options={clients} value={d.clientId} onChange={(id) => set({ clientId: id ?? 0 })} />
+        <PickLink kind="listener" noNew label={t('mail.listener')} placeholder={t('ruleTest.none')} options={listeners} value={d.listenerId} onChange={(id) => set({ listenerId: id ?? 0 })} />
         <Select label={t('mail.signIn')} allowDeselect={false} data={['address', 'password', 'certificate'].map((value) => ({ value, label: t(`rules.auth.${value}`) }))} value={d.auth} onChange={(v) => set({ auth: v! })} />
         <TextInput label={t('ruleTest.ip')} placeholder="127.0.0.1" value={d.ip} error={error('ip')} onChange={(e) => set({ ip: e.currentTarget.value })} />
       </SimpleGrid>

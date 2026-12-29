@@ -1178,5 +1178,14 @@
     "deleteTitle_one": "Eliminare {{count}} chiave DKIM?",
     "deleteTitle_other": "Eliminare {{count}} chiavi DKIM?",
     "deleteText": "Le e-mail di questo dominio non vengono più firmate. La chiave non si può ripristinare."
+  },
+  "links": {
+    "open": "Apri {{name}}",
+    "new": "Nuovo",
+    "createNew": "Creane uno nuovo",
+    "find": "Cerca",
+    "usedBy": "Usato da",
+    "usedByCount_one": "Usato da {{count}} elemento",
+    "usedByCount_other": "Usato da {{count}} elementi"
   }
 }

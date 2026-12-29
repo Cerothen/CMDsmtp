@@ -9,6 +9,8 @@ import { TagsField } from '../kit/TagsField';
 import { ItemList, nameColumn, updatedColumn } from '../kit/ItemList';
 import { registerItem, type ItemProps } from '../kit/ItemEditor';
 import { exact, when } from '../lib/format';
+import { PickLink } from '../kit/Links';
+import { useCertificateUses } from '../app/uses';
 
 const status = (l: Listener) => (l.enabled ? (l.problem ? 'listeners.down' : 'listeners.working') : 'common.off');
 
@@ -45,7 +47,7 @@ function ListenerForm({ row, onClose, onSaved }: ItemProps<Listener>) {
         <Switch label={t('providers.enabled')} checked={d.enabled} onChange={(e) => set({ enabled: e.currentTarget.checked })} />
         <SimpleGrid cols={{ base: 1, sm: 2 }}>
           <Select {...info(t('listeners.tls'), t('listeners.tlsHint'))} allowDeselect={false} data={(['none', 'starttls', 'starttls_required', 'implicit'] as const).map((value) => ({ value, label: t(`listeners.tlsModes.${value}`) }))} value={d.tlsMode} onChange={(v) => set({ tlsMode: v as Listener['tlsMode'] })} />
-          {d.tlsMode !== 'none' && <Select {...info(t('listeners.certificate'), t('listeners.certificateHint'))} allowDeselect={false} data={[{ value: '0', label: t('listeners.ownCertificate') }, ...certificates.filter((c) => !c.selfMade).map((c) => ({ value: String(c.id), label: c.name }))]} value={String(d.certificateId ?? 0)} error={error('certificateId')} onChange={(v) => set({ certificateId: Number(v) || null })} />}
+          {d.tlsMode !== 'none' && <PickLink kind="certificate" {...info(t('listeners.certificate'), t('listeners.certificateHint'))} placeholder={t('listeners.ownCertificate')} options={certificates.filter((c) => !c.selfMade)} value={d.certificateId} error={error('certificateId')} onChange={(certificateId) => set({ certificateId })} />}
         </SimpleGrid>
         {d.tlsMode === 'none' && <Alert color="orange">{t('listeners.plainWarning')}</Alert>}
         <Choice label={t('listeners.auth')} hint={t('listeners.authHint')} data={(['none', 'optional', 'required'] as const).map((value) => ({ value, label: t(`listeners.authModes.${value}`) }))} value={d.authMode} onChange={(authMode) => set({ authMode })} />
@@ -77,7 +79,7 @@ const source = (c: Certificate) => t(`certificates.${c.acmeNames ? (c.acmeProble
 
 export function Certificates() {
   return (
-    <ItemList<Certificate> kind="certificates" editor="certificate" columns={[
+    <ItemList<Certificate> kind="certificates" editor="certificate" usesOf={useCertificateUses()} columns={[
       nameColumn(),
       { key: 'names', title: t('certificates.names'), card: 'line', filter: 'text', value: (c) => [...new Set([c.subject, ...c.names])].filter(Boolean).join(', ') },
       { key: 'source', title: t('certificates.source'), card: 'line', filter: 'select', value: source, render: (c) => <Tooltip label={c.acmeProblem} disabled={!c.acmeProblem} multiline maw={300}><Badge variant="light" color={c.acmeProblem ? 'red' : c.acmeNames && !c.acmeIssued ? 'blue' : 'gray'}>{source(c)}</Badge></Tooltip> },

@@ -19,7 +19,9 @@ CMDsmtp's data comes from the server, so some parts differ from the guide's star
 | Open an editor from anywhere | `useEditor` `useEditor().open('client', id)`; `null` as id makes a new one, `replace` shows another item in the same window |
 | Holds the open editors (once, in the shell) | `EditorStack` |
 | Rows whose order matters | `Sortable` `<Sortable items onOrder />` |
-| Chosen items in order | `OrderedList` |
+| One linked item | `PickLink` `<PickLink kind="provider" label options value onChange required? noNew? />`: choose, open, make a new one. The buttons are only there for people who may use them |
+| Several linked items in order | `LinkList` `<LinkList kind="provider" label add empty options value onChange />` |
+| What links to an item | `usesOf` on `ItemList`, from `app/uses.ts`; the badge alone is `UsedBy` |
 | Several typed words: addresses, networks, names | `TagsField` `<TagsField label value onChange />` |
 | Question before deleting or losing something | `useConfirm` `if (await confirm({ title, body, list?, confirmLabel, danger?, typed? }))`; `ConfirmProvider` once, around the app |
 | (i) on a field | `info` `<TextInput {...info(label, text)} />`; `Info` alone for other labels |

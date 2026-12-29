@@ -1,17 +1,18 @@
-import { Badge, NumberInput, SimpleGrid, Stack, Switch, TextInput } from '@mantine/core';
+import { NumberInput, SimpleGrid, Stack, Switch, TextInput } from '@mantine/core';
 import { useRows, type FailoverGroup, type Provider, saveItem } from '../api/client';
 import { t } from '../i18n';
 import { EditorWindow } from '../kit/EditorStack';
-import { OrderedList } from '../kit/OrderedList';
-import { info } from '../kit/parts';
+import { useGroupUses } from '../app/uses';
+import { Info, info } from '../kit/parts';
 import { ItemList, markedNameColumn, updatedColumn } from '../kit/ItemList';
 import { registerItem, type ItemProps } from '../kit/ItemEditor';
+import { LinkList } from '../kit/Links';
 import { useForm } from '../kit/useForm';
 
 export function Groups() {
   const providers = useRows<Provider>('providers').data ?? [];
   return (
-    <ItemList<FailoverGroup> kind="groups" editor="group" columns={[
+    <ItemList<FailoverGroup> kind="groups" editor="group" usesOf={useGroupUses()} columns={[
       markedNameColumn((g) => g.default, t('groups.inUse')),
       { key: 'order', title: t('groups.order'), card: 'line', filter: 'text', value: (g) => g.providers.map((id) => providers.find((p) => p.id === id)?.name ?? '…').join(', ') },
       updatedColumn(),
@@ -32,8 +33,8 @@ function GroupForm({ row, onClose, onSaved }: ItemProps<FailoverGroup>) {
       <Stack gap="sm">
         <TextInput label={t('common.name')} required data-autofocus maxLength={100} value={d.name} error={error('name')} onChange={(e) => set({ name: e.currentTarget.value })} />
         <Switch label={t('groups.default')} description={t('groups.defaultHint')} checked={d.default} onChange={(e) => set({ default: e.currentTarget.checked })} />
-        <OrderedList label={t('groups.order')} hint={t('groups.orderHint')} add={t('groups.add')} empty={t('groups.none')} value={d.providers} error={error('providers')} onChange={(ids) => set({ providers: ids })}
-          options={providers.map((p) => ({ id: p.id, name: p.name, mark: p.enabled ? undefined : <Badge variant="light" color="gray">{t('common.off')}</Badge> }))} />
+        <LinkList kind="provider" label={<>{t('groups.order')}<Info text={t('groups.orderHint')} /></>} add={t('groups.add')} empty={t('groups.none')} value={d.providers} error={error('providers')} onChange={(ids) => set({ providers: ids })}
+          options={providers.map((p) => ({ id: p.id, name: p.name, mark: p.enabled ? undefined : t('common.off') }))} />
         <SimpleGrid cols={{ base: 1, sm: 2 }}>
           <NumberInput {...info(t('groups.switchAfter'), t('groups.switchAfterHint'))} min={1} max={20} allowDecimal={false} value={d.switchAfter} error={error('switchAfter')} onChange={(v) => set({ switchAfter: Number(v) })} />
         </SimpleGrid>

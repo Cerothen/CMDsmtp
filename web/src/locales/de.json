@@ -1178,5 +1178,14 @@
     "deleteTitle_one": "{{count}} DKIM-Schlüssel löschen?",
     "deleteTitle_other": "{{count}} DKIM-Schlüssel löschen?",
     "deleteText": "E-Mails dieser Domain werden nicht mehr signiert. Der Schlüssel lässt sich nicht wiederherstellen."
+  },
+  "links": {
+    "open": "{{name}} öffnen",
+    "new": "Neu",
+    "createNew": "Neu anlegen",
+    "find": "Suchen",
+    "usedBy": "Benutzt von",
+    "usedByCount_one": "Von {{count}} Eintrag benutzt",
+    "usedByCount_other": "Von {{count}} Einträgen benutzt"
   }
 }

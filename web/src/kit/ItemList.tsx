@@ -5,6 +5,7 @@ import { known, t } from '../i18n';
 import { exact, when } from '../lib/format';
 import { DataTable, type Column, type RowAction } from './DataTable';
 import { useEditor } from './EditorStack';
+import { UsedBy, type Use } from './Links';
 import { useRemove } from './useRemove';
 
 interface Props<T> {
@@ -16,19 +17,22 @@ interface Props<T> {
   opens?: boolean; actions?: RowAction<T>[]; bulk?: { label: string; onClick: (rows: T[]) => void }[];
   /** How the question before deleting calls an item that has no name. */
   nameOf?: (row: T) => string;
+  /** What links to an item: a column, and part of the question before deleting. */
+  usesOf?: (id: number) => Use[];
 }
 
 /** The list page of a kind of item: new, open, and delete with a question. */
-export function ItemList<T extends { id: number }>({ kind, editor: name, columns, only, opens = true, actions = [], bulk, nameOf = (r) => (r as { name?: string }).name ?? '' }: Props<T>) {
+export function ItemList<T extends { id: number }>({ kind, editor: name, columns, only, opens = true, actions = [], bulk, nameOf = (r) => (r as { name?: string }).name ?? '', usesOf }: Props<T>) {
   const { data, error } = useRows<T>(kind);
-  const editor = useEditor(), remove = useRemove(kind);
+  const editor = useEditor(), remove = useRemove(kind, usesOf);
   if (error && !data) return <Alert color="red">{error.message}</Alert>;
   const drop = (rows: T[]) => void remove(rows.map((r) => ({ id: r.id, name: nameOf(r) })));
+  const used: Column<T>[] = usesOf ? [{ key: 'used', title: t('links.usedBy'), card: 'line', value: (r) => usesOf(r.id).length, render: (r) => <UsedBy uses={usesOf(r.id)} /> }] : [];
   const empty = only?.empty ?? `${kind}.empty`;
   return (
     <Stack>
       {!only?.noNew && <Group justify="flex-end"><Button leftSection={<IconPlus size={16} />} onClick={() => editor.open(name, null)}>{t(`${kind}.new`)}</Button></Group>}
-      <DataTable<T> rows={only ? (data ?? []).filter(only.keep) : data ?? []} loading={!data} empty={known(empty) ? t(empty) : undefined} id={(r) => String(r.id)} columns={columns}
+      <DataTable<T> rows={only ? (data ?? []).filter(only.keep) : data ?? []} loading={!data} empty={known(empty) ? t(empty) : undefined} id={(r) => String(r.id)} columns={[...columns, ...used]}
         onOpen={opens ? (r) => editor.open(name, String(r.id)) : undefined} bulk={bulk} onBulkDelete={drop}
         actions={[...actions, { label: t('common.delete'), color: 'red', onClick: (r) => drop([r]) }]} />
     </Stack>

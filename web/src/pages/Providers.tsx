@@ -7,9 +7,11 @@ import { EditorWindow, registerEditor, useEditor, type EditorProps } from '../ki
 import { Info, info } from '../kit/parts';
 import { useForm } from '../kit/useForm';
 import { TagsField } from '../kit/TagsField';
+import { useProviderUses } from '../app/uses';
 import { Connect, CopyField, returnAddress } from './Connect';
 import { ItemList, markedNameColumn, updatedColumn } from '../kit/ItemList';
 import { registerItem, type ItemProps } from '../kit/ItemEditor';
+import { PickLink } from '../kit/Links';
 import { StateBadge, useMail } from './Mail';
 
 const PORTS = { starttls: 587, implicit: 465, none: 25 };
@@ -32,7 +34,7 @@ const STATUS_COLOR: Record<string, string> = { 'common.off': 'gray', 'providers.
 export function Providers() {
   const editor = useEditor();
   return (
-    <ItemList<Provider> kind="providers" editor="provider"
+    <ItemList<Provider> kind="providers" editor="provider" usesOf={useProviderUses()}
       actions={[{ label: t('providers.testMail'), onClick: (p) => editor.open('test-mail', String(p.id)), hidden: (p) => !p.enabled }]} columns={[
       markedNameColumn((p) => p.default, t('providers.default')),
       { key: 'kind', title: t('providers.kind'), card: 'line', filter: 'select', value: (p) => t(`providers.kinds.${p.kind}`) },
@@ -146,7 +148,7 @@ function ProviderForm({ row, onClose, onSaved }: ItemProps<Provider>) {
             {d.tlsMode !== 'none' && <TextInput {...info(t('providers.pin'), t('providers.pinHint'))} {...text('certSha256')} />}
             <NumberInput {...info(t('providers.perMinute'), t('providers.perHint'))} min={0} max={1_000_000} allowDecimal={false} value={d.perMinute} error={error('perMinute')} onChange={(v) => change({ perMinute: Number(v) })} />
             <NumberInput {...info(t('providers.perDay'), t('providers.perHint'))} min={0} max={10_000_000} allowDecimal={false} value={d.perDay} error={error('perDay')} onChange={(v) => change({ perDay: Number(v) })} />
-            {d.tlsMode !== 'none' && <Select {...info(t('providers.certificate'), t('providers.certificateHint'))} allowDeselect={false} data={[{ value: '0', label: t('providers.noCertificate') }, ...certificates.map((c) => ({ value: String(c.id), label: c.name }))]} value={String(d.certificateId ?? 0)} error={error('certificateId')} onChange={(v) => change({ certificateId: Number(v) || null })} />}
+            {d.tlsMode !== 'none' && <PickLink kind="certificate" {...info(t('providers.certificate'), t('providers.certificateHint'))} placeholder={t('providers.noCertificate')} options={certificates} value={d.certificateId} error={error('certificateId')} onChange={(certificateId) => change({ certificateId })} />}
           </SimpleGrid>
         </Fieldset>
       </Stack>

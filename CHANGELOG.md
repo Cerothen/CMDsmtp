@@ -6,6 +6,8 @@
 
 - The web interface speaks English, French, German and Italian. It starts in the language of the browser; choose another under Settings, Personal. Dates and numbers follow the language. Alerts, audit log entries and the answers of providers stay in English.
 - Personal settings for everybody, whatever their role: language, theme and, for the superuser, the password.
+- Linked items open where they are used: from a rule to its provider or failover group, from a group to its providers, from a listener to its certificate. *New* beside them makes one that is chosen after saving.
+- Providers, failover groups and certificates show what uses them, also in the question before deleting.
 
 ### IMPROVED
 

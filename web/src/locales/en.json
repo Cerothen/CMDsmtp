@@ -1251,5 +1251,14 @@
     "deleteTitle_one": "Delete {{count}} DKIM key?",
     "deleteTitle_other": "Delete {{count}} DKIM keys?",
     "deleteText": "Mail of this domain is no longer signed. The key can't be restored."
+  },
+  "links": {
+    "open": "Open {{name}}",
+    "new": "New",
+    "createNew": "Create a new one",
+    "find": "Search",
+    "usedBy": "Used by",
+    "usedByCount_one": "Used by {{count}} item",
+    "usedByCount_other": "Used by {{count}} items"
   }
 }

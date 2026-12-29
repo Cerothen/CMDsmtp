@@ -49,12 +49,16 @@ test('names, contrast and width of every page and window', async ({ page, browse
   await page.getByRole('navigation').getByRole('button', { name: 'Dashboard' }).click();
   await expect(page.getByText('World may send from almost anywhere')).toBeVisible();
 
-  // Two pages at once: a wide one with a dark theme, and a phone with a light one.
-  const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, storageState: await page.context().storageState() });
-  const small = await phone.newPage();
-  let theme = 'temple', language = '';
-  // The theme belongs to the person, so the phone gets its own answer about it.
-  await small.route('**/api/session', async (route) => { const r = await route.fetch(); await route.fulfill({ response: r, json: { ...(await r.json()), preferences: { theme, language } } }); });
+  // Three pages at once: a wide one with a dark theme, a phone with a light one, and a phone in German, which has the longest words.
+  const state = await page.context().storageState();
+  /** The theme and the language belong to the person, so each phone gets its own answer about them. */
+  const phone = async (preferences: { theme: string; language: string }) => {
+    const p = await (await browser.newContext({ viewport: { width: 390, height: 844 }, storageState: state })).newPage();
+    await p.route('**/api/session', async (route) => { const r = await route.fetch(); await route.fulfill({ response: r, json: { ...(await r.json()), preferences } }); });
+    return p;
+  };
+  const look = { theme: 'temple', language: '' };
+  const small = await phone(look), german = await phone({ theme: 'midnight', language: 'de' });
   const visit = async (p: Page, how: string) => {
     for (const path of PAGES) {
       await p.goto(`${BASE}/${path}`);
@@ -75,21 +79,21 @@ test('names, contrast and width of every page and window', async ({ page, browse
     await expect(p.getByRole('dialog').getByLabel('Text', { exact: true })).toHaveValue(/^v=DKIM1; k=rsa; p=/);
     await check(p, `${how} key window`);
   };
-  await Promise.all([visit(page, 'wide'), visit(small, 'phone')]);
-  for (theme of ['nightfall', 'marble', 'terracotta', 'dark', 'light', 'ember', 'graphite', 'forest', 'plum', 'paper', 'sky', 'sage', 'sand', 'rose']) {
+  const visitGerman = async () => {
+    for (const path of PAGES) {
+      await german.goto(`${BASE}/${path}`);
+      await expect(german.locator('html')).toHaveAttribute('lang', 'de');
+      await expect(german.getByRole('heading', { level: 2 }).first()).toBeVisible();
+      await expect(german.locator('.mantine-Loader-root')).toHaveCount(0);
+      await check(german, `German ${path}`);
+    }
+  };
+  await Promise.all([visit(page, 'wide'), visit(small, 'phone'), visitGerman()]);
+  for (look.theme of ['nightfall', 'marble', 'terracotta', 'dark', 'light', 'ember', 'graphite', 'forest', 'plum', 'paper', 'sky', 'sage', 'sand', 'rose']) {
     await small.goto(`${BASE}/dashboard`);
     await expect(small.getByRole('heading', { level: 2 }).first()).toBeVisible();
-    await check(small, `${theme} dashboard`);
+    await check(small, `${look.theme} dashboard`);
   }
-  // German has the longest words.
-  language = 'de';
-  for (const path of PAGES) {
-    await small.goto(`${BASE}/${path}`);
-    await expect(small.locator('html')).toHaveAttribute('lang', 'de');
-    await expect(small.getByRole('heading', { level: 2 }).first()).toBeVisible();
-    await expect(small.locator('.mantine-Loader-root')).toHaveCount(0);
-    await check(small, `German ${path}`);
-  }
-  await phone.close();
+  for (const p of [small, german]) await p.context().close();
   expect([...found]).toEqual([]);
 });
