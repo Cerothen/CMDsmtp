@@ -1,10 +1,13 @@
-import { ActionIcon, AppShell, Avatar, Breadcrumbs, Burger, Button, Drawer, Group, Menu, NavLink, ScrollArea, Stack, Tabs, Text, Title } from '@mantine/core';
+import { ActionIcon, AppShell, Avatar, Breadcrumbs, Burger, Group, Menu, NavLink, ScrollArea, Stack, Tabs, Text, Title } from '@mantine/core';
 import { useDisclosure, useDocumentTitle } from '@mantine/hooks';
-import { IconHelpCircle, IconLogout, IconUserCog } from '@tabler/icons-react';
+import { IconLogout, IconUserCog } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Outlet, useNavigate, useParams } from '@tanstack/react-router';
 import { api, setSession, useCan, useSession } from '../api/client';
-import { known, list, t } from '../i18n';
+import { t } from '../i18n';
+import { HelpLink } from '../help/help';
+import { isHelp } from '../help/HelpPage';
+import { pageHelp } from '../help/topics';
 import { Brand } from '../kit/Brand';
 import { EditorStack } from '../kit/EditorStack';
 import { failed } from '../kit/useForm';
@@ -15,7 +18,7 @@ export function Shell() {
   const [open, { toggle, close }] = useDisclosure(false);
   const nav = useNavigate();
   const at = useParams({ strict: false }) as { page?: string; tab?: string };
-  const page = pageById(at.page ?? 'dashboard');
+  const page = pageById(at.page ?? (isHelp() ? 'help' : 'dashboard'));
   const crumbs = [page?.label, page?.tabs?.find((x) => x.id === at.tab)?.label].filter((x) => !!x).map((x) => t(x!));
   useDocumentTitle([...crumbs].reverse().concat(t('app')).join(' · '));
   useLive();
@@ -71,7 +74,6 @@ function AccountMenu() {
 export function PageView() {
   const at = useParams({ strict: false }) as { page?: string; tab?: string };
   const nav = useNavigate();
-  const [help, { open, close }] = useDisclosure(false);
   const page = pageById(at.page ?? '');
   const can = useCan();
   if (!page || !shown(page, can)) return <Title order={3}>{t('common.notFound')}</Title>;
@@ -82,7 +84,7 @@ export function PageView() {
     <Stack>
       <Group justify="space-between" wrap="nowrap">
         <Title order={2}>{t(page.label)}</Title>
-        {known(`help.${page.id}`) && <Button variant="subtle" size="compact-sm" leftSection={<IconHelpCircle size={16} />} onClick={open}>{t('common.help')}</Button>}
+        <HelpLink to={pageHelp(page.id, tab?.id)} />
       </Group>
       {tab && (
         <Tabs value={tab.id} onChange={(v) => v && void nav({ to: '/$page/$tab', params: { page: page.id, tab: v } })}>
@@ -90,9 +92,6 @@ export function PageView() {
         </Tabs>
       )}
       {Body && <Body key={tab?.id} />}
-      <Drawer opened={help} onClose={close} position="right" zIndex={900} title={t(page.label)} closeButtonProps={{ 'aria-label': t('common.close') }}>
-        <Stack gap="sm">{list(`help.${page.id}`).map((x) => <Text key={x} size="sm">{x}</Text>)}</Stack>
-      </Drawer>
     </Stack>
   );
 }

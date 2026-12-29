@@ -2,6 +2,8 @@ import { ActionIcon, Anchor, Breadcrumbs, Button, Group, Modal, ScrollArea, Text
 import { useMediaQuery } from '@mantine/hooks';
 import { IconArrowLeft, IconX } from '@tabler/icons-react';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
+import { HelpLink } from '../help/help';
+import { editorHelp } from '../help/topics';
 import { t } from '../i18n';
 import { useConfirm } from './Confirm';
 
@@ -12,13 +14,14 @@ export interface EditorProps { /** null: a new item. */ id: string | null; onClo
 interface Level { kind: string; id: string | null; title: string; onSaved?: (id: string) => void }
 
 const registry = new Map<string, { c: ComponentType<EditorProps>; width: number }>();
+export const editorKinds = () => [...registry.keys()];
 /** One editor for each kind of item, registered where the kind is declared. */
 export const registerEditor = (kind: string, c: ComponentType<EditorProps>, width = WIDTH) => void registry.set(kind, { c, width });
 
 const Stack = createContext<{ open: (kind: string, id: string | null, onSaved?: (id: string) => void) => void; /** Shows another item in the top window. */ replace: (kind: string, id: string) => void }>({ open: () => {}, replace: () => {} });
 /** useEditor().open('project', id), or null for a new one. */
 export const useEditor = () => useContext(Stack);
-const LevelCtx = createContext<{ depth: number; titles: string[]; close: () => void; setTitle: (title: string) => void; setGuard: (g: (() => Promise<boolean>) | null) => void } | null>(null);
+const LevelCtx = createContext<{ kind: string; depth: number; titles: string[]; close: () => void; setTitle: (title: string) => void; setGuard: (g: (() => Promise<boolean>) | null) => void } | null>(null);
 
 export function EditorStack({ children }: { children: ReactNode }) {
   const [levels, setLevels] = useState<Level[]>([]);
@@ -74,7 +77,7 @@ export function EditorStack({ children }: { children: ReactNode }) {
               closeOnClickOutside={false} closeOnEscape={top} trapFocus={top} zIndex={300 + i * 10}
               styles={{ body: { display: 'flex', flexDirection: 'column', height: full ? '100dvh' : '80vh' } }}>
               <LevelCtx.Provider value={{
-                depth: i, titles, close: () => void tryClose(),
+                kind: l.kind, depth: i, titles, close: () => void tryClose(),
                 setTitle: (title) => setLevels((ls) => (ls[i] && ls[i].title !== title ? ls.map((x, j) => (j === i ? { ...x, title } : x)) : ls)),
                 setGuard: (g) => void (g ? guards.current.set(i, g) : guards.current.delete(i)),
               }}>
@@ -113,7 +116,10 @@ export function EditorWindow({ title, dirty, saving, readOnly, onSave, saveLabel
             <Title order={4} lineClamp={1}>{title}</Title>
           </div>
         </Group>
-        <ActionIcon variant="subtle" onClick={level.close} aria-label={t('common.close')}><IconX size={18} /></ActionIcon>
+        <Group gap={4} wrap="nowrap">
+          <HelpLink icon to={editorHelp(level.kind)} />
+          <ActionIcon variant="subtle" onClick={level.close} aria-label={t('common.close')}><IconX size={18} /></ActionIcon>
+        </Group>
       </Group>
       <ScrollArea style={{ flex: 1 }} p="md" type="auto">{children}</ScrollArea>
       <Group justify="space-between" p="sm" style={{ borderTop: line }}>

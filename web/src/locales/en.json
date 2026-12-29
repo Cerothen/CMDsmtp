@@ -215,79 +215,6 @@
       "update.started": "Update"
     }
   },
-  "help": {
-    "dashboard": [
-      "Warnings at the top need something from you. Each one says how to settle it.",
-      "Somebody new who tries to send mail appears under Waiting for your answer. Approve them if you know the address.",
-      "The numbers count mail that was finished in the last 24 hours, and everything that is in the queue now.",
-      "System shows which version runs, since when, and how much space the two databases take."
-    ],
-    "audit": [
-      "Every sign-in and every change made here or on the command line is listed, newest first. Passwords and keys are never part of an entry.",
-      "CSV saves all entries that fit the filters, not just this page."
-    ],
-    "mail": [
-      "Every mail that CMDsmtp accepted is listed, newest first. Open one to see each recipient, each attempt and what the provider answered.",
-      "The queue holds what isn't finished. After a temporary problem CMDsmtp tries again by itself, first after a minute, then with longer pauses, for two days.",
-      "No answer means that the provider got the whole mail but the connection broke before it confirmed. CMDsmtp waits 10 minutes and gives it to the same provider again, so in rare cases somebody gets a mail twice. A routing rule can forbid that, or allow the next provider of a group.",
-      "Send again covers only recipients who haven't received the mail. The arrow beside it sends with a provider of your choice.",
-      "Open a mail to read it. Scripts in it never run, links lead nowhere, and pictures from the internet load only when you ask for them. Every reading is noted in the audit log.",
-      "Changes compares the mail as it came with the mail as it goes out, including the header lines that CMDsmtp adds. Passwords and permissions in headers are hidden everywhere.",
-      "Viewers see who sent what to whom, but not the content."
-    ],
-    "providers": [
-      "A provider is the mail server that delivers for you: that of your mail service, your company or your own.",
-      "Google and Microsoft 365 sign in with OAuth. CMDsmtp renews the permission by itself. If somebody takes it back at the service, open the provider and connect again.",
-      "Test connection signs in without sending anything. Send test email goes the same way as any other mail.",
-      "If a provider refuses the sign-in, CMDsmtp pauses it for 5 minutes, so that the account isn't locked. Mail waits in the queue. Under Notifications you can choose who hears about it.",
-      "A failover group is a chain of providers. If the first can't be reached, refuses the sign-in or keeps putting mail off, the next one sends. After a provider got a mail without confirming it, no other one gets it, unless a routing rule allows that.",
-      "An address that doesn't exist is final. No other provider gets that mail.",
-      "DKIM is a signature that shows receivers that a mail really comes from your domain. Your provider usually adds it. If it doesn't, make a key on the DKIM tab, add its DNS record, check it, and turn it on. CMDsmtp signs after the transform rules.",
-      "SPF is another DNS record. It names the servers that may send for your domain, so it must include your provider; its help pages say how."
-    ],
-    "clients": [
-      "A client is a device or a program that may send mail here. It is recognized by its address, or by a user name and a password.",
-      "If several clients fit an address, the one with the smallest network counts. A sign-in counts before the address.",
-      "A device that changes its address can be recognized by its MAC address, if it is in the same network as CMDsmtp. That counts before the address.",
-      "Make a password for each device. You can then delete one without touching the others.",
-      "Capture keeps a client's mail here instead of sending it. You find it under Mail, Captured, and can still send it.",
-      "The suppression list holds addresses that get no mail. CMDsmtp adds those that a provider reports as not existing. Send again, in a mail's window, goes past the list."
-    ],
-    "listeners": [
-      "A listener is a port where CMDsmtp takes mail. The first start makes three: port 25 with STARTTLS if the device wants it, port 587 with STARTTLS required, and port 465 with TLS from the start.",
-      "Port 25 also takes mail without encryption, for old devices, but never a password. If a listener doesn't work, another program may use its port, or the system may keep ports below 1024 for administrators.",
-      "Changes work at once. A mail that is just coming in is finished first.",
-      "Behind a load balancer, enter its address under Trusted proxies. Anybody else who sends a PROXY header is cut off.",
-      "The Certificates tab has what listeners show for encryption. The self-signed one that CMDsmtp makes is enough for most devices. If a device insists on a trusted one, let CMDsmtp fetch it from Let's Encrypt, or paste your own."
-    ],
-    "settings": [
-      "The content of mail is kept for a while so that you can send it again. Larger mail and old mail is deleted by itself, once an hour. The databases don't shrink at once, but step by step.",
-      "Single sign-on lets people in with the account they already have. Admins may do everything except backups. Operators read and resend mail and manage clients and rules. Viewers see the numbers and the list of mail, but no content.",
-      "The name and password from the first start always work, also when the sign-in service doesn't.",
-      "An API token lets a program use CMDsmtp without a password. Give it only what it needs. It can't make other tokens, change the sign-in or make a backup.",
-      "Metrics are for Prometheus, at /metrics.",
-      "A backup holds the settings and, if you like, the mail. The master key belongs to it, but is included only with a passphrase. Restore it with the command cmdsmtp restore, also on another computer."
-    ],
-    "rules": [
-      "Routing rules decide who sends a mail. They are checked from the top, for each recipient, and the first one that matches counts. If none does, the mail goes the usual way.",
-      "Transform rules change a mail before it goes out. Every one that matches does its work, from the top. The mail as it came is kept beside the changed one.",
-      "A new sender address inside the mail breaks an existing DKIM signature. The provider usually signs again.",
-      "Test a message shows what would happen to a mail, without sending or storing it. It uses the same steps as real mail.",
-      "Signed and encrypted parts are never changed, because that would break them.",
-      "Rules apply to new mail. What is in the queue already keeps its way and content."
-    ],
-    "notifications": [
-      "A channel is a place where CMDsmtp tells you that something needs you. You can have several, each with its own events.",
-      "The same event about the same thing is told at most once in 30 minutes. If it happens again in between, the next message says how often.",
-      "An email goes through your own providers. If none of them works, it can't leave either, so add a second channel of another kind.",
-      "Tokens and addresses of webhooks are stored encrypted and never shown again."
-    ],
-    "statistics": [
-      "The numbers count recipients, except where it says mails or attempts. A mail to three people counts three times.",
-      "Days begin and end by the clock of your device. Today is included.",
-      "The numbers stay when the mail itself is deleted, for about 3 years."
-    ]
-  },
   "error": {
     "offline": "CMDsmtp doesn't answer. Check that it is running.",
     "internal": "Something went wrong. The log says more.",
@@ -1260,5 +1187,14 @@
     "usedBy": "Used by",
     "usedByCount_one": "Used by {{count}} item",
     "usedByCount_other": "Used by {{count}} items"
+  },
+  "guide": {
+    "contents": "Contents",
+    "search": "Search the help",
+    "onThisPage": "On this page",
+    "missing": "This article doesn't exist.",
+    "english": "The articles are in English.",
+    "none": "Nothing found.",
+    "newTab": "New tab"
   }
 }

@@ -1,5 +1,6 @@
-import { IconAntenna, IconBell, IconChartBar, IconDevices, IconHistory, IconLayoutDashboard, IconMail, IconRoute, IconSend, IconSettings } from '@tabler/icons-react';
+import { IconAntenna, IconBell, IconChartBar, IconDevices, IconHelpCircle, IconHistory, IconLayoutDashboard, IconMail, IconRoute, IconSend, IconSettings } from '@tabler/icons-react';
 import type { ComponentType } from 'react';
+import { HelpPage } from '../help/HelpPage';
 import { tk } from '../i18n';
 import { Backups, SignInSettings, Tokens } from '../pages/Access';
 import { AuditLog } from '../pages/AuditLog';
@@ -42,6 +43,7 @@ export const tree: PageGroup[] = [
     { id: 'statistics', label: tk('page.statistics'), icon: IconChartBar, perm: 'view', tabs: [{ id: 'traffic', label: tk('stats.traffic'), render: Traffic }, { id: 'providers', label: tk('page.providers'), render: ProviderStats }, { id: 'clients', label: tk('page.clients'), render: ClientStats }, { id: 'rules', label: tk('page.rules'), render: RuleStats }] },
     { id: 'audit', label: tk('page.audit'), icon: IconHistory, perm: 'admin', render: AuditLog },
   ] },
+  { id: 'end', pages: [{ id: 'help', label: tk('common.help'), icon: IconHelpCircle, render: HelpPage }] },
 ];
 /** A page whose tabs all need something else isn't there for this person. */
 export const tabsFor = (p: Page, can: (perm?: string) => boolean) => (p.tabs ?? []).filter((x) => can(x.perm));

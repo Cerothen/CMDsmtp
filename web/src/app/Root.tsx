@@ -2,6 +2,7 @@ import { Alert, Button, Center, Loader, Stack } from '@mantine/core';
 import { RouterProvider } from '@tanstack/react-router';
 import { useEffect } from 'react';
 import { useSession } from '../api/client';
+import { GuestHelp, isHelp } from '../help/HelpPage';
 import { setLanguage, t } from '../i18n';
 import { FirstPassword, SignIn } from './SignIn';
 import { RETURN_PATH, SignInReturn } from './SignInReturn';
@@ -25,7 +26,7 @@ export function Root() {
     );
   }
   if (location.pathname === RETURN_PATH) return <SignInReturn signedIn={!!data && !data.mustChangePassword} />;
-  if (data === null) return <SignIn />;
+  if (data === null) return isHelp() ? <GuestHelp /> : <SignIn />;
   if (data.mustChangePassword) return <FirstPassword />;
   return <RouterProvider router={router} />;
 }

@@ -24,9 +24,8 @@ it('has a text for every key in the code', () => {
 });
 it('has no text that nobody uses', () => expect(en.map(plain).filter((k) => !written.has(k) && !patterns.some((p) => p.test(k)))).toEqual([]));
 it.each(['fr', 'de', 'it'])('%s has the same keys and placeholders as English', (l) => {
-  const wanted = en.filter((k) => !k.startsWith('help.'));
-  expect([...all[l].keys()].sort()).toEqual([...wanted].sort());
-  expect(wanted.filter((k) => holes(all[l].get(k)) !== holes(all.en.get(k)))).toEqual([]);
+  expect([...all[l].keys()].sort()).toEqual([...en].sort());
+  expect(en.filter((k) => holes(all[l].get(k)) !== holes(all.en.get(k)))).toEqual([]);
 });
 it('changes texts, dates and numbers together', async () => {
   const kept = new Map<string, string>();

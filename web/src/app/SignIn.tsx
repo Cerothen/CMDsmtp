@@ -1,9 +1,10 @@
-import { Alert, Anchor, Button, Card, Center, Divider, PasswordInput, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Alert, Anchor, Button, Card, Center, Divider, Group, PasswordInput, Stack, Text, TextInput, Title } from '@mantine/core';
 import { useDocumentTitle } from '@mantine/hooks';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { api, ApiError, setSession, type Session } from '../api/client';
 import { known, t } from '../i18n';
+import { HelpLink } from '../help/help';
 import { Brand } from '../kit/Brand';
 import { PasswordForm } from './PasswordForm';
 
@@ -12,7 +13,7 @@ function Entry({ title, children }: { title: string; children: ReactNode }) {
   return (
     <Center mih="100dvh" p="md" bg="var(--app-page)">
       <Card withBorder shadow="md" padding="xl" w="100%" maw={400}>
-        <Stack><Brand /><Title order={2}>{title}</Title>{children}</Stack>
+        <Stack><Group justify="space-between" wrap="nowrap"><Brand /><HelpLink icon to="sign-in.md#sign-in" /></Group><Title order={2}>{title}</Title>{children}</Stack>
       </Card>
     </Center>
   );

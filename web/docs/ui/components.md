@@ -18,6 +18,8 @@ CMDsmtp's data comes from the server, so some parts differ from the guide's star
 | Make an editor known to all others | `registerEditor` `registerEditor('client', ClientEditor)`; `WIDE` as third argument for large windows |
 | Open an editor from anywhere | `useEditor` `useEditor().open('client', id)`; `null` as id makes a new one, `replace` shows another item in the same window |
 | Holds the open editors (once, in the shell) | `EditorStack` |
+| The names of all editors, for tests | `editorKinds` |
+| **?** that slides out an article | `HelpLink` in `src/help`; pages and editors have it by themselves, from `src/help/topics.ts` |
 | Rows whose order matters | `Sortable` `<Sortable items onOrder />` |
 | One linked item | `PickLink` `<PickLink kind="provider" label options value onChange required? noNew? />`: choose, open, make a new one. The buttons are only there for people who may use them |
 | Several linked items in order | `LinkList` `<LinkList kind="provider" label add empty options value onChange />` |

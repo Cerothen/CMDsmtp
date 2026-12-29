@@ -1187,5 +1187,14 @@
     "usedBy": "Benutzt von",
     "usedByCount_one": "Von {{count}} Eintrag benutzt",
     "usedByCount_other": "Von {{count}} Einträgen benutzt"
+  },
+  "guide": {
+    "contents": "Inhalt",
+    "search": "Hilfe durchsuchen",
+    "onThisPage": "Auf dieser Seite",
+    "missing": "Diesen Artikel gibt es nicht.",
+    "english": "Die Artikel sind auf Englisch.",
+    "none": "Nichts gefunden.",
+    "newTab": "Neuer Tab"
   }
 }

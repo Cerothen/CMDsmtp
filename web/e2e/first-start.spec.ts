@@ -72,7 +72,7 @@ test('audit log, help, theme and phone', async ({ page }) => {
   await expect(page.getByText('Nothing here yet.')).toBeVisible();
   await page.getByLabel('Search').fill('');
   await expect(page.getByRole('cell', { name: 'Changed the password' })).toBeVisible();
-  await page.getByRole('button', { name: 'Help' }).click();
+  await page.getByRole('main').getByRole('link', { name: 'Help' }).click();
   await expect(page.getByRole('dialog')).toContainText('Every sign-in');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toBeHidden();

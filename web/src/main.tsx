@@ -12,6 +12,7 @@ import { Root } from './app/Root';
 import { ThemeCtx } from './app/theme';
 import { ABOVE_WINDOWS, applyThemeVars, mantineTheme, themeById } from './app/themes';
 import { rememberedLanguage, setLanguage, useLanguage } from './i18n';
+import { HelpProvider } from './help/help';
 import { ConfirmProvider } from './kit/Confirm';
 
 const queries = new QueryClient({ defaultOptions: { queries: { staleTime: 10_000, retry: (n, e) => n < 2 && (e as { status?: number }).status === 0 } } });
@@ -27,7 +28,7 @@ function App() {
   return (
     <MantineProvider theme={theme} forceColorScheme={th.scheme}>
       <Notifications position="top-right" zIndex={ABOVE_WINDOWS + 100} />
-      <ThemeCtx.Provider value={ctx}><ConfirmProvider key={useLanguage()}><Root /></ConfirmProvider></ThemeCtx.Provider>
+      <ThemeCtx.Provider value={ctx}><ConfirmProvider key={useLanguage()}><HelpProvider><Root /></HelpProvider></ConfirmProvider></ThemeCtx.Provider>
     </MantineProvider>
   );
 }
