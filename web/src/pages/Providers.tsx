@@ -140,16 +140,20 @@ function ProviderForm({ row, onClose, onSaved }: ItemProps<Provider>) {
                 onChange={(v) => { const tlsMode = v as Provider['tlsMode']; change({ tlsMode, ...(d.port === PORTS[d.tlsMode] && { port: PORTS[tlsMode] }) }); }} /></div>
             </Input.Wrapper></Option>
             {d.tlsMode === 'none' && d.auth === 'password' && <Alert color="orange">{t('providers.plainWarning')}</Alert>}
+            {d.tlsMode !== 'none' && (
+              <SimpleGrid cols={{ base: 1, sm: 2 }}>
+                <Option id="providers.certificate"><PickLink kind="certificate" {...info(t('providers.certificate'), t('providers.certificateHint'), 'certificates.md#for-a-provider')} placeholder={t('providers.noCertificate')} options={certificates} value={d.certificateId} error={error('certificateId')} onChange={(certificateId) => change({ certificateId })} /></Option>
+                <Option id="providers.pin"><TextInput {...info(t('providers.pin'), t('providers.pinHint'))} {...text('certSha256')} /></Option>
+              </SimpleGrid>
+            )}
           </Stack>
         </Fieldset>
         <Option id="providers.senders"><TagsField label={t('providers.senders')} description={t('providers.sendersHint')} value={d.senders.split(' ').filter(Boolean)} error={error('senders')} onChange={(v) => change({ senders: v.join(' ') })} /></Option>
         <Fieldset legend={t('providers.limits')}>
           <SimpleGrid cols={{ base: 1, sm: 2 }}>
             <Option id="providers.connections"><NumberInput {...info(t('providers.connections'), t('providers.connectionsHint'))} min={1} max={50} allowDecimal={false} value={d.maxConnections} error={error('maxConnections')} onChange={(v) => change({ maxConnections: Number(v) })} /></Option>
-            {d.tlsMode !== 'none' && <Option id="providers.pin"><TextInput {...info(t('providers.pin'), t('providers.pinHint'))} {...text('certSha256')} /></Option>}
             <Option id="providers.perMinute"><NumberInput {...info(t('providers.perMinute'), t('providers.perHint'))} min={0} max={1_000_000} allowDecimal={false} value={d.perMinute} error={error('perMinute')} onChange={(v) => change({ perMinute: Number(v) })} /></Option>
             <Option id="providers.perDay"><NumberInput {...info(t('providers.perDay'), t('providers.perHint'))} min={0} max={10_000_000} allowDecimal={false} value={d.perDay} error={error('perDay')} onChange={(v) => change({ perDay: Number(v) })} /></Option>
-            {d.tlsMode !== 'none' && <Option id="providers.certificate"><PickLink kind="certificate" {...info(t('providers.certificate'), t('providers.certificateHint'), 'certificates.md#for-a-provider')} placeholder={t('providers.noCertificate')} options={certificates} value={d.certificateId} error={error('certificateId')} onChange={(certificateId) => change({ certificateId })} /></Option>}
           </SimpleGrid>
         </Fieldset>
       </Stack>

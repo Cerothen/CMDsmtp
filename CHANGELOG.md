@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### IMPROVED
+
+- The client certificate and the certificate fingerprint of a provider stand under Server, below the encryption, and no longer under Limits.
+
 ## v2026.12.30.0424
 
 ### NEW
