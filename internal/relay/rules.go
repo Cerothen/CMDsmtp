@@ -97,13 +97,17 @@ func (r *Relay) prepare(st *state, original []byte, env rules.Envelope, hop mess
 				}
 			}
 		}
-		if len(x.Edits)+len(x.Notes) > 0 {
-			b, _ := json.Marshal(record{x.Edits, x.Notes})
-			w.Edits = string(b)
-		}
 		content := x.Content
 		if content == nil {
 			content = original
+		}
+		if p := st.first(w.Way); w.State != store.Captured && p != nil && rewrites(p, headerFrom(content)) && slices.ContainsFunc(x.Edits, func(e rules.Edit) bool { return strings.EqualFold(e.Header, "From") && !e.Same }) {
+			x.Notes = append(x.Notes, "google_from")
+			w.parcel.Notes = x.Notes
+		}
+		if len(x.Edits)+len(x.Notes) > 0 {
+			b, _ := json.Marshal(record{x.Edits, x.Notes})
+			w.Edits = string(b)
 		}
 		var err error
 		if w.Signature, err = st.signature(content, p.added); err != nil {
@@ -126,6 +130,28 @@ func (s *state) sendable(w store.Way) bool {
 	return s.provider(0) != nil
 }
 
+// first is the provider that gets the first try, or nil.
+func (s *state) first(w store.Way) *store.Provider {
+	if g := s.group(w.Group); g != nil && w.Group != 0 {
+		for _, id := range g.Providers {
+			if p := s.provider(id); p != nil {
+				return p
+			}
+		}
+		return nil
+	}
+	if p := s.provider(w.Provider); p != nil {
+		return p
+	}
+	return s.provider(0)
+}
+
+// rewrites says whether Gmail may replace the From address with the one of the account. It does so unless the
+// address is set up there; then it can be listed as accepted here.
+func rewrites(p *store.Provider, from string) bool {
+	return strings.EqualFold(p.Host, "smtp.gmail.com") && from != "" && !strings.EqualFold(from, p.Username) && (p.Senders == "" || !accepts(p.Senders, from))
+}
+
 // Sample is a mail that somebody tries the rules with.
 type Sample struct {
 	Listener, Client int64
@@ -145,7 +171,8 @@ type Outcome struct {
 	MailFrom string            `json:"mailFrom"`
 	Refused  map[string]string `json:"refused"`
 	Edits    []rules.Edit      `json:"edits"`
-	// Notes are codes; besides those of the rules: "no_provider" and "sender", if the provider may not accept it.
+	// Notes are codes; besides those of the rules: "no_provider", "sender", if the provider may not
+	// accept it, and "google_from", if Gmail may put the address of the account in its place.
 	Notes []string `json:"notes"`
 	Bytes []byte   `json:"-"`
 }
@@ -173,24 +200,19 @@ func (r *Relay) Try(x Sample) ([]Outcome, error) {
 		}
 		o := Outcome{To: w.To, Route: w.Route, State: w.State, MailFrom: w.MailFrom, Refused: w.Refused, Edits: w.parcel.Edits, Notes: slices.Clone(w.parcel.Notes), Bytes: message.Outgoing(content, w.Signature+p.added)}
 		if w.State != store.Captured {
-			first := st.provider(w.Provider)
-			if first == nil {
-				first = st.provider(0)
-			}
 			if g := st.group(w.Group); g != nil && w.Group != 0 {
 				o.Group = g.Name
-				first = nil
-				for _, id := range g.Providers {
-					if first = st.provider(id); first != nil {
-						break
-					}
-				}
 			}
+			first, from := st.first(w.Way), headerFrom(content)
 			if first == nil {
 				o.Notes = append(o.Notes, "no_provider")
 			} else {
 				o.Provider = first.Name
-				if !accepts(first.Senders, headerFrom(content)) {
+				switch {
+				case slices.Contains(o.Notes, "google_from"):
+				case rewrites(first, from):
+					o.Notes = append(o.Notes, "google_from")
+				case !accepts(first.Senders, from):
 					o.Notes = append(o.Notes, "sender")
 				}
 			}

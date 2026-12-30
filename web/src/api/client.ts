@@ -14,19 +14,21 @@ export interface Client { id: number; name: string; state: 'pending' | 'approved
 export type MailState = 'held' | 'queued' | 'sending' | 'deferred' | 'sent' | 'failed' | 'dead-letter' | 'captured';
 export interface FailoverGroup { id: number; name: string; default: boolean; providers: number[]; switchAfter: number; onPolicy: boolean; updatedAt: number; version: number }
 export interface Suppression { id: number; address: string; reason: string; source: 'auto' | 'manual'; createdAt: number; expiresAt: number | null }
-export interface Mail { id: number; receivedAt: number; listenerName: string; clientName: string; clientIp: string; auth: string; helo: string; mailFrom: string; headerFrom: string; subject: string; messageId: string; size: number; state: MailState; recipients: string; provider: string; reply: string; nextAt: number }
+export interface Mail { id: number; receivedAt: number; listenerName: string; clientId: number; clientName: string; clientIp: string; auth: string; helo: string; mailFrom: string; headerFrom: string; subject: string; messageId: string; size: number; state: MailState; recipients: string; provider: string; reply: string; nextAt: number }
 export interface Delivery { id: number; state: MailState; provider: string; reply: string; nextAt: number; route: string; mailFrom: string; changed: boolean; edits: { edits: Edit[] | null; notes: string[] | null } | null }
 export interface MailDetail extends Mail { deliveries: Delivery[]; to: { address: string; state: 'open' | 'sent' | 'failed'; reply: string; delivery: number }[]; attempts: { at: number; durationMs: number; provider: string; outcome: string; reply: string; tls: string; delivery: number }[]; hasBody: boolean }
 /** Lines that stayed (''), went ('-') or came ('+'). */
 export interface Change { op: '' | '-' | '+'; lines: string[]; skipped?: number }
-export interface Content { html: string; text: string; cut: boolean; files: { name: string; type: string; size: number }[]; inline: Record<string, string>; changes: Change[]; original: string; originalCut: boolean; sent: string; sentCut: boolean }
+/** A mail taken apart for looking at it. */
+export interface MailView { from: string; to: string; replyTo: string; subject: string; html: string; text: string; cut: boolean; files: { name: string; type: string; size: number }[]; inline: Record<string, string> }
+export interface Content extends MailView { changes: Change[]; original: string; originalCut: boolean; sent: string; sentCut: boolean }
 export interface Condition { field: string; header?: string; op: string; value: string; not?: boolean }
 export interface Conditions { any: boolean; list: Condition[] }
 export interface Action { kind: string; header?: string; find?: string; regex?: boolean; value?: string; in?: string }
-export interface Edit { rule: string; kind: string; header?: string; before?: string; after?: string }
+export interface Edit { rule: string; kind: string; header?: string; before?: string; after?: string; /** The rule matched, but there was nothing to change. */ same?: boolean }
 export interface Route { id: number; name: string; enabled: boolean; conditions: Conditions; destination: 'default' | 'provider' | 'group' | 'capture'; providerId: number | null; groupId: number | null; uncertain: 'same' | 'fallback' | 'never'; updatedAt: number; version: number }
 export interface Transform { id: number; name: string; enabled: boolean; conditions: Conditions; actions: Action[]; updatedAt: number; version: number }
-export interface TestResult { to: string[]; route: string; state: MailState; provider: string; group: string; mailFrom: string; refused: Record<string, string>; edits: Edit[] | null; notes: string[] | null; raw: string; cut: boolean; changes: Change[] }
+export interface TestResult { to: string[]; route: string; state: MailState; provider: string; group: string; mailFrom: string; refused: Record<string, string>; edits: Edit[] | null; notes: string[] | null; raw: string; cut: boolean; changes: Change[]; view: MailView }
 export interface Settings { hostname: string; autoApprove: boolean; bodyDays: number; logDays: number; maxBodyMb: number; autoSuppress: boolean; suppressDays: number; failedPerHour: number; metrics: boolean; metricsNetworks: string[]; acmeDirectory: string; acmeEmail: string; acmeBind: string }
 export interface Release { version: string; url: string; notes: string; preview: boolean; published: string }
 export interface UpdateData {

@@ -400,8 +400,6 @@
     },
     "contentGone": "Der Inhalt wurde nach der Zeit aus den Einstellungen gelöscht.",
     "byRoute": "Empfänger durch die Regel {{name}}",
-    "newSender": "Absender geändert in",
-    "changedByRules": "Regeln haben den Inhalt geändert. Unter „Änderungen“ steht, wie.",
     "noFiles": "Keine Anhänge.",
     "download": "Herunterladen",
     "downloadNamed": "{{name}} herunterladen",
@@ -903,25 +901,58 @@
     "regex": "„Suchen“ ist ein regulärer Ausdruck, und $1 steht für seine erste Gruppe",
     "kinds": {
       "subject_prefix": "Vor den Betreff setzen",
-      "subject_replace": "Im Betreff ersetzen",
+      "subject_append": "An den Betreff anhängen",
+      "subject_set": "Den ganzen Betreff ersetzen",
+      "subject_replace": "Im Betreff suchen und ersetzen",
+      "body_prepend": "Vor den Text setzen",
       "body_append": "An den Text anhängen",
-      "body_replace": "Im Text ersetzen",
+      "body_set": "Den ganzen Text ersetzen",
+      "body_replace": "Im Text suchen und ersetzen",
+      "sender": "Absenderadresse ersetzen",
+      "sender_name": "Absendernamen ersetzen",
+      "envelope": "Nur die Rücksendeadresse ersetzen",
+      "reply_to": "Antwortadresse setzen",
+      "bcc": "Kopie senden an",
       "header_set": "Kopfzeile setzen",
       "header_add": "Kopfzeile hinzufügen",
-      "header_replace": "In Kopfzeile ersetzen",
-      "header_remove": "Kopfzeile entfernen",
-      "sender": "Absenderadresse ändern",
-      "bcc": "Kopie senden an"
+      "header_replace": "In Kopfzeile suchen und ersetzen",
+      "header_remove": "Kopfzeile entfernen"
     },
     "deleteTitle_one": "{{count}} Änderungsregel löschen?",
     "deleteTitle_other": "{{count}} Änderungsregeln löschen?",
     "deleteText": "E-Mails, die schon in der Warteschlange sind, behalten ihre Änderungen.",
     "headerHint": "Der Name einer Kopfzeile, ohne den Doppelpunkt.",
-    "inHint": "Die meisten E-Mails enthalten ihren Text doppelt: als einfachen Text und als HTML. Ändern Sie beides, sonst sehen die Leute je nach Mailprogramm Verschiedenes."
+    "inHint": "Die meisten E-Mails enthalten ihren Text doppelt: als einfachen Text und als HTML. Ändern Sie beides, sonst sehen die Leute je nach Mailprogramm Verschiedenes.",
+    "hints": {
+      "subject_prefix": "Setzt diesen Text vor den Betreff, wenn er dort noch nicht steht. Schließen Sie ihn mit einem Leerzeichen ab.",
+      "subject_append": "Setzt diesen Text hinter den Betreff, wenn er dort noch nicht steht. Beginnen Sie ihn mit einem Leerzeichen.",
+      "subject_set": "Die E-Mail bekommt diesen Betreff, egal welchen sie hatte.",
+      "subject_replace": "Ersetzt jede Stelle, an der der Text vorkommt. Der übrige Betreff bleibt.",
+      "body_prepend": "Setzt einen Absatz über die Nachricht.",
+      "body_append": "Setzt einen Absatz unter die Nachricht, zum Beispiel eine Fußzeile.",
+      "body_set": "Verwirft die Nachricht und sendet stattdessen diesen Text. Anhänge bleiben.",
+      "body_replace": "Ersetzt jede Stelle, an der der Text vorkommt. Die übrige Nachricht bleibt.",
+      "sender": "Ändert die Von-Adresse, die die Leute sehen, und die Adresse für Meldungen über Fehler. Der Name bleibt. Gmail setzt vielleicht wieder die Adresse seines Kontos ein.",
+      "sender_name": "Ändert den Namen neben der Von-Adresse. Die Adresse bleibt.",
+      "envelope": "Ändert nur die Adresse, die Server benutzen und an die Meldungen über Fehler gehen. Die Leute sehen weiter das alte „Von“.",
+      "reply_to": "Antworten gehen an diese Adresse statt an den Absender.",
+      "bcc": "Ein weiterer Empfänger, den die anderen nicht sehen.",
+      "header_set": "Danach hat die E-Mail diese Kopfzeile genau einmal, mit diesem Wert.",
+      "header_add": "Fügt die Kopfzeile hinzu, auch wenn es schon eine mit diesem Namen gibt.",
+      "header_replace": "Ersetzt jede Stelle, an der der Text in dieser Kopfzeile vorkommt.",
+      "header_remove": "Entfernt alle Kopfzeilen mit diesem Namen."
+    },
+    "groups": {
+      "subject": "Betreff",
+      "body": "Text der Nachricht",
+      "people": "Absender und Empfänger",
+      "header": "Andere Kopfzeilen"
+    },
+    "name": "Name"
   },
   "ruleTest": {
-    "title": "Nachricht testen",
-    "how": "Zeigt, was die Regeln aus einer E-Mail machen. Nichts wird gesendet oder gespeichert.",
+    "title": "Testen und Vorschau",
+    "how": "Zeigt, wie eine E-Mail nach den jetzigen Regeln aussieht, mit einer früheren oder einer eigenen. Nichts wird gesendet oder gespeichert.",
     "none": "Ein anderer",
     "ip": "Adresse des Clients",
     "raw": "Nachricht",
@@ -933,19 +964,34 @@
     "group": "{{provider}}, zuerst in der Ausfallgruppe {{group}}",
     "nobody": "Niemand kann sie senden",
     "refused": "{{to}} bekommt nichts.",
-    "ipHint": "Wichtig, wenn eine Regel nach der Adresse fragt. Leer gelassen, ist es die Adresse dieses Computers."
+    "ipHint": "Wichtig, wenn eine Regel nach der Adresse fragt. Leer gelassen, ist es die Adresse dieses Computers.",
+    "mail": "Eine frühere E-Mail verwenden",
+    "mailHint": "Nur E-Mails, deren Inhalt noch da ist. Die Regeln sehen sie so, wie sie ankam. Jeder Test damit steht im Protokoll.",
+    "mailFind": "Nach Betreff, Adresse oder Client suchen",
+    "noMail": "Keine E-Mail gefunden",
+    "withMail": "Die jetzigen Regeln mit dieser E-Mail testen",
+    "views": {
+      "after": "Nach den Regeln",
+      "before": "Vorher",
+      "changes": "Quelltext, verglichen"
+    }
   },
   "edits": {
     "by": "{{kind}}, durch die Regel {{rule}}",
     "before": "Vorher: {{text}}",
-    "after": "Nachher: {{text}}"
+    "after": "Nachher: {{text}}",
+    "title": "Angewendete Änderungen",
+    "none": "Keine Änderungsregel passte auf diese E-Mail.",
+    "own": "Test-E-Mails und Benachrichtigungen von CMDsmtp gehen nicht durch die Regeln.",
+    "same": "Die Regel passte, aber es gab nichts zu ändern."
   },
   "notes": {
     "sealed": "Ein signierter oder verschlüsselter Teil wurde nicht geändert, weil ihn das beschädigen würde.",
     "too_long": "Der Text war zu lang zum Ändern.",
     "dkim": "Die Änderung macht die DKIM-Signatur ungültig, mit der die E-Mail kam.",
     "no_provider": "Kein eingeschalteter Anbieter kann das senden. Eine echte E-Mail wie diese würde abgelehnt.",
-    "sender": "Dieser Anbieter lehnt die E-Mail vielleicht ab, weil ihre Von-Adresse nicht zu den erlaubten Absenderadressen gehört."
+    "sender": "Dieser Anbieter lehnt die E-Mail vielleicht ab, weil ihre Von-Adresse nicht zu den erlaubten Absenderadressen gehört.",
+    "google_from": "Gmail ersetzt diese Von-Adresse vielleicht durch die seines Kontos. Damit sie bleibt, fügen Sie sie in Gmail unter Einstellungen, Konten, „Senden als“ hinzu. Tragen Sie sie dann hier beim Anbieter unter den erlaubten Absenderadressen ein, und dieser Hinweis verschwindet."
   },
   "diff": {
     "skipped_one": "{{count}} gleiche Zeile",

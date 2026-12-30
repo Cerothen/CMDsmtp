@@ -6,6 +6,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/hex"
+	"encoding/json"
 	"encoding/pem"
 	"errors"
 	"fmt"
@@ -22,6 +23,7 @@ import (
 	"github.com/Cerothen/CMDsmtp/internal/config"
 	"github.com/Cerothen/CMDsmtp/internal/message"
 	"github.com/Cerothen/CMDsmtp/internal/relay"
+	"github.com/Cerothen/CMDsmtp/internal/rules"
 	"github.com/Cerothen/CMDsmtp/internal/secret"
 	"github.com/Cerothen/CMDsmtp/internal/store"
 )
@@ -930,7 +932,28 @@ func (s *Server) mailDetail(w http.ResponseWriter, r *http.Request, u *User) err
 	if err != nil {
 		return err
 	}
+	if !u.may(mayMail) {
+		for i := range d.Deliveries {
+			d.Deliveries[i].Edits = withoutContent(d.Deliveries[i].Edits)
+		}
+	}
 	return reply(w, http.StatusOK, d)
+}
+
+// withoutContent leaves which rules changed a mail, for people who may not read it.
+func withoutContent(b json.RawMessage) json.RawMessage {
+	var did *struct {
+		Edits []rules.Edit `json:"edits"`
+		Notes []string     `json:"notes"`
+	}
+	if json.Unmarshal(b, &did) != nil || did == nil {
+		return json.RawMessage("null")
+	}
+	for i := range did.Edits {
+		did.Edits[i].Before, did.Edits[i].After = "", ""
+	}
+	out, _ := json.Marshal(did)
+	return out
 }
 
 func (s *Server) retryMail(w http.ResponseWriter, r *http.Request, u *User) error {

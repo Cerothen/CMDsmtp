@@ -163,6 +163,7 @@ type testResult struct {
 	Raw     string           `json:"raw"`
 	Cut     bool             `json:"cut"`
 	Changes []message.Change `json:"changes"`
+	View    map[string]any   `json:"view"`
 }
 
 // testRules shows what would happen to a mail. It is neither stored nor sent.
@@ -175,6 +176,8 @@ func (s *Server) testRules(w http.ResponseWriter, r *http.Request, u *User) erro
 		MailFrom   string   `json:"mailFrom"`
 		To         []string `json:"to"`
 		Raw        string   `json:"raw"`
+		// MailID is a mail that was received before; it takes the place of Raw.
+		MailID int64 `json:"mailId"`
 	}
 	if err := bigBody(w, r, &in, maxShown*2); err != nil {
 		return err
@@ -196,20 +199,28 @@ func (s *Server) testRules(w http.ResponseWriter, r *http.Request, u *User) erro
 			break
 		}
 	}
-	c.that(strings.TrimSpace(in.Raw) != "", "raw", "required")
+	c.that(in.MailID != 0 || strings.TrimSpace(in.Raw) != "", "raw", "required")
 	c.that(len(in.Raw) <= maxShown, "raw", "too_long")
 	if err := c.err(); err != nil {
 		return err
 	}
 	original := message.Normalize([]byte(in.Raw))
+	if in.MailID != 0 {
+		if !u.may(mayMail) {
+			return errForbidden
+		}
+		if original, _, err = s.readMailID(r, u, in.MailID, "Tested the rules with"); err != nil {
+			return err
+		}
+	}
 	list, err := s.Relay.Try(relay.Sample{Listener: in.ListenerID, Client: in.ClientID, IP: ip.Unmap(), Auth: in.Auth, MailFrom: in.MailFrom, To: in.To, Original: original})
 	if err != nil {
 		return err
 	}
 	out := make([]testResult, len(list))
 	for i, o := range list {
-		out[i] = testResult{Outcome: o, Changes: changes(original, o.Bytes)}
+		out[i] = testResult{Outcome: o, Changes: changes(original, o.Bytes), View: readable(o.Bytes)}
 		out[i].Raw, out[i].Cut = shown(o.Bytes)
 	}
-	return reply(w, http.StatusOK, map[string]any{"rows": out})
+	return reply(w, http.StatusOK, map[string]any{"rows": out, "before": readable(original)})
 }

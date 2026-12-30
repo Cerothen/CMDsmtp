@@ -10,6 +10,7 @@ export function Edits({ edits, notes }: { edits: Edit[] | null; notes: string[] 
       {(edits ?? []).map((e, i) => (
         <div key={i} style={{ overflowWrap: 'anywhere' }}>
           <Text size="sm">{t('edits.by', { kind: [t(`transforms.kinds.${e.kind}`), e.kind.startsWith('header_') ? e.header : ''].filter(Boolean).join(' '), rule: e.rule })}</Text>
+          {e.same && <Text size="xs" c="dimmed">{t('edits.same')}</Text>}
           {e.before && <Text size="xs" c="dimmed">{t('edits.before', { text: short(e.before) })}</Text>}
           {e.after && <Text size="xs" c="dimmed">{t('edits.after', { text: short(e.after) })}</Text>}
         </div>

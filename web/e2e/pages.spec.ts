@@ -74,6 +74,9 @@ test('names, contrast and width of every page and window', async ({ page, browse
     await p.getByText('A report').first().click();
     await expect(p.getByRole('dialog').getByText('Received', { exact: true })).toBeVisible();
     await check(p, `${how} mail window`);
+    await p.getByRole('dialog').getByRole('button', { name: 'Test the current rules with this mail' }).click();
+    await expect(p.getByRole('region', { name: 'Result 1' })).toBeVisible();
+    await check(p, `${how} test window`);
     await p.goto(`${BASE}/providers/dkim`);
     await p.getByText('example.com').first().click();
     await expect(p.getByRole('dialog').getByLabel('Text', { exact: true })).toHaveValue(/^v=DKIM1; k=rsa; p=/);

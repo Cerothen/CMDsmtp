@@ -400,8 +400,6 @@
     },
     "contentGone": "Le contenu a été supprimé après la durée fixée dans les réglages.",
     "byRoute": "Destinataires selon la règle {{name}}",
-    "newSender": "Expéditeur remplacé par",
-    "changedByRules": "Des règles ont modifié le contenu. L’onglet Modifications montre comment.",
     "noFiles": "Aucune pièce jointe.",
     "download": "Télécharger",
     "downloadNamed": "Télécharger {{name}}",
@@ -902,26 +900,59 @@
     },
     "regex": "« Chercher » est une expression régulière, et $1 désigne son premier groupe",
     "kinds": {
-      "subject_prefix": "Mettre avant l’objet",
-      "subject_replace": "Remplacer dans l’objet",
+      "subject_prefix": "Ajouter avant l’objet",
+      "subject_append": "Ajouter après l’objet",
+      "subject_set": "Remplacer tout l’objet",
+      "subject_replace": "Chercher et remplacer dans l’objet",
+      "body_prepend": "Ajouter au début du texte",
       "body_append": "Ajouter à la fin du texte",
-      "body_replace": "Remplacer dans le texte",
+      "body_set": "Remplacer tout le texte",
+      "body_replace": "Chercher et remplacer dans le texte",
+      "sender": "Remplacer l’adresse d’expédition",
+      "sender_name": "Remplacer le nom de l’expéditeur",
+      "envelope": "Remplacer seulement l’adresse de retour",
+      "reply_to": "Définir l’adresse de réponse",
+      "bcc": "Envoyer une copie à",
       "header_set": "Définir un en-tête",
       "header_add": "Ajouter un en-tête",
-      "header_replace": "Remplacer dans un en-tête",
-      "header_remove": "Retirer un en-tête",
-      "sender": "Changer l’adresse d’expédition",
-      "bcc": "Envoyer une copie à"
+      "header_replace": "Chercher et remplacer dans un en-tête",
+      "header_remove": "Retirer un en-tête"
     },
     "deleteTitle_one": "Supprimer {{count}} règle de transformation ?",
     "deleteTitle_other": "Supprimer {{count}} règles de transformation ?",
     "deleteText": "Les e-mails déjà dans la file d’attente gardent leurs modifications.",
     "headerHint": "Le nom d’un en-tête, sans les deux-points.",
-    "inHint": "La plupart des e-mails contiennent leur texte deux fois : en texte simple et en HTML. Modifiez les deux, sinon le texte diffère selon le logiciel de messagerie."
+    "inHint": "La plupart des e-mails contiennent leur texte deux fois : en texte simple et en HTML. Modifiez les deux, sinon le texte diffère selon le logiciel de messagerie.",
+    "hints": {
+      "subject_prefix": "Met ce texte devant l’objet, s’il n’y est pas déjà. Terminez-le par une espace.",
+      "subject_append": "Met ce texte après l’objet, s’il n’y est pas déjà. Commencez-le par une espace.",
+      "subject_set": "L’e-mail reçoit cet objet, quel que soit l’ancien.",
+      "subject_replace": "Remplace chaque endroit où le texte est trouvé. Le reste de l’objet ne change pas.",
+      "body_prepend": "Met un paragraphe au-dessus du message.",
+      "body_append": "Met un paragraphe sous le message, par exemple un pied de page.",
+      "body_set": "Écarte le message et envoie ce texte à la place. Les pièces jointes restent.",
+      "body_replace": "Remplace chaque endroit où le texte est trouvé. Le reste du message ne change pas.",
+      "sender": "Change l’adresse De que voient les gens, et celle qui reçoit les avis de non-remise. Le nom reste. Gmail peut remettre l’adresse de son compte.",
+      "sender_name": "Change le nom à côté de l’adresse De. L’adresse reste.",
+      "envelope": "Change seulement l’adresse que les serveurs utilisent et qui reçoit les avis de non-remise. Les gens voient toujours l’ancien De.",
+      "reply_to": "Les réponses vont à cette adresse au lieu de l’expéditeur.",
+      "bcc": "Un destinataire de plus, que les autres ne voient pas.",
+      "header_set": "L’e-mail a ensuite cet en-tête une seule fois, avec cette valeur.",
+      "header_add": "Ajoute l’en-tête, même s’il en existe déjà un de ce nom.",
+      "header_replace": "Remplace chaque endroit où le texte est trouvé dans cet en-tête.",
+      "header_remove": "Retire tous les en-têtes de ce nom."
+    },
+    "groups": {
+      "subject": "Objet",
+      "body": "Corps du message",
+      "people": "Expéditeur et destinataires",
+      "header": "Autres en-têtes"
+    },
+    "name": "Nom"
   },
   "ruleTest": {
-    "title": "Tester un message",
-    "how": "Montre ce que les règles font d’un e-mail. Rien n’est envoyé ni enregistré.",
+    "title": "Test et aperçu",
+    "how": "Montre à quoi ressemble un e-mail après les règles actuelles, avec un ancien e-mail ou le vôtre. Rien n’est envoyé ni enregistré.",
     "none": "Un autre",
     "ip": "Adresse du client",
     "raw": "Message",
@@ -933,19 +964,34 @@
     "group": "{{provider}}, premier du groupe de secours {{group}}",
     "nobody": "Personne ne peut l’envoyer",
     "refused": "{{to}} ne reçoit rien.",
-    "ipHint": "Compte si une règle demande l’adresse. Laissée vide, c’est l’adresse de cet ordinateur."
+    "ipHint": "Compte si une règle demande l’adresse. Laissée vide, c’est l’adresse de cet ordinateur.",
+    "mail": "Utiliser un ancien e-mail",
+    "mailHint": "Seulement les e-mails dont le contenu est encore gardé. Les règles le voient tel qu’il est arrivé. Chaque test est noté dans le journal d’audit.",
+    "mailFind": "Chercher par objet, adresse ou client",
+    "noMail": "Aucun e-mail trouvé",
+    "withMail": "Tester les règles actuelles avec cet e-mail",
+    "views": {
+      "after": "Après les règles",
+      "before": "Avant",
+      "changes": "Source, comparée"
+    }
   },
   "edits": {
     "by": "{{kind}}, par la règle {{rule}}",
     "before": "Avant : {{text}}",
-    "after": "Après : {{text}}"
+    "after": "Après : {{text}}",
+    "title": "Modifications appliquées",
+    "none": "Aucune règle de transformation ne correspondait à cet e-mail.",
+    "own": "Les e-mails de test et les notifications de CMDsmtp ne passent pas par les règles.",
+    "same": "La règle correspondait, mais il n’y avait rien à changer."
   },
   "notes": {
     "sealed": "Une partie signée ou chiffrée n’a pas été modifiée, car cela l’abîmerait.",
     "too_long": "Le texte était trop long pour être modifié.",
     "dkim": "La modification rend non valable la signature DKIM avec laquelle l’e-mail est arrivé.",
     "no_provider": "Aucun fournisseur activé ne peut envoyer ceci. Un véritable e-mail de ce genre serait refusé.",
-    "sender": "Ce fournisseur pourrait refuser l’e-mail, car son adresse De ne figure pas parmi les adresses d’expédition acceptées."
+    "sender": "Ce fournisseur pourrait refuser l’e-mail, car son adresse De ne figure pas parmi les adresses d’expédition acceptées.",
+    "google_from": "Gmail peut remplacer cette adresse De par celle de son compte. Pour la garder, ajoutez-la dans Gmail sous Paramètres, Comptes, « Envoyer des e-mails en tant que ». Indiquez-la ensuite ici chez le fournisseur parmi les adresses d’expédition acceptées, et cette note disparaît."
   },
   "diff": {
     "skipped_one": "{{count}} ligne identique",

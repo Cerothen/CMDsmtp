@@ -74,7 +74,7 @@ func TestTryIsLikeSending(t *testing.T) {
 	d, err := w.Mail.MailDetail(t.Context(), rows[0].ID)
 	w.ok(err)
 	var rec record
-	if len(d.Deliveries) != 4 || !d.Deliveries[1].Changed || json.Unmarshal(d.Deliveries[1].Edits, &rec) != nil || len(rec.Edits) != 3 {
+	if len(d.Deliveries) != 4 || !d.Deliveries[1].Changed || json.Unmarshal(d.Deliveries[1].Edits, &rec) != nil || len(rec.Edits) != 4 {
 		t.Fatalf("%+v", d.Deliveries)
 	}
 	// The original is untouched.
@@ -92,6 +92,17 @@ func TestTryIsLikeSending(t *testing.T) {
 	w.wait("sent with the other provider", func() bool { return len(other.got()) == before+1 })
 	if m := other.got()[before]; len(m.to) != 1 || m.to[0] != "kept@two.example" {
 		t.Error(m.to)
+	}
+}
+
+func TestGmailRewritesFrom(t *testing.T) {
+	for _, x := range []struct {
+		host, senders, from string
+		want                bool
+	}{{"smtp.gmail.com", "", "x@y.example", true}, {"smtp.gmail.com", "", "Me@gmail.com", false}, {"smtp.gmail.com", "x@y.example", "x@y.example", false}, {"smtp.example.com", "", "x@y.example", false}} {
+		if rewrites(&store.Provider{Host: x.host, Username: "me@gmail.com", Senders: x.senders}, x.from) != x.want {
+			t.Error(x)
+		}
 	}
 }
 

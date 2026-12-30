@@ -54,9 +54,13 @@ func changes(a, b []byte) []message.Change {
 	return list
 }
 
-// readMail gets a mail as it came and as it goes to one delivery, both without secrets, and notes who read it.
+// readMail gets the mail that the address names.
 func (s *Server) readMail(r *http.Request, u *User, what string) (original, sent []byte, err error) {
-	id := number(r, "id")
+	return s.readMailID(r, u, number(r, "id"), what)
+}
+
+// readMailID gets a mail as it came and as it goes to one delivery, both without secrets, and notes who read it.
+func (s *Server) readMailID(r *http.Request, u *User, id int64, what string) (original, sent []byte, err error) {
 	delivery, _ := strconv.ParseInt(r.URL.Query().Get("delivery"), 10, 64)
 	original, changed, added, err := s.Mail.Content(r.Context(), id, delivery)
 	if err != nil {
@@ -69,20 +73,26 @@ func (s *Server) readMail(r *http.Request, u *User, what string) (original, sent
 	return message.Redact(original), message.Redact(message.Outgoing(changed, added)), nil
 }
 
+// readable is a mail taken apart for looking at it.
+func readable(b []byte) map[string]any {
+	v, d := message.Read(b), message.NewDraft(b)
+	html, cut := shown([]byte(v.HTML))
+	text, cutText := shown([]byte(v.Text))
+	files := v.Files
+	if files == nil {
+		files = []message.File{}
+	}
+	return map[string]any{"html": html, "text": text, "files": files, "inline": v.Inline, "cut": cut || cutText,
+		"from": d.Raw("From"), "to": d.Raw("To"), "replyTo": d.Raw("Reply-To"), "subject": d.Raw("Subject")}
+}
+
 func (s *Server) mailContent(w http.ResponseWriter, r *http.Request, u *User) error {
 	original, sent, err := s.readMail(r, u, "Read")
 	if err != nil {
 		return err
 	}
-	v := message.Read(sent)
-	files := v.Files
-	if files == nil {
-		files = []message.File{}
-	}
-	out := map[string]any{"html": "", "text": "", "files": files, "inline": v.Inline, "changes": changes(original, sent)}
-	html, cut := shown([]byte(v.HTML))
-	text, cutText := shown([]byte(v.Text))
-	out["html"], out["text"], out["cut"] = html, text, cut || cutText
+	out := readable(sent)
+	out["changes"] = changes(original, sent)
 	out["original"], out["originalCut"] = shown(original)
 	out["sent"], out["sentCut"] = shown(sent)
 	w.Header().Set("Cache-Control", "no-store")

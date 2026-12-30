@@ -33,6 +33,7 @@ CMDsmtp's data comes from the server, so some parts differ from the guide's star
 | Share of a whole | `Bar` `<Bar parts={[{ value, color }]} full label />` |
 | Label left, value right, in a card | `Line` `<Line label={t('…')}>value</Line>` |
 | What changed between two texts | `Diff` `<Diff changes />` |
+| The text of a mail as in a mail program | `Formatted` `<Formatted c={view} />`; the server makes the `MailView` |
 | What the transform rules did | `Edits` `<Edits edits notes />` |
 | Logo and name | `Brand` |
 

@@ -89,17 +89,17 @@ test('rules and the viewer', async ({ page }) => {
     await win.getByRole('textbox', { name: 'Name' }).fill('Mark');
     await win.getByRole('button', { name: 'Save' }).click();
     await expect(win.getByText('Add at least one change.')).toBeVisible();
-    for (const [kind, text] of [['Put before the subject', '[Shop] '], ['Add to the end of the text', 'Sent by CMDsmtp']]) {
+    for (const [kind, text] of [['Prepend to the subject', '[Shop] '], ['Append to the body', 'Sent by CMDsmtp']]) {
       await win.getByRole('combobox', { name: 'Add change' }).click();
       await page.getByRole('option', { name: kind, exact: true }).click();
       await win.getByRole('group', { name: kind }).getByRole('textbox', { name: 'Text' }).fill(text);
     }
     await save();
-    await expect(page.getByText('Put before the subject, Add to the end of the text')).toBeVisible();
+    await expect(page.getByText('Prepend to the subject: [Shop] · Append to the body: Sent by CMDsmtp')).toBeVisible();
   });
 
   await test.step('test a message', async () => {
-    await page.getByRole('tab', { name: 'Test a message' }).click();
+    await page.getByRole('tab', { name: 'Test and preview' }).click();
     await page.getByRole('combobox', { name: 'Recipients' }).fill('b@warehouse.example');
     await page.keyboard.press('Enter');
     await page.getByRole('button', { name: 'Test', exact: true }).click();
@@ -108,6 +108,10 @@ test('rules and the viewer', async ({ page }) => {
     await expect(results.nth(0)).toContainText('First');
     await expect(results.nth(1)).toContainText('Second');
     await expect(results.nth(1)).toContainText('Warehouse');
+    await expect(results.nth(0)).toContainText('Prepend to the subject, by the rule Mark');
+    await expect(results.nth(0)).toContainText('[Shop] Paper is low');
+    await expect(results.nth(0)).toContainText('Sent by CMDsmtp');
+    await results.nth(0).getByText('Source, compared', { exact: true }).click();
     await expect(results.nth(0)).toContainText('Subject: [Shop] Paper is low');
     expect([one.length, two.length]).toEqual([0, 0]);
   });
@@ -120,6 +124,7 @@ test('rules and the viewer', async ({ page }) => {
     await open(page, 'Mail');
     await page.getByRole('cell', { name: 'Offer' }).click();
     await expect(win.getByText('Recipients by the rule Warehouse')).toBeVisible();
+    await expect(win.getByText('Prepend to the subject, by the rule Mark')).toHaveCount(2);
     await win.getByRole('tab', { name: 'Formatted' }).click();
     const frame = page.frameLocator('iframe');
     await expect(frame.getByText('Good day')).toBeVisible();
@@ -155,7 +160,7 @@ test('rules and the viewer', async ({ page }) => {
     await win.getByText('As received', { exact: true }).click();
     await expect(win.getByText('Subject: Offer')).toBeVisible();
     await win.getByRole('tab', { name: 'Changes' }).click();
-    await expect(win.getByText('Put before the subject, by the rule Mark')).toBeVisible();
+    await expect(win.getByText('Prepend to the subject, by the rule Mark')).toBeVisible();
     await expect(win.getByLabel('Removed:').first()).toBeVisible();
     await win.getByRole('tab', { name: 'Attachments' }).click();
     const link = win.getByRole('link', { name: /Download .*page\.html/ });
@@ -165,6 +170,33 @@ test('rules and the viewer', async ({ page }) => {
     expect(await file.text()).toBe('<script>1</script>');
     await page.keyboard.press('Escape');
     await expect(win).toBeHidden();
+  });
+
+  await test.step('test the rules with an earlier mail', async () => {
+    const sender = await call('POST', '/transforms', { name: 'Sender', enabled: true, conditions: { any: false, list: [] }, actions: [{ kind: 'sender', value: 'me@home.example' }] });
+    await page.getByRole('cell', { name: 'Offer' }).click();
+    await win.getByRole('button', { name: 'Test the current rules with this mail' }).click();
+    const over = page.getByRole('dialog').last(), results = over.getByRole('region', { name: /^Result/ });
+    await expect(results).toHaveCount(2);
+    await expect(results.nth(0)).toContainText('"Shop" <me@home.example>');
+    await expect(results.nth(0)).toContainText('This provider may refuse the mail');
+    await expect(results.nth(0).frameLocator('iframe').getByText('Good day')).toBeVisible();
+    await results.nth(0).getByText('Before', { exact: true }).click();
+    await expect(results.nth(0)).toContainText('Shop <shop@example.com>');
+    await expect(over.getByText('hush')).toHaveCount(0);
+    expect(one.length).toBe(1);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await open(page, 'Rules');
+    await page.getByRole('tab', { name: 'Test and preview' }).click();
+    await page.getByRole('combobox', { name: 'Use an earlier mail' }).fill('offer');
+    await page.getByRole('option', { name: /^Offer/ }).click();
+    await expect(page.getByRole('region', { name: /^Result/ })).toHaveCount(2);
+    await page.request.delete(`${base}/api/transforms/${sender.id}`);
+    for (const n of [0, 1]) await expect(page.getByRole('region', { name: `Result ${n + 1}` }).frameLocator('iframe').getByText('Good day')).toBeVisible();
+    expect(trapped).toEqual([]); // the preview loads nothing either
+    await open(page, 'Mail');
   });
 
   await test.step('send again with another provider', async () => {
@@ -192,5 +224,6 @@ test('rules and the viewer', async ({ page }) => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
     }
   });
-  expect(problems).toEqual([]);
+  // The browser reports, sometimes late, what the policy stopped in the hostile mail.
+  expect(problems.filter((x) => !(x.includes('Content Security Policy') && (x.includes(trap) || x.includes('base-uri'))))).toEqual([]);
 });

@@ -50,7 +50,10 @@ var Fields = map[string][]string{
 }
 
 // Kinds are the changes that transform rules can make.
-var Kinds = []string{"header_set", "header_add", "header_remove", "header_replace", "subject_prefix", "subject_replace", "sender", "bcc", "body_replace", "body_append"}
+var Kinds = []string{
+	"subject_prefix", "subject_append", "subject_set", "subject_replace", "body_prepend", "body_append", "body_set", "body_replace",
+	"sender", "sender_name", "envelope", "reply_to", "bcc", "header_set", "header_add", "header_replace", "header_remove",
+}
 
 // Envelope is what is known besides the mail itself.
 type Envelope struct {
@@ -199,11 +202,15 @@ func Compile(id int64, name string, c Conditions, actions []Action) (*Rule, erro
 			if slices.Contains([]string{"from", "sender", "reply-to", "to", "cc"}, low) && !message.ValidAddresses(x.Value) {
 				return nil, bad("actions", i, "value", "not_an_address")
 			}
-		case "sender", "bcc":
+		case "sender", "envelope", "bcc":
 			if !message.ValidAddress(x.Value) {
 				return nil, bad("actions", i, "value", "not_an_address")
 			}
-		case "subject_prefix", "body_append":
+		case "reply_to":
+			if !message.ValidAddresses(x.Value) {
+				return nil, bad("actions", i, "value", "not_an_address")
+			}
+		case "subject_prefix", "subject_append", "subject_set", "body_prepend", "body_append", "body_set", "sender_name":
 			if x.Value == "" {
 				return nil, bad("actions", i, "value", "required")
 			}
@@ -319,6 +326,8 @@ type Edit struct {
 	Header string `json:"header,omitempty"`
 	Before string `json:"before,omitempty"`
 	After  string `json:"after,omitempty"`
+	// Same: the rule matched, but there was nothing to change.
+	Same bool `json:"same,omitempty"`
 }
 
 // Parcel is a part of the recipients with the same way and the same content.
@@ -393,15 +402,23 @@ func (p *Parcel) transform(original []byte, ts []*Rule) {
 
 func (p *Parcel) apply(d *message.Draft, t *Rule, a act) {
 	name := a.Header
-	if strings.HasPrefix(a.Kind, "subject_") {
+	switch {
+	case strings.HasPrefix(a.Kind, "subject_"):
 		name = "Subject"
+	case strings.HasPrefix(a.Kind, "sender"):
+		name = "From"
+	case a.Kind == "reply_to":
+		name = "Reply-To"
 	}
 	before, changed := d.Raw(name), true
 	replace := func(s string) string { return a.find.ReplaceAllString(s, a.with) }
 	e := Edit{Rule: t.Name, Kind: a.Kind, Header: name}
+	var more []Edit
 	switch a.Kind {
-	case "header_set":
-		d.Set(name, a.Value)
+	case "header_set", "subject_set", "reply_to":
+		if changed = len(d.Header(name)) != 1 || before != a.Value; changed {
+			d.Set(name, a.Value)
+		}
 	case "header_add":
 		d.Add(name, a.Value)
 	case "header_remove":
@@ -419,11 +436,32 @@ func (p *Parcel) apply(d *message.Draft, t *Rule, a act) {
 				return a.Value + s
 			})
 		}
+	case "subject_append":
+		if len(d.Header(name)) == 0 {
+			d.Set(name, a.Value)
+		} else {
+			changed = d.Edit(name, func(s string) string {
+				if strings.HasSuffix(s, strings.TrimRight(a.Value, " ")) {
+					return s
+				}
+				return s + a.Value
+			})
+		}
 	case "sender":
-		before, changed = p.MailFrom, p.MailFrom != a.Value && p.MailFrom != "" // a bounce keeps its empty sender
-		if changed {
-			p.MailFrom = a.Value
-			e.Before, e.After = before, a.Value
+		changed = d.SetFrom(a.Value, "")
+		// A Sender header with the old address would show as "on behalf of".
+		if old := d.Raw("Sender"); changed && d.Remove("Sender") {
+			more = append(more, Edit{Rule: t.Name, Kind: "header_remove", Header: "Sender", Before: old})
+		}
+		if old := p.MailFrom; p.returnTo(a.Value) {
+			more = append(more, Edit{Rule: t.Name, Kind: "envelope", Before: old, After: a.Value})
+		}
+	case "sender_name":
+		changed = d.SetFrom("", a.Value)
+	case "envelope":
+		e.Before = p.MailFrom
+		if changed = p.returnTo(a.Value); changed {
+			e.After = a.Value
 		}
 	case "bcc":
 		if changed = !slices.ContainsFunc(p.To, func(x string) bool { return strings.EqualFold(x, a.Value) }); changed {
@@ -451,10 +489,7 @@ func (p *Parcel) apply(d *message.Draft, t *Rule, a act) {
 			case a.In == "text" && isHTML || a.In == "html" && !isHTML:
 				return s
 			case isHTML:
-				add := a.Value
-				if a.In == "" {
-					add = "<p>" + message.AsHTML(add) + "</p>"
-				}
+				add := a.asHTML()
 				if at := strings.LastIndex(strings.ToLower(s), "</body>"); at >= 0 && len(strings.ToLower(s)) == len(s) {
 					return s[:at] + add + s[at:]
 				}
@@ -463,12 +498,70 @@ func (p *Parcel) apply(d *message.Draft, t *Rule, a act) {
 			return strings.TrimRight(s, "\r\n") + "\r\n\r\n" + a.Value + "\r\n"
 		})
 		e.After = a.Value
+	case "body_prepend":
+		changed = d.EditText(func(s string, isHTML bool) string {
+			switch {
+			case a.In == "text" && isHTML || a.In == "html" && !isHTML:
+				return s
+			case isHTML:
+				at := 0
+				for _, start := range starts {
+					if m := start.FindStringIndex(s); m != nil {
+						at = m[1]
+						break
+					}
+				}
+				return s[:at] + a.asHTML() + s[at:]
+			}
+			return a.Value + "\r\n\r\n" + s
+		})
+		e.After = a.Value
+	case "body_set":
+		done := map[bool]bool{} // a mail can have its text in several pieces: the first gets the new one
+		changed = d.EditText(func(s string, isHTML bool) string {
+			switch {
+			case a.In == "text" && isHTML || a.In == "html" && !isHTML:
+				return s
+			case done[isHTML]:
+				return ""
+			}
+			done[isHTML] = true
+			if isHTML {
+				return a.asHTML()
+			}
+			return a.Value + "\r\n"
+		})
+		e.After = a.Value
 	}
-	if !changed {
-		return
-	}
-	if e.Header != "" {
+	switch {
+	case !changed:
+		e.Same, e.Before, e.After = true, "", ""
+	case e.Header != "":
 		e.Before, e.After = before, d.Raw(name)
 	}
-	p.Edits = append(p.Edits, e)
+	if changed || len(more) == 0 {
+		p.Edits = append(p.Edits, e)
+	}
+	p.Edits = append(p.Edits, more...)
+}
+
+// starts are the places in HTML after which its content begins, the best one first.
+var starts = []*regexp.Regexp{regexp.MustCompile(`(?i)<body(\s[^>]*)?>`), regexp.MustCompile(`(?i)</head\s*>`), regexp.MustCompile(`(?i)<html(\s[^>]*)?>`), regexp.MustCompile(`(?i)^\s*<!doctype[^>]*>`)}
+
+// asHTML is the value as it goes into HTML.
+func (a act) asHTML() string {
+	if a.In == "html" {
+		return a.Value
+	}
+	return "<p>" + message.AsHTML(a.Value) + "</p>"
+}
+
+// returnTo changes the address that gets a notice of failure. A bounce keeps its empty one, so that no
+// notices about notices are sent.
+func (p *Parcel) returnTo(address string) bool {
+	if p.MailFrom == "" || p.MailFrom == address {
+		return false
+	}
+	p.MailFrom = address
+	return true
 }

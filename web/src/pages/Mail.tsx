@@ -3,19 +3,19 @@ import { useDebouncedValue } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import { IconChevronDown } from '@tabler/icons-react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { api, useCan, useRows, type Content, type Delivery, type Mail, type MailDetail, type Provider } from '../api/client';
 import { t } from '../i18n';
 import { useConfirm } from '../kit/Confirm';
 import { Diff } from '../kit/Diff';
 import { Edits } from '../kit/Edits';
+import { Formatted } from '../kit/Formatted';
 import { EditorWindow, registerEditor, useEditor, WIDE, type EditorProps } from '../kit/EditorStack';
 import { Line } from '../kit/parts';
 import { ReportTable, useReportState } from '../kit/ReportTable';
 import { failed } from '../kit/useForm';
 import { bytes, exact, seconds } from '../lib/format';
 import { Moment } from '../kit/ItemList';
-import { cleanMail } from '../lib/mailHtml';
 
 const COLOR: Record<string, string> = { held: 'yellow', queued: 'blue', sending: 'blue', deferred: 'yellow', sent: 'green', failed: 'red', 'dead-letter': 'red', captured: 'blue', uncertain: 'orange', open: 'gray' };
 const STATES = ['held', 'queued', 'sending', 'deferred', 'sent', 'failed', 'dead-letter', 'captured'];
@@ -66,7 +66,7 @@ type TabId = (typeof TABS)[number];
 function MailWindow({ id }: EditorProps) {
   const { data: m, error } = useMail(id);
   const qc = useQueryClient(), confirm = useConfirm();
-  const may = useCan()('mail');
+  const can = useCan(), may = can('mail'), editor = useEditor();
   const [tab, setTab] = useState<TabId>('summary');
   const [chosen, setChosen] = useState<number | null>(null);
   const act = useMutation({
@@ -101,6 +101,7 @@ function MailWindow({ id }: EditorProps) {
           </Button.Group>
         )}
         {may && m.deliveries.some((x) => ['held', 'queued', 'deferred'].includes(x.state)) && <Button variant="light" color="red" disabled={act.isPending} onClick={() => void stop()}>{t('mail.stop')}</Button>}
+        {may && can('rules') && m.hasBody && m.auth !== 'web' && <Button variant="default" onClick={() => editor.open('rule-test', id)}>{t('ruleTest.withMail')}</Button>}
       </Group>
     )}>
       <Tabs value={tab} onChange={(v) => v && setTab(v as TabId)}>
@@ -153,8 +154,10 @@ function Summary({ m, unsent }: { m: MailDetail; unsent: boolean }) {
             {m.to.filter((r) => r.delivery === x.id).map((r) => <Entry key={r.address} title={r.address} state={r.state === 'open' ? x.state : r.state} text={r.reply || (r.state === 'open' ? x.reply : '')} />)}
             {x.provider && <Line label={t('mail.provider')}>{x.provider}</Line>}
             {x.state === 'deferred' && <Line label={t('mail.next')}><Moment at={x.nextAt} /></Line>}
-            {x.mailFrom && <Line label={t('mail.newSender')}>{x.mailFrom}</Line>}
-            {x.changed && <Text size="xs" c="dimmed">{t('mail.changedByRules')}</Text>}
+            <div>
+              <Text size="sm" fw={600}>{t('edits.title')}</Text>
+              {x.edits ? <Edits {...x.edits} /> : <Text size="sm" c="dimmed">{t(m.auth === 'web' ? 'edits.own' : 'edits.none')}</Text>}
+            </div>
           </Stack>
         </Fieldset>
       ))}
@@ -184,23 +187,6 @@ function MailContent({ tab, c, delivery, base }: { tab: TabId; c: Content; deliv
       </Group>
       {(which === 'sent' ? c.sentCut : c.originalCut) && <Alert color="blue">{t('mail.cut')}</Alert>}
       <Code block style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{which === 'sent' ? c.sent : c.original}</Code>
-    </Stack>
-  );
-}
-
-function Formatted({ c }: { c: Content }) {
-  const [images, setImages] = useState(false);
-  const [plain, setPlain] = useState(!c.html);
-  const clean = useMemo(() => cleanMail(c.html, c.inline, images), [c, images]);
-  const frame = useQuery({ queryKey: ['frame', clean.html, images], queryFn: () => api<{ key: string }>('POST', '/frame', { html: clean.html, images }), enabled: !plain, staleTime: 'static', gcTime: 0 });
-  return (
-    <Stack gap="xs">
-      {c.html && c.text && <div><SegmentedControl aria-label={t('mail.tabs.formatted')} data={[{ value: 'html', label: t('mail.asHtml') }, { value: 'text', label: t('mail.asText') }]} value={plain ? 'text' : 'html'} onChange={(v) => setPlain(v === 'text')} /></div>}
-      {c.cut && <Alert color="blue">{t('mail.cut')}</Alert>}
-      {!plain && clean.blocked && <Alert color="blue"><Group justify="space-between">{t('mail.imagesBlocked')}<Button size="compact-sm" variant="default" onClick={() => setImages(true)}>{t('mail.loadImages')}</Button></Group></Alert>}
-      {plain ? <Text size="sm" component="div" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{c.text || t('mail.noText')}</Text>
-        : frame.error ? <Alert color="red">{frame.error.message}</Alert>
-          : frame.data && <iframe title={t('mail.tabs.formatted')} sandbox="" referrerPolicy="no-referrer" src={`/api/frame/${frame.data.key}`} style={{ width: '100%', height: '55vh', border: '1px solid var(--mantine-color-default-border)', borderRadius: 'var(--mantine-radius-sm)', background: 'white', colorScheme: 'light' }} />}
     </Stack>
   );
 }

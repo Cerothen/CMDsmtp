@@ -10,5 +10,5 @@ const onMap = [...new Set([...tree.flatMap((g) => g.pages).flatMap((p) => p.tabs
 
 it('maps every option that is on a page or in an editor, and no other', () => expect(onMap).toEqual(inCode));
 it('names every option by a text', () => expect(onMap.filter((id) => !known(id))).toEqual([]));
-// Mail is found on its own page, and a test email is part of a provider.
-it('maps every kind that has an editor', () => expect([...kinds.map((k) => k.id), 'mail', 'test-mail'].sort()).toEqual(editorKinds().sort()));
+// Mail is found on its own page, a test email is part of a provider, and the test of rules is a page too.
+it('maps every kind that has an editor', () => expect([...kinds.map((k) => k.id), 'mail', 'test-mail', 'rule-test'].sort()).toEqual(editorKinds().sort()));

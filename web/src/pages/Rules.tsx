@@ -19,7 +19,15 @@ const FIELDS: Record<string, string[]> = {
   client: TEXTS, ip: ['network'], auth: ['is'], listener: TEXTS, tag: TEXTS,
 };
 const AUTH = ['address', 'password', 'certificate'];
-const KINDS = ['subject_prefix', 'subject_replace', 'body_append', 'body_replace', 'header_set', 'header_add', 'header_replace', 'header_remove', 'sender', 'bcc'];
+const KINDS = {
+  subject: ['subject_prefix', 'subject_append', 'subject_set', 'subject_replace'], body: ['body_prepend', 'body_append', 'body_set', 'body_replace'],
+  people: ['sender', 'sender_name', 'envelope', 'reply_to', 'bcc'], header: ['header_set', 'header_add', 'header_replace', 'header_remove'],
+};
+const ADDRESS = ['sender', 'envelope', 'reply_to', 'bcc'];
+const described = (a: Action) => {
+  const what = [t(`transforms.kinds.${a.kind}`), a.header].filter(Boolean).join(' '), value = [a.find, a.value].filter(Boolean).join(' → ');
+  return value ? `${what}: ${value.length > 60 ? `${value.slice(0, 60)}…` : value}` : what;
+};
 
 const opText = (c: Condition) => t(`rules.${c.not ? 'notOps' : 'ops'}.${c.op}`);
 export function describe(c: Conditions) {
@@ -79,7 +87,7 @@ export function Routes() {
     return t(`routes.to.${r.destination}`, { name: name ?? '…' });
   }} />;
 }
-export const Transforms = () => <RuleList<Transform> kind="transforms" editor="transform" result={(r) => r.actions.map((a) => [t(`transforms.kinds.${a.kind}`), a.header].filter(Boolean).join(' ')).join(', ')} />;
+export const Transforms = () => <RuleList<Transform> kind="transforms" editor="transform" result={(r) => r.actions.map(described).join(' · ')} />;
 
 function ConditionsEditor({ value, error, onChange }: { value: Conditions; error: (path: string) => string | undefined; onChange: (c: Conditions) => void }) {
   const put = (i: number, x: Partial<Condition>) => onChange({ ...value, list: value.list.map((c, k) => (k === i ? { ...c, ...x } : c)) });
@@ -164,10 +172,11 @@ function TransformForm({ row, onClose, onSaved }: ItemProps<Transform>) {
               return (
                 <Stack key={i} gap="xs" role="group" aria-label={kind}>
                   <Group justify="space-between" wrap="nowrap"><Group gap="xs"><Badge variant="light" circle>{i + 1}</Badge><Text size="sm" fw={600}>{kind}</Text></Group><ActionIcon variant="subtle" color="red" aria-label={t('order.remove', { name: kind })} onClick={() => set({ actions: d.actions.filter((_, k) => k !== i) })}><IconX size={16} /></ActionIcon></Group>
+                  <Text size="xs" c="dimmed">{t(`transforms.hints.${a.kind}`)}</Text>
                   <SimpleGrid cols={{ base: 1, sm: 2 }}>
                     {header && <TextInput {...info(t('rules.header'), t('transforms.headerHint'))} required placeholder="Reply-To" value={a.header ?? ''} error={e('header')} onChange={(x) => put(i, { header: x.currentTarget.value })} />}
                     {replace && <TextInput label={t('transforms.find')} required value={a.find ?? ''} error={e('find')} onChange={(x) => put(i, { find: x.currentTarget.value })} />}
-                    {a.kind !== 'header_remove' && !body && <TextInput label={t(replace ? 'transforms.with' : a.kind === 'sender' || a.kind === 'bcc' ? 'transforms.address' : 'transforms.text')} required={!replace} value={a.value ?? ''} error={e('value')} onChange={(x) => put(i, { value: x.currentTarget.value })} />}
+                    {a.kind !== 'header_remove' && !body && <TextInput label={t(replace ? 'transforms.with' : ADDRESS.includes(a.kind) ? 'transforms.address' : a.kind === 'sender_name' ? 'transforms.name' : 'transforms.text')} required={!replace} value={a.value ?? ''} error={e('value')} onChange={(x) => put(i, { value: x.currentTarget.value })} />}
                     {body && <Select {...info(t('transforms.in'), t('transforms.inHint'))} allowDeselect={false} data={['', 'text', 'html'].map((v) => ({ value: v || 'both', label: t(`transforms.parts.${v || 'both'}`) }))} value={a.in || 'both'} onChange={(v) => put(i, { in: v === 'both' ? '' : v! })} />}
                   </SimpleGrid>
                   {body && <Textarea label={t(replace ? 'transforms.with' : 'transforms.text')} required={!replace} autosize minRows={2} maxRows={10} value={a.value ?? ''} error={e('value')} onChange={(x) => put(i, { value: x.currentTarget.value })} />}
@@ -176,7 +185,7 @@ function TransformForm({ row, onClose, onSaved }: ItemProps<Transform>) {
               );
             })}
             {error('actions') && <Text size="sm" c="red">{error('actions')}</Text>}
-            <Select aria-label={t('transforms.add')} placeholder={t('transforms.add')} leftSection={<IconPlus size={14} />} maw={320} maxDropdownHeight={320} data={KINDS.map((value) => ({ value, label: t(`transforms.kinds.${value}`) }))} value={adding}
+            <Select aria-label={t('transforms.add')} placeholder={t('transforms.add')} leftSection={<IconPlus size={14} />} maw={320} maxDropdownHeight={320} data={Object.entries(KINDS).map(([group, kinds]) => ({ group: t(`transforms.groups.${group}`), items: kinds.map((value) => ({ value, label: t(`transforms.kinds.${value}`) })) }))} value={adding}
               onChange={(v) => { if (v) set({ actions: [...d.actions, { kind: v }] }); setAdding(null); }} />
           </Stack>
         </Fieldset></Option>

@@ -6,6 +6,18 @@
 
 - HTTPS for the web interface without any setup: CMDsmtp makes a self-signed certificate and renews it. The browser warns the first time; accept it once on each device. Old `http://` addresses lead to HTTPS, `http://localhost:8025` works as before, and so do reverse proxies and programs that use the API. If people sign in through another service and its return address begins with `http://`, change it there to `https://`. `self_signed: false` in `config.yaml` turns HTTPS off.
 - Signing in with the password can be turned off once single sign-on works, under Settings, Single sign-on. An admin has to have signed in through the service first. If the service fails, `cmdsmtp reset-password` on the computer brings the password back.
+- More changes for transform rules: prepend, append or replace the whole subject or body, replace the sender name, replace only the return address, and set the reply address. Each one says what it does.
+- **Test and preview** takes an earlier mail and shows how it looks before and after the current rules. The window of a mail has a button for it.
+- The window of a mail lists the transforms that were applied to it, and says when a rule matched but found nothing to change.
+- A warning if Gmail may replace the From address that a rule set with the one of its account.
+
+### IMPROVED
+
+- Viewers see which rules changed a mail, but no longer the changed text.
+
+### FIXED
+
+- A transform rule for the sender address now changes the From address that people see. Before, it changed only the return address, which hardly anybody sees. Rules you have already work this way too; for the old way, use *Replace only the return address*.
 
 ## v2026.12.29.0535
 

@@ -152,6 +152,40 @@ func (d *Draft) Set(name, value string) {
 	}
 }
 
+// SetFrom changes the address or the name in the From header, and keeps what is empty here.
+func (d *Draft) SetFrom(address, name string) bool {
+	all := d.Header("From")
+	var a mail.Address
+	raw := get(d.fields, "from")
+	list, err := (&mail.AddressParser{WordDecoder: &words}).ParseList(raw)
+	switch {
+	case err == nil && len(list) > 0:
+		a = *list[0]
+	case address == "":
+		return false // without an address, a name is of no use
+	default: // not a proper address: keep what looks like the name
+		if n, _, ok := strings.Cut(raw, "<"); ok {
+			a.Name = strings.Trim(decodeAll(strings.TrimSpace(n)), `"`)
+		}
+	}
+	old := a
+	if address != "" {
+		a.Address = address
+	}
+	if name != "" {
+		a.Name = name
+	}
+	if err == nil && a == old && len(all) == 1 && len(list) == 1 {
+		return false
+	}
+	value := a.String()
+	if a.Name == "" {
+		value = a.Address
+	}
+	d.Set("From", value)
+	return true
+}
+
 func (d *Draft) Remove(name string) bool {
 	low := strings.ToLower(name)
 	n := len(d.fields)

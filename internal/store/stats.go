@@ -40,13 +40,18 @@ func countArrival(ctx context.Context, tx *sql.Tx, m *Message, recipients int, w
 		if w.Edits == "" {
 			continue
 		}
-		var did struct{ Edits []struct{ Rule string } }
+		var did struct {
+			Edits []struct {
+				Rule string
+				Same bool
+			}
+		}
 		if err := json.Unmarshal([]byte(w.Edits), &did); err != nil {
 			return err
 		}
 		seen := map[string]bool{}
 		for _, e := range did.Edits {
-			if !seen[e.Rule] {
+			if !e.Same && !seen[e.Rule] {
 				seen[e.Rule] = true
 				list = append(list, bump{"transform", e.Rule, "recipients", int64(len(w.To))})
 			}

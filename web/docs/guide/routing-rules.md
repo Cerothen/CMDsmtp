@@ -50,4 +50,4 @@ Sometimes a provider gets the whole mail, but the connection breaks before it co
 - **Same provider again, then the next one** is for mail that must arrive, such as alarms. It is offered only where there is a next one.
 - **Don't send it again** is for mail that must not arrive twice.
 
-Try a rule under [Test a message](testing-rules.md) before you rely on it.
+Try a rule under [Test and preview](testing-rules.md) before you rely on it.

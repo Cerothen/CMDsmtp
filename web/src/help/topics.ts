@@ -14,7 +14,7 @@ export const PAGE_HELP: Record<string, string> = {
 };
 /** For every editor by kind. */
 export const EDITOR_HELP: Record<string, string> = {
-  mail: 'mail.md#read-a-mail', provider: 'providers.md#add-a-provider', 'test-mail': 'providers.md#add-a-provider', group: 'failover-groups.md#make-a-group', dkim: 'dkim.md#add-a-key',
+  mail: 'mail.md#read-a-mail', 'rule-test': 'testing-rules.md', provider: 'providers.md#add-a-provider', 'test-mail': 'providers.md#add-a-provider', group: 'failover-groups.md#make-a-group', dkim: 'dkim.md#add-a-key',
   route: 'routing-rules.md#add-a-rule', transform: 'transform-rules.md#add-a-rule', client: 'clients.md#how-a-client-is-recognized', suppression: 'suppressions.md#add-addresses',
   listener: 'listeners.md#address-and-port', certificate: 'certificates.md', channel: 'notifications.md#add-a-channel', token: 'sign-in.md#api-tokens',
 };

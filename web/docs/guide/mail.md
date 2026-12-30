@@ -34,7 +34,7 @@ Open a captured mail and choose **Send now** to send it after all.
 
 ## Read a mail
 
-The window of a mail has several tabs. **Formatted** shows it as in a mail program, **Raw** shows its source, and **Changes** compares the mail as it came with the mail as it goes out.
+The window of a mail has several tabs. **Summary** also lists which [transform rules](transform-rules.md) changed the mail, and how. **Formatted** shows it as in a mail program, **Raw** shows its source, and **Changes** compares the mail as it came with the mail as it goes out.
 
 - Scripts in a mail never run, and links lead nowhere.
 - Pictures from the internet load only when you ask for them, because loading them can tell the sender that somebody reads the mail.

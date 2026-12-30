@@ -400,8 +400,6 @@
     },
     "contentGone": "Il contenuto è stato eliminato dopo il tempo fissato nelle impostazioni.",
     "byRoute": "Destinatari secondo la regola {{name}}",
-    "newSender": "Mittente cambiato in",
-    "changedByRules": "Le regole hanno modificato il contenuto. «Modifiche» mostra come.",
     "noFiles": "Nessun allegato.",
     "download": "Scarica",
     "downloadNamed": "Scarica {{name}}",
@@ -902,26 +900,59 @@
     },
     "regex": "«Trova» è un’espressione regolare, e $1 indica il suo primo gruppo",
     "kinds": {
-      "subject_prefix": "Metti prima dell’oggetto",
-      "subject_replace": "Sostituisci nell’oggetto",
+      "subject_prefix": "Anteponi all’oggetto",
+      "subject_append": "Aggiungi in coda all’oggetto",
+      "subject_set": "Sostituisci tutto l’oggetto",
+      "subject_replace": "Trova e sostituisci nell’oggetto",
+      "body_prepend": "Anteponi al testo",
       "body_append": "Aggiungi alla fine del testo",
-      "body_replace": "Sostituisci nel testo",
+      "body_set": "Sostituisci tutto il testo",
+      "body_replace": "Trova e sostituisci nel testo",
+      "sender": "Sostituisci l’indirizzo del mittente",
+      "sender_name": "Sostituisci il nome del mittente",
+      "envelope": "Sostituisci solo l’indirizzo di ritorno",
+      "reply_to": "Imposta l’indirizzo di risposta",
+      "bcc": "Invia una copia a",
       "header_set": "Imposta intestazione",
       "header_add": "Aggiungi intestazione",
-      "header_replace": "Sostituisci nell’intestazione",
-      "header_remove": "Rimuovi intestazione",
-      "sender": "Cambia l’indirizzo del mittente",
-      "bcc": "Invia una copia a"
+      "header_replace": "Trova e sostituisci nell’intestazione",
+      "header_remove": "Rimuovi intestazione"
     },
     "deleteTitle_one": "Eliminare {{count}} regola di modifica?",
     "deleteTitle_other": "Eliminare {{count}} regole di modifica?",
     "deleteText": "Le e-mail già in coda mantengono le loro modifiche.",
     "headerHint": "Il nome di un’intestazione, senza i due punti.",
-    "inHint": "La maggior parte delle e-mail contiene il testo due volte: come testo semplice e come HTML. Modifica entrambi, altrimenti il testo cambia secondo il programma di posta."
+    "inHint": "La maggior parte delle e-mail contiene il testo due volte: come testo semplice e come HTML. Modifica entrambi, altrimenti il testo cambia secondo il programma di posta.",
+    "hints": {
+      "subject_prefix": "Mette questo testo davanti all’oggetto, se non c’è già. Finiscilo con uno spazio.",
+      "subject_append": "Mette questo testo dopo l’oggetto, se non c’è già. Comincialo con uno spazio.",
+      "subject_set": "L’e-mail riceve questo oggetto, qualunque avesse prima.",
+      "subject_replace": "Sostituisce ogni punto in cui si trova il testo. Il resto dell’oggetto rimane.",
+      "body_prepend": "Mette un paragrafo sopra il messaggio.",
+      "body_append": "Mette un paragrafo sotto il messaggio, per esempio un piè di pagina.",
+      "body_set": "Scarta il messaggio e invia questo testo al suo posto. Gli allegati rimangono.",
+      "body_replace": "Sostituisce ogni punto in cui si trova il testo. Il resto del messaggio rimane.",
+      "sender": "Cambia l’indirizzo Da che le persone vedono, e quello che riceve gli avvisi di mancata consegna. Il nome rimane. Gmail può rimettere l’indirizzo del suo account.",
+      "sender_name": "Cambia il nome accanto all’indirizzo Da. L’indirizzo rimane.",
+      "envelope": "Cambia solo l’indirizzo che i server usano e che riceve gli avvisi di mancata consegna. Le persone vedono ancora il vecchio Da.",
+      "reply_to": "Le risposte vanno a questo indirizzo invece che al mittente.",
+      "bcc": "Un destinatario in più, che gli altri non vedono.",
+      "header_set": "Dopo, l’e-mail ha questa intestazione una sola volta, con questo valore.",
+      "header_add": "Aggiunge l’intestazione, anche se ce n’è già una con questo nome.",
+      "header_replace": "Sostituisce ogni punto in cui si trova il testo in questa intestazione.",
+      "header_remove": "Rimuove tutte le intestazioni con questo nome."
+    },
+    "groups": {
+      "subject": "Oggetto",
+      "body": "Corpo del messaggio",
+      "people": "Mittente e destinatari",
+      "header": "Altre intestazioni"
+    },
+    "name": "Nome"
   },
   "ruleTest": {
-    "title": "Prova un messaggio",
-    "how": "Mostra che cosa fanno le regole di un’e-mail. Non si invia né si salva niente.",
+    "title": "Prova e anteprima",
+    "how": "Mostra come appare un’e-mail dopo le regole attuali, con un’e-mail precedente o una tua. Non si invia né si salva niente.",
     "none": "Un altro",
     "ip": "Indirizzo del client",
     "raw": "Messaggio",
@@ -933,19 +964,34 @@
     "group": "{{provider}}, primo nel gruppo di riserva {{group}}",
     "nobody": "Nessuno può inviarla",
     "refused": "{{to}} non riceve niente.",
-    "ipHint": "Conta se una regola chiede l’indirizzo. Se è vuoto, è l’indirizzo di questo computer."
+    "ipHint": "Conta se una regola chiede l’indirizzo. Se è vuoto, è l’indirizzo di questo computer.",
+    "mail": "Usa un’e-mail precedente",
+    "mailHint": "Solo e-mail di cui si conserva ancora il contenuto. Le regole la vedono come è arrivata. Ogni prova è annotata nel registro.",
+    "mailFind": "Cerca per oggetto, indirizzo o client",
+    "noMail": "Nessuna e-mail trovata",
+    "withMail": "Prova le regole attuali con questa e-mail",
+    "views": {
+      "after": "Dopo le regole",
+      "before": "Prima",
+      "changes": "Sorgente, a confronto"
+    }
   },
   "edits": {
     "by": "{{kind}}, con la regola {{rule}}",
     "before": "Prima: {{text}}",
-    "after": "Dopo: {{text}}"
+    "after": "Dopo: {{text}}",
+    "title": "Modifiche applicate",
+    "none": "Nessuna regola di modifica corrispondeva a questa e-mail.",
+    "own": "Le e-mail di prova e le notifiche di CMDsmtp non passano per le regole.",
+    "same": "La regola corrispondeva, ma non c’era niente da cambiare."
   },
   "notes": {
     "sealed": "Una parte firmata o cifrata non è stata modificata, perché si romperebbe.",
     "too_long": "Il testo era troppo lungo da modificare.",
     "dkim": "La modifica rompe la firma DKIM con cui è arrivata l’e-mail.",
     "no_provider": "Nessun provider attivo può inviarla. Un’e-mail vera come questa verrebbe rifiutata.",
-    "sender": "Questo provider potrebbe rifiutare l’e-mail, perché il suo indirizzo Da non è tra gli indirizzi mittente accettati."
+    "sender": "Questo provider potrebbe rifiutare l’e-mail, perché il suo indirizzo Da non è tra gli indirizzi mittente accettati.",
+    "google_from": "Gmail può sostituire questo indirizzo Da con quello del suo account. Per mantenerlo, aggiungilo in Gmail in Impostazioni, Account, «Invia messaggio come». Poi inseriscilo qui nel provider tra gli indirizzi mittente accettati, e questa nota sparisce."
   },
   "diff": {
     "skipped_one": "{{count}} riga uguale",
