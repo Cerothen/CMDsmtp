@@ -102,6 +102,11 @@ func (s *Server) signIn(w http.ResponseWriter, r *http.Request) error {
 	if err := body(w, r, &in); err != nil {
 		return err
 	}
+	if o, err := s.oidcSettings(r.Context()); err != nil {
+		return err
+	} else if o.PasswordOff {
+		return &Error{Status: http.StatusForbidden, Code: "password_off", Message: "Signing in with a password is turned off."}
+	}
 	ip := s.clientIP(r)
 	if wait := s.Limiter.Wait(ip); wait > 0 {
 		w.Header().Set("Retry-After", strconv.Itoa(int(wait.Seconds())+1))

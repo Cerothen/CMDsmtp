@@ -1,6 +1,6 @@
 # Sign-in and API tokens
 
-The name and password from the first start belong to the **superuser**. They always work, also when nothing else does. After the first start, the password is in the file `initial-password.txt` in the data folder.
+The name and password from the first start belong to the **superuser**. They work as long as you don't [turn that off](#without-a-password). After the first start, the password is in the file `initial-password.txt` in the data folder.
 
 ## Sign in
 
@@ -20,6 +20,20 @@ People sign in with the account they already have, at any service that speaks Op
 The return address begins with `https://` if you open CMDsmtp that way. If it was registered with `http://`, change it at the service.
 
 If nobody gets in, check **Claim with the groups**. That is the name under which your service sends the groups.
+
+## Without a password
+
+Once single sign-on works, you can turn off signing in with the password, under **Single sign-on**. Then the sign-in page shows only the button of the service.
+
+1. Save the settings of the service, with at least one group for **Admins**.
+2. Sign in through the service as an admin, for example in a private window. Before that, the switch can't be used, so that you don't lock yourself out.
+3. Turn on **Turn off signing in with the password** and save. Everybody who signed in with the password is signed out, except you.
+
+To change the service, its secret or the groups for admins later, turn the switch off in the same step. Then sign in once more and turn it on again.
+
+Making a backup in the web interface needs the superuser. Without the password, use `cmdsmtp backup` on the computer. API tokens and the sign-in of devices that send mail stay as they are.
+
+**If the service doesn't work and nobody gets in**, run `cmdsmtp reset-password` on the computer and restart CMDsmtp. The superuser gets a new password and can sign in with it again. If your data isn't in the usual place, add `--data-dir` and the folder.
 
 ## Roles
 

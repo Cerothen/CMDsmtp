@@ -148,6 +148,26 @@ test('notifications, statistics, tokens, a backup and single sign-on', async ({ 
   groups = ['nobody'];
   await guest.getByRole('link', { name: 'Sign in with Office' }).click();
   await expect(guest.getByText('Your account has no role here')).toBeVisible();
+
+  const off = page.getByRole('switch', { name: 'Turn off signing in with the password' });
+  await expect(off).toBeDisabled();
+  await page.getByRole('combobox', { name: 'Admins' }).fill('boss');
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled();
+  groups = ['boss'];
+  await guest.getByRole('link', { name: 'Sign in with Office' }).click();
+  await expect(guest.getByRole('navigation').getByRole('button', { name: 'Providers' })).toBeVisible();
+  await page.reload();
+  await off.check();
+  await expect(page.getByText('cmdsmtp reset-password')).toBeVisible();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled();
+  await guest.getByRole('button', { name: 'Account' }).click();
+  await guest.getByRole('menuitem', { name: 'Sign out' }).click();
+  await expect(guest.getByRole('link', { name: 'Sign in with Office' })).toBeVisible();
+  await expect(guest.getByText('Password sign-in is turned off')).toBeVisible();
+  await expect(guest.getByRole('button', { name: 'Sign in', exact: true })).toBeHidden();
   await other.close();
   expect(problems).toEqual([]);
 });

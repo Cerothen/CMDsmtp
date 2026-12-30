@@ -74,6 +74,7 @@
     "select": "Select"
   },
   "signIn": {
+    "passwordOff": "Password sign-in is turned off. If the service doesn't work, run cmdsmtp reset-password on the computer where CMDsmtp runs.",
     "title": "Sign in",
     "name": "Name",
     "password": "Password",
@@ -221,6 +222,7 @@
     "offline": "CMDsmtp doesn't answer. Check that it is running.",
     "internal": "Something went wrong. The log says more.",
     "wrong_password": "The name or the password is wrong.",
+    "password_off": "Signing in with a password is turned off. Use the button of the service.",
     "too_many_attempts": "Too many wrong passwords. Wait a little and try again.",
     "cross_origin": "This request came from another website.",
     "update_running": "An update is already being installed.",
@@ -300,6 +302,7 @@
       "too_short": "Use at least 12 characters.",
       "needs_openid": "The scopes need openid.",
       "needs_a_group": "Enter at least one group for a role, or nobody can sign in.",
+      "try_first": "An admin has to sign in through the service with exactly these settings first. Leave the password sign-in on, save, sign in as an admin, and then turn it off.",
       "no_answer": "The service doesn't answer as expected. Check the address.",
       "enter_again": "Enter this again. The stored one is only used with the service it was saved for.",
       "not_a_chat": "Enter a number such as -100123456, or a name such as @channel.",
@@ -1046,6 +1049,10 @@
     "noRules": "No rule matched in this time."
   },
   "oidc": {
+    "passwordOff": "Turn off signing in with the password",
+    "passwordOffHint": "Everybody then has to sign in through the service, also the superuser. Backups in the web interface need the superuser; without the password, make them on the command line.",
+    "tryFirst": "Save the settings and sign in once through the service as an admin, for example in a private window. After that, you can turn this on.",
+    "wayBack": "If the service ever fails, run cmdsmtp reset-password on the computer where CMDsmtp runs. It gives the superuser a new password and allows signing in with it again.",
     "title": "Single sign-on",
     "how": "People sign in with the account of a service that speaks OpenID Connect, such as Microsoft Entra ID, Google, Keycloak or Authentik. The groups there decide what they may do here.",
     "enabled": "Let people sign in through a service",
@@ -1071,7 +1078,7 @@
     "or": "or",
     "button": "Sign in with {{name}}",
     "failed": {
-      "no_answer": "The sign-in service doesn't answer or refused. Try again, or use your password.",
+      "no_answer": "The sign-in service doesn't answer or refused. Try again.",
       "stale": "This sign-in took too long or was used already. Try again.",
       "refused": "The sign-in service didn't let you in.",
       "no_role": "Your account has no role here. Ask whoever runs CMDsmtp."

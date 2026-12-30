@@ -40,7 +40,7 @@ export const tree: PageGroup[] = [
     { id: 'settings', label: tk('page.settings'), icon: IconSettings, tabs: [
       { id: 'personal', label: tk('account.title'), render: Personal, options: ['account.language', 'account.theme', 'password.title'] },
       { id: 'general', label: tk('common.general'), perm: 'admin', render: General, options: ['settings.hostname', 'settings.autoApprove', 'settings.autoSuppress', 'settings.suppressDays', 'settings.failedPerHour', 'settings.metricsOn', 'settings.metricsNetworks', 'settings.acmeEmail', 'settings.acmeBind', 'settings.acmeDirectory'] },
-      { id: 'sign-in', label: tk('oidc.title'), perm: 'own', render: SignInSettings, options: ['oidc.enabled', 'oidc.label', 'oidc.issuer', 'oidc.clientId', 'oidc.secret', 'oidc.roles', 'oidc.claim', 'oidc.scopes'] },
+      { id: 'sign-in', label: tk('oidc.title'), perm: 'own', render: SignInSettings, options: ['oidc.enabled', 'oidc.label', 'oidc.issuer', 'oidc.clientId', 'oidc.secret', 'oidc.roles', 'oidc.claim', 'oidc.scopes', 'oidc.passwordOff'] },
       { id: 'tokens', label: tk('tokens.title'), perm: 'own', render: Tokens },
       { id: 'retention', label: tk('settings.retention'), perm: 'admin', render: Retention, options: ['settings.bodyDays', 'settings.logDays', 'settings.maxBody'] },
       { id: 'backups', label: tk('backup.title'), perm: 'admin', render: Backups, options: ['backup.mail', 'backup.key', 'backup.passphrase', 'backup.password', 'backup.restore'] },

@@ -74,6 +74,7 @@
     "select": "Auswählen"
   },
   "signIn": {
+    "passwordOff": "Die Anmeldung mit Passwort ist ausgeschaltet. Wenn der Dienst nicht funktioniert, führen Sie cmdsmtp reset-password auf dem Computer aus, auf dem CMDsmtp läuft.",
     "title": "Anmelden",
     "name": "Name",
     "password": "Passwort",
@@ -221,6 +222,7 @@
     "offline": "CMDsmtp antwortet nicht. Prüfen Sie, ob es läuft.",
     "internal": "Etwas ist schiefgegangen. Mehr steht im Log.",
     "wrong_password": "Der Name oder das Passwort ist falsch.",
+    "password_off": "Die Anmeldung mit Passwort ist ausgeschaltet. Nehmen Sie die Schaltfläche des Dienstes.",
     "too_many_attempts": "Zu viele falsche Passwörter. Warten Sie ein wenig, und versuchen Sie es noch einmal.",
     "cross_origin": "Diese Anfrage kam von einer anderen Website.",
     "update_running": "Ein Update wird schon installiert.",
@@ -300,6 +302,7 @@
       "too_short": "Nehmen Sie mindestens 12 Zeichen.",
       "needs_openid": "Die Scopes brauchen openid.",
       "needs_a_group": "Geben Sie mindestens eine Gruppe für eine Rolle ein, sonst kann sich niemand anmelden.",
+      "try_first": "Zuerst muss sich ein Admin mit genau diesen Einstellungen über den Dienst anmelden. Lassen Sie die Anmeldung mit Passwort an, speichern Sie, melden Sie sich als Admin an, und schalten Sie sie dann aus.",
       "no_answer": "Der Dienst antwortet nicht wie erwartet. Prüfen Sie die Adresse.",
       "enter_again": "Geben Sie das noch einmal ein. Das gespeicherte gilt nur für den Dienst, für den es gespeichert wurde.",
       "not_a_chat": "Geben Sie eine Nummer wie -100123456 oder einen Namen wie @channel ein.",
@@ -1046,6 +1049,10 @@
     "noRules": "In dieser Zeit hat keine Regel gepasst."
   },
   "oidc": {
+    "passwordOff": "Anmeldung mit Passwort ausschalten",
+    "passwordOffHint": "Dann müssen sich alle über den Dienst anmelden, auch der Superuser. Sicherungen in der Weboberfläche brauchen den Superuser; ohne Passwort machen Sie sie auf der Befehlszeile.",
+    "tryFirst": "Speichern Sie die Einstellungen, und melden Sie sich einmal als Admin über den Dienst an, zum Beispiel in einem privaten Fenster. Danach können Sie dies einschalten.",
+    "wayBack": "Wenn der Dienst einmal ausfällt, führen Sie cmdsmtp reset-password auf dem Computer aus, auf dem CMDsmtp läuft. Der Superuser bekommt ein neues Passwort und kann sich wieder damit anmelden.",
     "title": "Single Sign-on",
     "how": "Man meldet sich mit dem Konto eines Dienstes an, der OpenID Connect spricht, etwa Microsoft Entra ID, Google, Keycloak oder Authentik. Die Gruppen dort bestimmen, was jemand hier darf.",
     "enabled": "Anmeldung über einen Dienst erlauben",
@@ -1071,7 +1078,7 @@
     "or": "oder",
     "button": "Anmelden mit {{name}}",
     "failed": {
-      "no_answer": "Der Anmeldedienst antwortet nicht oder hat abgelehnt. Versuchen Sie es noch einmal, oder nehmen Sie Ihr Passwort.",
+      "no_answer": "Der Anmeldedienst antwortet nicht oder hat abgelehnt. Versuchen Sie es noch einmal.",
       "stale": "Diese Anmeldung dauerte zu lange oder wurde schon benutzt. Versuchen Sie es noch einmal.",
       "refused": "Der Anmeldedienst hat Sie nicht hereingelassen.",
       "no_role": "Ihr Konto hat hier keine Rolle. Fragen Sie, wer CMDsmtp betreibt."

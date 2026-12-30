@@ -27,7 +27,7 @@ function OidcForm({ start }: { start: Oidc }) {
   return (
     <Stack maw={780}>
       <Text size="sm" c="dimmed">{t('oidc.how')}</Text>
-      <Option id="oidc.enabled"><Switch label={t('oidc.enabled')} checked={d.enabled} onChange={(e) => set({ enabled: e.currentTarget.checked })} /></Option>
+      <Option id="oidc.enabled"><Switch label={t('oidc.enabled')} checked={d.enabled} onChange={(e) => set(e.currentTarget.checked ? { enabled: true } : { enabled: false, passwordOff: false })} /></Option>
       {d.enabled && (
         <>
           <Fieldset legend={t('oidc.service')}>
@@ -51,6 +51,9 @@ function OidcForm({ start }: { start: Oidc }) {
               </SimpleGrid>
             </Stack>
           </Fieldset></Option>
+          <Option id="oidc.passwordOff"><Switch {...info(t('oidc.passwordOff'), t('oidc.passwordOffHint'), 'sign-in.md#without-a-password')} description={start.proven || d.passwordOff ? undefined : t('oidc.tryFirst')}
+            disabled={!start.proven && !d.passwordOff} checked={d.passwordOff} error={error('passwordOff')} onChange={(e) => set({ passwordOff: e.currentTarget.checked })} /></Option>
+          {d.passwordOff && <Alert color="orange">{t('oidc.wayBack')}</Alert>}
         </>
       )}
       <Group justify="flex-end"><Button disabled={!dirty} loading={save.isPending} onClick={submit}>{t('common.save')}</Button></Group>

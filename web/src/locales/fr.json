@@ -74,6 +74,7 @@
     "select": "Sélectionner"
   },
   "signIn": {
+    "passwordOff": "La connexion par mot de passe est désactivée. Si le service ne fonctionne pas, exécutez cmdsmtp reset-password sur l’ordinateur où tourne CMDsmtp.",
     "title": "Se connecter",
     "name": "Nom",
     "password": "Mot de passe",
@@ -221,6 +222,7 @@
     "offline": "CMDsmtp ne répond pas. Vérifiez qu’il est en marche.",
     "internal": "Quelque chose s’est mal passé. Le journal en dit plus.",
     "wrong_password": "Le nom ou le mot de passe est incorrect.",
+    "password_off": "La connexion par mot de passe est désactivée. Utilisez le bouton du service.",
     "too_many_attempts": "Trop de mots de passe incorrects. Attendez un peu et réessayez.",
     "cross_origin": "Cette demande vient d’un autre site web.",
     "update_running": "Une mise à jour est déjà en cours d’installation.",
@@ -300,6 +302,7 @@
       "too_short": "Utilisez au moins 12 caractères.",
       "needs_openid": "Les scopes doivent contenir openid.",
       "needs_a_group": "Saisissez au moins un groupe pour un rôle, sinon personne ne peut se connecter.",
+      "try_first": "Un administrateur doit d’abord se connecter par le service avec exactement ces réglages. Laissez la connexion par mot de passe activée, enregistrez, connectez-vous comme administrateur, puis désactivez-la.",
       "no_answer": "Le service ne répond pas comme prévu. Vérifiez l’adresse.",
       "enter_again": "Saisissez-le à nouveau. Celui qui est enregistré ne sert qu’avec le service pour lequel il a été enregistré.",
       "not_a_chat": "Saisissez un numéro comme -100123456, ou un nom comme @channel.",
@@ -1046,6 +1049,10 @@
     "noRules": "Aucune règle n’a correspondu pendant cette période."
   },
   "oidc": {
+    "passwordOff": "Désactiver la connexion par mot de passe",
+    "passwordOffHint": "Tout le monde doit alors se connecter par le service, même le superutilisateur. Les sauvegardes dans l’interface web demandent le superutilisateur ; sans mot de passe, faites-les en ligne de commande.",
+    "tryFirst": "Enregistrez les réglages et connectez-vous une fois par le service comme administrateur, par exemple dans une fenêtre privée. Vous pourrez ensuite activer ceci.",
+    "wayBack": "Si le service tombe en panne, exécutez cmdsmtp reset-password sur l’ordinateur où tourne CMDsmtp. Le superutilisateur reçoit un nouveau mot de passe et peut à nouveau s’en servir pour se connecter.",
     "title": "Authentification unique",
     "how": "Les gens se connectent avec le compte d’un service qui parle OpenID Connect, comme Microsoft Entra ID, Google, Keycloak ou Authentik. Les groupes de ce service décident de ce qu’ils peuvent faire ici.",
     "enabled": "Permettre la connexion par un service",
@@ -1071,7 +1078,7 @@
     "or": "ou",
     "button": "Se connecter avec {{name}}",
     "failed": {
-      "no_answer": "Le service de connexion ne répond pas ou a refusé. Réessayez, ou utilisez votre mot de passe.",
+      "no_answer": "Le service de connexion ne répond pas ou a refusé. Réessayez.",
       "stale": "Cette connexion a pris trop de temps ou a déjà servi. Réessayez.",
       "refused": "Le service de connexion ne vous a pas laissé entrer.",
       "no_role": "Votre compte n’a pas de rôle ici. Demandez à qui gère CMDsmtp."

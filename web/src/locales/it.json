@@ -74,6 +74,7 @@
     "select": "Seleziona"
   },
   "signIn": {
+    "passwordOff": "L’accesso con password è disattivato. Se il servizio non funziona, esegui cmdsmtp reset-password sul computer dove gira CMDsmtp.",
     "title": "Accedi",
     "name": "Nome",
     "password": "Password",
@@ -221,6 +222,7 @@
     "offline": "CMDsmtp non risponde. Controlla che sia in funzione.",
     "internal": "Qualcosa è andato storto. Il log dice di più.",
     "wrong_password": "Il nome o la password è sbagliata.",
+    "password_off": "L’accesso con password è disattivato. Usa il pulsante del servizio.",
     "too_many_attempts": "Troppe password sbagliate. Aspetta un po' e riprova.",
     "cross_origin": "Questa richiesta viene da un altro sito web.",
     "update_running": "È già in corso l’installazione di un aggiornamento.",
@@ -300,6 +302,7 @@
       "too_short": "Usa almeno 12 caratteri.",
       "needs_openid": "Gli scope devono contenere openid.",
       "needs_a_group": "Inserisci almeno un gruppo per un ruolo, altrimenti nessuno può accedere.",
+      "try_first": "Prima un amministratore deve accedere tramite il servizio con esattamente queste impostazioni. Lascia attivo l’accesso con password, salva, accedi come amministratore e poi disattivalo.",
       "no_answer": "Il servizio non risponde come previsto. Controlla l’indirizzo.",
       "enter_again": "Inseriscilo di nuovo. Quello salvato vale solo per il servizio per cui è stato salvato.",
       "not_a_chat": "Inserisci un numero come -100123456, o un nome come @channel.",
@@ -1046,6 +1049,10 @@
     "noRules": "Nessuna regola corrispondente in questo periodo."
   },
   "oidc": {
+    "passwordOff": "Disattiva l’accesso con password",
+    "passwordOffHint": "Tutti devono allora accedere tramite il servizio, anche il superutente. I backup nell’interfaccia web richiedono il superutente; senza password, falli dalla riga di comando.",
+    "tryFirst": "Salva le impostazioni e accedi una volta tramite il servizio come amministratore, per esempio in una finestra privata. Poi potrai attivare questa opzione.",
+    "wayBack": "Se il servizio smette di funzionare, esegui cmdsmtp reset-password sul computer dove gira CMDsmtp. Il superutente riceve una nuova password e può di nuovo usarla per accedere.",
     "title": "Single sign-on",
     "how": "Si accede con l’account di un servizio che parla OpenID Connect, come Microsoft Entra ID, Google, Keycloak o Authentik. I gruppi del servizio decidono che cosa si può fare qui.",
     "enabled": "Permetti l’accesso tramite un servizio",
@@ -1071,7 +1078,7 @@
     "or": "o",
     "button": "Accedi con {{name}}",
     "failed": {
-      "no_answer": "Il servizio di accesso non risponde o ha rifiutato. Riprova, o usa la tua password.",
+      "no_answer": "Il servizio di accesso non risponde o ha rifiutato. Riprova.",
       "stale": "Questo accesso è durato troppo o è già stato usato. Riprova.",
       "refused": "Il servizio di accesso non ti ha fatto entrare.",
       "no_role": "Il tuo account non ha un ruolo qui. Chiedi a chi gestisce CMDsmtp."

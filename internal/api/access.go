@@ -2,7 +2,10 @@ package api
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/netip"
 	"net/url"
@@ -153,7 +156,34 @@ type oidcSettings struct {
 	Admins    []string `json:"admins"`
 	Operators []string `json:"operators"`
 	Viewers   []string `json:"viewers"`
-	Secret    []byte   `json:"secret,omitempty"` // sealed
+	// PasswordOff leaves the service as the only way in, once an admin came in through it.
+	PasswordOff bool   `json:"passwordOff"`
+	Secret      []byte `json:"secret,omitempty"` // sealed
+}
+
+// provenKey holds the connection through which an admin came in last. It tells whether the password can be spared.
+const provenKey = "oidc.proven"
+
+// connection stands for everything that decides whether an admin gets in.
+func (o *oidcSettings) connection() string {
+	b, _ := json.Marshal([]any{o.Issuer, o.ClientID, o.Scopes, o.Claim, o.Admins, o.Secret})
+	return fmt.Sprintf("%x", sha256.Sum256(b))
+}
+
+func (s *Server) proven(ctx context.Context, o *oidcSettings) (bool, error) {
+	var last string
+	err := s.Core.Setting(ctx, provenKey, &last)
+	return last == o.connection(), err
+}
+
+// AllowPassword turns the sign-in with the password on again, and says whether it was off.
+func AllowPassword(ctx context.Context, core *store.DB) (bool, error) {
+	var o oidcSettings
+	if err := core.Setting(ctx, oidcKey, &o); err != nil || !o.PasswordOff {
+		return false, err
+	}
+	o.PasswordOff = false
+	return true, core.SetSetting(ctx, oidcKey, o)
 }
 
 func (s *Server) oidcSettings(ctx context.Context) (o oidcSettings, err error) {
@@ -167,9 +197,13 @@ func (s *Server) oidc(w http.ResponseWriter, r *http.Request, u *User) error {
 	if err != nil {
 		return err
 	}
+	proven, err := s.proven(r.Context(), &o)
+	if err != nil {
+		return err
+	}
 	set := len(o.Secret) > 0
 	o.Secret = nil
-	return reply(w, http.StatusOK, map[string]any{"settings": o, "secretSet": set, "returnAddress": s.returnAddress(r)})
+	return reply(w, http.StatusOK, map[string]any{"settings": o, "secretSet": set, "proven": proven, "returnAddress": s.returnAddress(r)})
 }
 
 func (s *Server) saveOIDC(w http.ResponseWriter, r *http.Request, u *User) error {
@@ -207,6 +241,13 @@ func (s *Server) saveOIDC(w http.ResponseWriter, r *http.Request, u *User) error
 	} else {
 		c.that(len(old.Secret) == 0, "secret", "enter_again")
 	}
+	if o.PasswordOff = o.PasswordOff && o.Enabled; o.PasswordOff {
+		proven, err := s.proven(r.Context(), &o)
+		if err != nil {
+			return err
+		}
+		c.that(proven, "passwordOff", "try_first")
+	}
 	if err := c.err(); err != nil {
 		return err
 	}
@@ -224,6 +265,12 @@ func (s *Server) saveOIDC(w http.ResponseWriter, r *http.Request, u *User) error
 	// Whoever came in by the old rules has to come in again.
 	if _, err := s.Core.W.ExecContext(r.Context(), "DELETE FROM sessions WHERE role <> '' AND hash <> ?", u.hash); err != nil {
 		return err
+	}
+	if o.PasswordOff && !old.PasswordOff {
+		// So do those who came in with the password.
+		if _, err := s.Core.W.ExecContext(r.Context(), "DELETE FROM sessions WHERE role = '' AND hash <> ?", u.hash); err != nil {
+			return err
+		}
 	}
 	o.Secret = nil
 	s.record(r, u.Name, "oidc.changed", "Changed the sign-in through an identity service", map[string]any{"settings": o, "newSecret": in.Secret != ""})
@@ -247,7 +294,7 @@ func (s *Server) signInWays(w http.ResponseWriter, r *http.Request) error {
 	if o.Enabled {
 		label = o.Label
 	}
-	return reply(w, http.StatusOK, map[string]string{"oidc": label})
+	return reply(w, http.StatusOK, map[string]any{"oidc": label, "password": !o.PasswordOff})
 }
 
 func (s *Server) returnAddress(r *http.Request) string {
@@ -388,6 +435,16 @@ func (s *Server) finishOIDC(w http.ResponseWriter, r *http.Request) error {
 	}
 	if err := s.startSession(w, r, name, role); err != nil {
 		return err
+	}
+	if role == "admin" {
+		if known, err := s.proven(ctx, &o); err != nil {
+			return err
+		} else if !known {
+			if err := s.Core.SetSetting(ctx, provenKey, o.connection()); err != nil {
+				return err
+			}
+			s.Changed("oidc")
+		}
 	}
 	s.record(r, name, "session.start", "Signed in through "+o.Label+" as "+role, nil)
 	http.Redirect(w, r, "/", http.StatusFound)

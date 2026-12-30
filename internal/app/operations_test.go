@@ -417,3 +417,80 @@ func TestRolesAndTokens(t *testing.T) {
 	viewer.want(401, "GET", "/api/session", nil)
 	r.want(200, "GET", "/api/session", nil)
 }
+
+func TestPasswordSignInOff(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "data")
+	r := start(t, dir)
+	r.enter(dir)
+	visitor := func(r *running) *running {
+		g := &running{t: t, base: r.base, http: &http.Client{}}
+		g.http.Jar, _ = cookiejar.New(nil)
+		return g
+	}
+	password := map[string]string{"username": "admin", "password": chosen}
+	i := newIdentityService(t)
+	come := func(group string) *running {
+		t.Helper()
+		i.claims = map[string]any{"email": "a@example.com", "groups": []string{group}}
+		g := visitor(r)
+		res, err := g.http.Get(r.base + "/api/oidc/start")
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		g.want(200, "GET", "/api/session", nil)
+		return g
+	}
+	set := map[string]any{"enabled": true, "label": "Office", "issuer": i.URL, "clientId": "app", "secret": "s3cret", "scopes": "openid", "claim": "groups", "admins": []string{"boss"}, "operators": []string{}, "viewers": []string{"staff"}, "passwordOff": true}
+	save := func(who *running, code int, off bool) {
+		t.Helper()
+		set["passwordOff"] = off
+		who.want(code, "PUT", "/api/oidc", set)
+		set["secret"] = ""
+	}
+	// Not before an admin came in through exactly this service; a viewer proves nothing.
+	save(r, 422, true)
+	set["secret"] = "s3cret"
+	save(r, 204, false)
+	come("staff")
+	save(r, 422, true)
+	come("boss")
+	set["admins"] = []string{"nobody"}
+	save(r, 422, true)
+	set["admins"] = []string{"boss"}
+	other := visitor(r)
+	other.want(200, "POST", "/api/session", password)
+	save(r, 204, true)
+
+	r.want(200, "GET", "/api/session", nil)
+	other.want(401, "GET", "/api/session", nil)
+	other.want(403, "POST", "/api/session", password)
+	if w := other.want(200, "GET", "/api/sign-in", nil); w["password"] != false || w["oidc"] != "Office" {
+		t.Error(w)
+	}
+	admin := come("boss")
+	// While it is off, nothing that admins need to get in can change.
+	set["claim"] = "roles"
+	save(admin, 422, true)
+	set["claim"] = "groups"
+	// Without the service, the password is needed again.
+	set["enabled"] = false
+	save(admin, 204, true)
+	visitor(r).want(200, "POST", "/api/session", password)
+	set["enabled"] = true
+	save(admin, 204, true)
+	visitor(r).want(403, "POST", "/api/session", password)
+
+	// The way back in when the service is gone.
+	i.Close()
+	r.stop()
+	var out strings.Builder
+	if err := ResetPassword(t.Context(), Options{DataDir: dir, Stderr: &out}); err != nil {
+		t.Fatal(err)
+	}
+	r = start(t, dir)
+	fresh := strings.Fields(out.String())[3]
+	if s := visitor(r).want(200, "POST", "/api/session", map[string]string{"username": "admin", "password": fresh}); s["role"] != "superuser" {
+		t.Error(s)
+	}
+}

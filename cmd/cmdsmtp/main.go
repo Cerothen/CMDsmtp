@@ -29,7 +29,7 @@ Commands:
   install         Make CMDsmtp a service that starts with the computer, or update it
   update          Install the newest release and restart the service
   uninstall       Remove the service; the data stays
-  reset-password  Give the superuser a new random password
+  reset-password  Give the superuser a new random password, and allow signing in with it
   healthcheck     Exit with 0 if a running CMDsmtp works
   version         Print the version
 

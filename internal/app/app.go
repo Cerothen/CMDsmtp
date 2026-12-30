@@ -331,7 +331,14 @@ func ResetPassword(ctx context.Context, o Options) error {
 	if _, err := core.W.ExecContext(ctx, "DELETE FROM sessions"); err != nil {
 		return err
 	}
-	if err := core.AddAudit(ctx, store.Entry{Actor: "command line", Action: "password.reset", Summary: "Reset the superuser's password"}); err != nil {
+	// This is the way back in when the identity service doesn't work.
+	summary := "Reset the superuser's password"
+	if was, err := api.AllowPassword(ctx, core); err != nil {
+		return err
+	} else if was {
+		summary += " and turned the sign-in with it on again"
+	}
+	if err := core.AddAudit(ctx, store.Entry{Actor: "command line", Action: "password.reset", Summary: summary}); err != nil {
 		return err
 	}
 	fmt.Fprintf(o.Stderr, "\n  name      %s\n  password  %s\n\n  Restart CMDsmtp if it is running.\n\n", cfg.Admin.Username, password)

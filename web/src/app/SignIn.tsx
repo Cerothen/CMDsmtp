@@ -1,4 +1,4 @@
-import { Alert, Anchor, Button, Card, Center, Divider, Group, PasswordInput, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Alert, Anchor, Button, Card, Center, Divider, Group, Loader, PasswordInput, Stack, Text, TextInput, Title } from '@mantine/core';
 import { useDocumentTitle } from '@mantine/hooks';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent, type ReactNode } from 'react';
@@ -27,7 +27,8 @@ export function SignIn() {
     const why = new URLSearchParams(location.search).get('signin');
     return why && known(`oidc.failed.${why}`) ? t(`oidc.failed.${why}`) : '';
   });
-  const other = useQuery({ queryKey: ['session', 'ways'], queryFn: () => api<{ oidc: string }>('GET', '/sign-in') }).data?.oidc;
+  const ways = useQuery({ queryKey: ['session', 'ways'], queryFn: () => api<{ oidc: string; password: boolean }>('GET', '/sign-in') });
+  const other = ways.data?.oidc, withPassword = ways.data?.password !== false;
   const [busy, setBusy] = useState(false);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -43,16 +44,20 @@ export function SignIn() {
   };
   return (
     <Entry title={t('signIn.title')}>
-      <form onSubmit={(e) => void submit(e)}>
-        <Stack gap="sm">
-          {error && <Alert color="red" role="alert">{error}</Alert>}
-          <TextInput label={t('signIn.name')} value={username} onChange={(e) => setName(e.currentTarget.value)} autoComplete="username" autoCapitalize="none" autoFocus required withAsterisk={false} />
-          <PasswordInput label={t('signIn.password')} value={password} onChange={(e) => setPassword(e.currentTarget.value)} autoComplete="current-password" required withAsterisk={false} />
-          <Button type="submit" loading={busy} mt="xs">{t('signIn.submit')}</Button>
-          <Text size="xs" c="dimmed">{t('signIn.hint')}</Text>
-        </Stack>
-      </form>
-      {other && <><Divider label={t('oidc.or')} /><Button component="a" href="/api/oidc/start" variant="default">{t('oidc.button', { name: other })}</Button></>}
+      {error && <Alert color="red" role="alert">{error}</Alert>}
+      {ways.isPending && <Center py="md"><Loader size="sm" /></Center>}
+      {!ways.isPending && withPassword && (
+        <form onSubmit={(e) => void submit(e)}>
+          <Stack gap="sm">
+            <TextInput label={t('signIn.name')} value={username} onChange={(e) => setName(e.currentTarget.value)} autoComplete="username" autoCapitalize="none" autoFocus required withAsterisk={false} />
+            <PasswordInput label={t('signIn.password')} value={password} onChange={(e) => setPassword(e.currentTarget.value)} autoComplete="current-password" required withAsterisk={false} />
+            <Button type="submit" loading={busy} mt="xs">{t('signIn.submit')}</Button>
+            <Text size="xs" c="dimmed">{t('signIn.hint')}</Text>
+          </Stack>
+        </form>
+      )}
+      {other && <>{withPassword && <Divider label={t('oidc.or')} />}<Button component="a" href="/api/oidc/start" variant={withPassword ? 'default' : 'filled'}>{t('oidc.button', { name: other })}</Button></>}
+      {!withPassword && <Text size="xs" c="dimmed">{t('signIn.passwordOff')}</Text>}
     </Entry>
   );
 }
