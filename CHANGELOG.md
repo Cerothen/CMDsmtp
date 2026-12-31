@@ -1,5 +1,9 @@
 # Changelog
 
+## v2026.12.31.1653
+
+The first full release. The program is the same as the preview 2026.12.31.1632; only the readme and the article about the installation changed.
+
 ## v2026.12.31.1632
 
 ### NEW
