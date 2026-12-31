@@ -21,7 +21,7 @@ Remember to paste a new one before it expires. The list shows a mark 30 days ahe
 
 ## For a provider
 
-A few servers ask CMDsmtp for a certificate too. Paste it here, and choose it in the window of the [provider](providers.md#server-and-encryption) under **Client certificate**.
+A few servers ask CMDsmtp for a certificate too, such as a [connector of Microsoft 365](providers.md#set-up-a-connector). Paste or fetch it here, and choose it in the window of the [provider](providers.md#server-and-encryption) under **Client certificate**.
 
 ## The web interface
 

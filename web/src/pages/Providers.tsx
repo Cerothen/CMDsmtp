@@ -23,7 +23,7 @@ const blank = {
 /** What each service needs, and its ways to sign in with the best one first. */
 const SERVICES: Record<Provider['kind'], { host: string; ways: Provider['auth'][]; console?: string }> = {
   google: { host: 'smtp.gmail.com', ways: ['oauth', 'password'], console: 'https://console.cloud.google.com/auth/clients' },
-  microsoft: { host: 'smtp.office365.com', ways: ['oauth', 'oauth_app', 'password'], console: 'https://entra.microsoft.com' },
+  microsoft: { host: 'smtp.office365.com', ways: ['oauth', 'oauth_app', 'none', 'password'], console: 'https://entra.microsoft.com' },
   proton: { host: 'smtp.protonmail.ch', ways: ['password'] },
   exchange: { host: '', ways: ['password', 'none'] },
   smtp: { host: '', ways: ['password', 'none', 'oauth', 'oauth_app'] },
@@ -68,9 +68,12 @@ function ProviderForm({ row, onClose, onSaved }: ItemProps<Provider>) {
     else if (d.auth === 'oauth' && !row?.connectedAt) restart({ ...d, secret: '', version: d.version + 1 });
     else onClose();
   } });
+  // A connector of Microsoft 365 knows CMDsmtp by its certificate or address, on a server of its own.
+  const connector = d.kind === 'microsoft' && d.auth === 'none';
+  const way = (auth: Provider['auth']) => change({ auth, ...(d.kind === 'microsoft' && connector !== (auth === 'none') && { tlsMode: 'starttls', ...(connector ? { host: SERVICES.microsoft.host, port: 587 } : { host: '', port: 25 }) }) });
   const pick = (kind: Provider['kind']) => {
     const s = SERVICES[kind], known = Object.values(SERVICES).some((x) => x.host && x.host === d.host);
-    change({ kind, auth: s.ways[0], ...((s.host || known) && { host: s.host, port: 587, tlsMode: 'starttls' }), ...((!d.name || KINDS.some((k) => t(`providers.kinds.${k}`) === d.name)) && { name: kind === 'smtp' ? '' : t(`providers.kinds.${kind}`) }) });
+    change({ kind, auth: s.ways[0], ...((s.host || known || connector) && { host: s.host, port: 587, tlsMode: 'starttls' }), ...((!d.name || KINDS.some((k) => t(`providers.kinds.${k}`) === d.name)) && { name: kind === 'smtp' ? '' : t(`providers.kinds.${kind}`) }) });
   };
   const guide = `providers.guide.${d.kind}_${d.auth}`;
   const testable = !!d.host && !(oauth && (dirty || !row || (d.auth === 'oauth' && !row.connectedAt)));
@@ -94,8 +97,8 @@ function ProviderForm({ row, onClose, onSaved }: ItemProps<Provider>) {
         <Fieldset legend={t('providers.signInSection')}>
           <Stack gap="sm">
             {SERVICES[d.kind].ways.length > 1 && (
-              <Option id="providers.auth"><Input.Wrapper label={<>{t('providers.auth')}<Info text={t('providers.authHint')} more="providers.md#connect-with-oauth" /></>} labelElement="div" error={error('auth')}>
-                <div><SegmentedControl aria-label={t('providers.auth')} data={SERVICES[d.kind].ways.map((value) => ({ value, label: t(`providers.ways.${value}`) }))} value={d.auth} onChange={(v) => change({ auth: v as Provider['auth'] })} /></div>
+              <Option id="providers.auth"><Input.Wrapper label={<>{t('providers.auth')}<Info text={t('providers.authHint')} more={d.kind === 'microsoft' ? 'providers.md#microsoft-365' : 'providers.md#connect-with-oauth'} /></>} labelElement="div" error={error('auth')}>
+                <div><SegmentedControl aria-label={t('providers.auth')} data={SERVICES[d.kind].ways.map((value) => ({ value, label: t(d.kind === 'microsoft' && value === 'none' ? 'providers.connector' : `providers.ways.${value}`) }))} value={d.auth} onChange={(v) => way(v as Provider['auth'])} /></div>
               </Input.Wrapper></Option>
             )}
             {d.kind === 'microsoft' && d.auth === 'password' && <Alert color="orange">{t('providers.microsoftPassword')}</Alert>}
@@ -103,6 +106,7 @@ function ProviderForm({ row, onClose, onSaved }: ItemProps<Provider>) {
               <Alert color="blue" title={t('providers.guideTitle')}>
                 <List type="ordered" size="sm" spacing={4}>{list(guide).map((x) => <List.Item key={x}>{x}</List.Item>)}</List>
                 {oauth && SERVICES[d.kind].console && <Anchor size="sm" href={SERVICES[d.kind].console} target="_blank" rel="noreferrer">{t(`providers.console.${d.kind}`)}</Anchor>}
+                {connector && <Anchor size="sm" href="https://admin.cloud.microsoft/exchange#/connectors" target="_blank" rel="noreferrer">{t('providers.console.connector')}</Anchor>}
               </Alert>
             )}
             {d.auth === 'oauth' && <CopyField label={t('connect.return')} hint={t('connect.returnHint')} value={returnAddress()} />}
@@ -132,7 +136,7 @@ function ProviderForm({ row, onClose, onSaved }: ItemProps<Provider>) {
         <Fieldset legend={t('providers.serverSection')}>
           <Stack gap="sm">
             <SimpleGrid cols={{ base: 1, sm: 2 }}>
-              <Option id="providers.host"><TextInput label={t('providers.host')} required description={t('providers.hostHint')} {...text('host')} /></Option>
+              <Option id="providers.host"><TextInput label={t('providers.host')} required description={t(connector ? 'providers.hostHintConnector' : 'providers.hostHint')} {...text('host')} /></Option>
               <Option id="providers.port"><NumberInput {...info(t('providers.port'), t('providers.portHint'))} required min={1} max={65535} hideControls allowDecimal={false} value={d.port} error={error('port')} onChange={(v) => change({ port: Number(v) })} /></Option>
             </SimpleGrid>
             <Option id="providers.tls"><Input.Wrapper label={<>{t('providers.tls')}<Info text={t('providers.tlsHint')} /></>} labelElement="div" error={error('tlsMode')}>

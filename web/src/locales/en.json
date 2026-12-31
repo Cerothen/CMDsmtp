@@ -432,6 +432,7 @@
     "isDefaultHint": "Sends everything that isn't meant for another provider. There is always one default.",
     "host": "Server name",
     "hostHint": "For example smtp.example.com.",
+    "hostHintConnector": "The MX address of your domain, such as example-com.mail.protection.outlook.com.",
     "port": "Port",
     "tls": "Encryption",
     "tlsModes": {
@@ -480,11 +481,13 @@
       "password": "Password",
       "none": "No sign-in"
     },
+    "connector": "Connector",
     "microsoftPassword": "Microsoft turns off passwords for sending mail, step by step from the end of January 2027. Use OAuth instead.",
     "guideTitle": "How to set it up",
     "console": {
       "google": "Open Google Cloud",
-      "microsoft": "Open Microsoft Entra"
+      "microsoft": "Open Microsoft Entra",
+      "connector": "Open the connectors in Exchange"
     },
     "guide": {
       "google_oauth": [
@@ -510,6 +513,13 @@
         "In Exchange Online PowerShell, run New-ServicePrincipal with the application ID and the object ID. Take the object ID from Enterprise applications, not from App registrations.",
         "Give that service principal access to the mailbox with Add-MailboxPermission and FullAccess.",
         "Turn on Authenticated SMTP for the mailbox in the Microsoft 365 admin center."
+      ],
+      "microsoft_none": [
+        "In the Microsoft 365 admin center, open Settings, Domains, your domain, DNS records. Copy the value of its MX record and enter it as the server below. Keep port 25 and STARTTLS.",
+        "In the Exchange admin center, under Mail flow, Connectors, add a connector from Your organization's email server to Office 365.",
+        "Best: let it check the certificate. Enter *. and your domain there, and choose a certificate for a name in this domain below, under Client certificate. It can't be a self-signed one.",
+        "Or let it check the IP address. Enter your public address there. It must be a fixed one that nobody else uses.",
+        "Add your public address to the SPF record of your domain."
       ],
       "proton_password": [
         "You need a paid Proton plan with an address in your own domain.",

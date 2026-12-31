@@ -106,7 +106,8 @@ func (r *Relay) connect(ctx context.Context, p *store.Provider, token string) (c
 		if err != nil {
 			return nil, "", &problem{"tls", err}
 		}
-		conf.Certificates = []tls.Certificate{*pair}
+		// Somebody chose it for this server, so it goes there even if the server names other issuers.
+		conf.GetClientCertificate = func(*tls.CertificateRequestInfo) (*tls.Certificate, error) { return pair, nil }
 	}
 	if p.CertSHA256 != "" {
 		conf.InsecureSkipVerify = true // the fingerprint is checked instead

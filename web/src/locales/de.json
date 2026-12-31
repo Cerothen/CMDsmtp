@@ -432,6 +432,7 @@
     "isDefaultHint": "Sendet alles, was nicht für einen anderen Anbieter bestimmt ist. Es gibt immer genau einen.",
     "host": "Servername",
     "hostHint": "Zum Beispiel smtp.example.com.",
+    "hostHintConnector": "Die MX-Adresse Ihrer Domain, zum Beispiel example-com.mail.protection.outlook.com.",
     "port": "Port",
     "tls": "Verschlüsselung",
     "tlsModes": {
@@ -480,11 +481,13 @@
       "password": "Passwort",
       "none": "Ohne Anmeldung"
     },
+    "connector": "Connector",
     "microsoftPassword": "Microsoft schaltet Passwörter für das Senden von E-Mails ab Ende Januar 2027 schrittweise ab. Nehmen Sie stattdessen OAuth.",
     "guideTitle": "So richten Sie es ein",
     "console": {
       "google": "Google Cloud öffnen",
-      "microsoft": "Microsoft Entra öffnen"
+      "microsoft": "Microsoft Entra öffnen",
+      "connector": "Connectors in Exchange öffnen"
     },
     "guide": {
       "google_oauth": [
@@ -510,6 +513,13 @@
         "Führen Sie in Exchange Online PowerShell New-ServicePrincipal mit der Anwendungs-ID und der Objekt-ID aus. Nehmen Sie die Objekt-ID aus den Unternehmensanwendungen, nicht aus den App-Registrierungen.",
         "Geben Sie diesem Dienstprinzipal mit Add-MailboxPermission und FullAccess Zugriff auf das Postfach.",
         "Schalten Sie im Microsoft 365 Admin Center für das Postfach authentifiziertes SMTP ein."
+      ],
+      "microsoft_none": [
+        "Öffnen Sie im Microsoft 365 Admin Center „Einstellungen“, „Domänen“, Ihre Domain, „DNS-Einträge“. Kopieren Sie den Wert des MX-Eintrags, und geben Sie ihn unten als Server ein. Lassen Sie Port 25 und STARTTLS stehen.",
+        "Fügen Sie im Exchange Admin Center unter „Nachrichtenfluss“, „Connectors“ einen Connector vom E-Mail-Server Ihrer Organisation zu Office 365 hinzu.",
+        "Am besten prüft er das Zertifikat. Geben Sie dort *. und Ihre Domain ein, und wählen Sie unten unter „Client-Zertifikat“ ein Zertifikat für einen Namen in dieser Domain. Ein selbstsigniertes geht nicht.",
+        "Oder er prüft die IP-Adresse. Geben Sie dort Ihre öffentliche Adresse ein. Sie muss fest sein, und niemand sonst darf sie benutzen.",
+        "Nehmen Sie Ihre öffentliche Adresse in den SPF-Eintrag Ihrer Domain auf."
       ],
       "proton_password": [
         "Sie brauchen einen bezahlten Proton-Tarif mit einer Adresse in Ihrer eigenen Domain.",

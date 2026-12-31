@@ -432,6 +432,7 @@
     "isDefaultHint": "Invia tutto ciò che non è destinato a un altro provider. Ce n’è sempre uno predefinito.",
     "host": "Nome del server",
     "hostHint": "Per esempio smtp.example.com.",
+    "hostHintConnector": "L’indirizzo MX del tuo dominio, per esempio example-com.mail.protection.outlook.com.",
     "port": "Porta",
     "tls": "Cifratura",
     "tlsModes": {
@@ -480,11 +481,13 @@
       "password": "Password",
       "none": "Senza accesso"
     },
+    "connector": "Connettore",
     "microsoftPassword": "Microsoft disattiva le password per l’invio di e-mail, passo dopo passo da fine gennaio 2027. Usa invece OAuth.",
     "guideTitle": "Come configurarlo",
     "console": {
       "google": "Apri Google Cloud",
-      "microsoft": "Apri Microsoft Entra"
+      "microsoft": "Apri Microsoft Entra",
+      "connector": "Apri i connettori in Exchange"
     },
     "guide": {
       "google_oauth": [
@@ -510,6 +513,13 @@
         "In Exchange Online PowerShell, esegui New-ServicePrincipal con l’ID applicazione e l’ID oggetto. Prendi l’ID oggetto dalle applicazioni aziendali, non dalle registrazioni app.",
         "Dai a questa entità servizio l’accesso alla cassetta postale con Add-MailboxPermission e FullAccess.",
         "Attiva SMTP autenticato per la cassetta postale nell’interfaccia di amministrazione di Microsoft 365."
+      ],
+      "microsoft_none": [
+        "Nell’interfaccia di amministrazione di Microsoft 365, apri «Impostazioni», «Domini», il tuo dominio, «Record DNS». Copia il valore del record MX e inseriscilo qui sotto come server. Lascia la porta 25 e STARTTLS.",
+        "Nell’interfaccia di amministrazione di Exchange, in «Flusso di posta», «Connettori», aggiungi un connettore dal server di posta della tua organizzazione a Office 365.",
+        "La scelta migliore: fagli controllare il certificato. Inserisci lì *. e il tuo dominio, e scegli qui sotto, in «Certificato client», un certificato per un nome di questo dominio. Uno autofirmato non va bene.",
+        "Oppure fagli controllare l’indirizzo IP. Inserisci lì il tuo indirizzo pubblico. Deve essere fisso e nessun altro deve usarlo.",
+        "Aggiungi il tuo indirizzo pubblico al record SPF del tuo dominio."
       ],
       "proton_password": [
         "Serve un piano Proton a pagamento con un indirizzo nel tuo dominio.",

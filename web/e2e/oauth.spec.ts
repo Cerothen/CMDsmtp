@@ -46,6 +46,19 @@ test('connect a provider with OAuth', async ({ page }) => {
   await expect(win.getByText('SMTP.SendAsApp')).toBeVisible();
   await win.getByText('Password', { exact: true }).first().click();
   await expect(win.getByText('Microsoft turns off passwords')).toBeVisible();
+  // A connector has a server of its own, and no sign-in.
+  await win.getByText('Connector', { exact: true }).click();
+  await expect(win.getByText('add a connector from')).toBeVisible();
+  await expect(field('Server name')).toHaveValue('');
+  await expect(field('Port')).toHaveValue('25');
+  await field('Server name').fill('example-com.mail.protection.outlook.com');
+  await win.getByRole('button', { name: 'Save' }).click();
+  await expect(win).toBeHidden();
+  await page.getByText('example-com.mail.protection.outlook.com:25').first().click();
+  await expect(field('Server name')).toHaveValue('example-com.mail.protection.outlook.com');
+  await win.getByText('OAuth', { exact: true }).click();
+  await expect(field('Server name')).toHaveValue('smtp.office365.com');
+  await expect(field('Port')).toHaveValue('587');
   await choose('Proton Mail');
   await expect(field('Server name')).toHaveValue('smtp.protonmail.ch');
   await choose('Google');

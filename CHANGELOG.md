@@ -5,11 +5,16 @@
 ### NEW
 
 - Two more help articles: Installation, for every system, and How CMDsmtp is built, with the choices behind it.
+- Microsoft 365 can send through a connector, without a mailbox: choose **Connector** as the way to sign in. The steps are in the window and in the help.
 
 ### IMPROVED
 
 - The articles about certificates, updates and backups say more: reverse proxies, what happens during an update, and the passphrase on the command line.
 - The client certificate and the certificate fingerprint of a provider stand under Server, below the encryption, and no longer under Limits.
+
+### FIXED
+
+- The client certificate of a provider is now also shown to servers that name other issuers. Before, such a server got none.
 
 ## v2026.12.30.0424
 

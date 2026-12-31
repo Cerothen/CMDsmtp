@@ -27,8 +27,30 @@ Microsoft turns off passwords for sending mail, step by step from the end of Jan
 | --- | --- |
 | **OAuth** | Somebody signs in once with a mailbox |
 | **OAuth as an app** | Nobody signs in. An administrator gives the app access to a mailbox, with a few commands in PowerShell |
+| **Connector** | Sending from any address of your domain, without a mailbox. Your organization recognizes CMDsmtp by its certificate or its public address |
 
-In both cases, authenticated SMTP must be turned on for the mailbox in the Microsoft 365 admin center.
+With OAuth, authenticated SMTP must be turned on for the mailbox in the Microsoft 365 admin center.
+
+### Set up a connector
+
+You need a domain that is set up in Microsoft 365, and a network that lets port 25 out. Many internet providers and cloud services block it. Microsoft doesn't allow this way from programs that a third party hosts, such as in Azure.
+
+1. In the [Microsoft 365 admin center](https://admin.microsoft.com/#/Domains), open your domain and its **DNS records**. Copy the value of the MX record, such as `example-com.mail.protection.outlook.com`.
+2. Here, make a provider for Microsoft 365 and choose **Connector**. Enter that value as the server. Port 25 and STARTTLS are filled in.
+3. In the [Exchange admin center](https://admin.cloud.microsoft/exchange#/connectors), under **Mail flow**, **Connectors**, choose **Add a connector**. It goes from **Your organization's email server** to **Office 365**.
+4. Under **Authenticating sent email**, choose how it recognizes CMDsmtp:
+
+   | Check | What to do |
+   | --- | --- |
+   | **Certificate**, the better one | Enter your domain there with a star, such as `*.example.com`. Here, choose a certificate for a name in this domain, such as `relay.example.com`, under **Client certificate** |
+   | **IP address** | Enter the public address of your network. It must be fixed, and nobody outside your organization may use it |
+
+5. Add your public address to the SPF record of the domain. Otherwise the mail may end up as junk.
+6. Save, then choose **Send test email**, with a sender address in your domain and a recipient outside of it.
+
+The certificate must come from a trusted authority; a self-signed one isn't accepted. [Fetch one from Let's Encrypt](certificates.md#fetch-one-from-lets-encrypt) or paste your own.
+
+**Test connection** only shows that the server answers. Whether the connector recognizes you shows with the first mail to somebody outside. If the answer is `5.7.64 Relay Access Denied`, the certificate or the address doesn't fit the connector, or the sender address isn't in your domain.
 
 ## Proton Mail
 

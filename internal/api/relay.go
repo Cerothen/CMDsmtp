@@ -446,7 +446,7 @@ var (
 var signInWays = map[string][]string{
 	"smtp":      {"none", "password", "oauth", "oauth_app"},
 	"google":    {"oauth", "password"},
-	"microsoft": {"oauth", "oauth_app", "password"},
+	"microsoft": {"oauth", "oauth_app", "none", "password"}, // none: a connector
 	"proton":    {"password"},
 	"exchange":  {"password", "none"},
 }

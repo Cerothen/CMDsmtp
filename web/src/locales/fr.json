@@ -432,6 +432,7 @@
     "isDefaultHint": "Envoie tout ce qui n’est pas destiné à un autre fournisseur. Il y en a toujours un par défaut.",
     "host": "Nom du serveur",
     "hostHint": "Par exemple smtp.example.com.",
+    "hostHintConnector": "L’adresse MX de votre domaine, par exemple example-com.mail.protection.outlook.com.",
     "port": "Port",
     "tls": "Chiffrement",
     "tlsModes": {
@@ -480,11 +481,13 @@
       "password": "Mot de passe",
       "none": "Sans connexion"
     },
+    "connector": "Connecteur",
     "microsoftPassword": "Microsoft supprime peu à peu les mots de passe pour l’envoi d’e-mails à partir de fin janvier 2027. Utilisez plutôt OAuth.",
     "guideTitle": "Comment le configurer",
     "console": {
       "google": "Ouvrir Google Cloud",
-      "microsoft": "Ouvrir Microsoft Entra"
+      "microsoft": "Ouvrir Microsoft Entra",
+      "connector": "Ouvrir les connecteurs dans Exchange"
     },
     "guide": {
       "google_oauth": [
@@ -510,6 +513,13 @@
         "Dans Exchange Online PowerShell, exécutez New-ServicePrincipal avec l’ID d’application et l’ID d’objet. Prenez l’ID d’objet dans les applications d’entreprise, pas dans les inscriptions d’applications.",
         "Donnez à ce principal de service l’accès à la boîte aux lettres avec Add-MailboxPermission et FullAccess.",
         "Activez le SMTP authentifié pour la boîte aux lettres dans le centre d’administration Microsoft 365."
+      ],
+      "microsoft_none": [
+        "Dans le centre d’administration Microsoft 365, ouvrez « Paramètres », « Domaines », votre domaine, « Enregistrements DNS ». Copiez la valeur de l’enregistrement MX et saisissez-la ci-dessous comme serveur. Gardez le port 25 et STARTTLS.",
+        "Dans le centre d’administration Exchange, sous « Flux de courrier », « Connecteurs », ajoutez un connecteur du serveur de messagerie de votre organisation vers Office 365.",
+        "Le mieux : faites-lui vérifier le certificat. Saisissez-y *. et votre domaine, et choisissez ci-dessous, sous « Certificat client », un certificat pour un nom de ce domaine. Un certificat auto-signé ne convient pas.",
+        "Ou faites-lui vérifier l’adresse IP. Saisissez-y votre adresse publique. Elle doit être fixe, et personne d’autre ne doit l’utiliser.",
+        "Ajoutez votre adresse publique à l’enregistrement SPF de votre domaine."
       ],
       "proton_password": [
         "Il vous faut une offre Proton payante avec une adresse dans votre propre domaine.",

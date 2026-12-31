@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"crypto/sha256"
 	"crypto/tls"
+	"crypto/x509"
 	"encoding/hex"
 	"fmt"
 	"io"
@@ -379,14 +380,16 @@ func TestClientCertificate(t *testing.T) {
 	w.refused(dial(must, other), 550)
 }
 
-// CMDsmtp can also show a certificate to a provider.
+// CMDsmtp can also show a certificate to a provider, even to one that names other issuers.
 func TestCertificateForProvider(t *testing.T) {
 	w := newWorld(t)
 	serverPEM, serverKey, _ := selfSigned("up")
 	pair, _ := tls.X509KeyPair([]byte(serverPEM), []byte(serverKey.Reveal()))
 	sum := sha256.Sum256(pair.Certificate[0])
 	seen := make(chan string, 1)
-	l, err := tls.Listen("tcp", "127.0.0.1:0", &tls.Config{Certificates: []tls.Certificate{pair}, ClientAuth: tls.RequireAnyClientCert})
+	issuers := x509.NewCertPool()
+	issuers.AppendCertsFromPEM([]byte(serverPEM))
+	l, err := tls.Listen("tcp", "127.0.0.1:0", &tls.Config{Certificates: []tls.Certificate{pair}, ClientAuth: tls.RequireAnyClientCert, ClientCAs: issuers})
 	w.ok(err)
 	defer l.Close()
 	go func() {
