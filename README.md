@@ -13,7 +13,7 @@ It is a single program with a web interface built in. There is no database serve
 
 ![The dashboard: a new device waits for approval, above the numbers of sent, waiting and failed mail](docs/screenshots/dashboard.png)
 
-> **Beta.** CMDsmtp is young, and only previews have been released so far. The service and the packages have been tested on Linux only, and the OAuth sign-in only against a simulated service, not yet with real Google and Microsoft accounts. Try it beside your current setup before you rely on it, and please [report what breaks](https://github.com/Cerothen/CMDsmtp/issues).
+> **Beta.** CMDsmtp is young. The service and the packages have been tested on Linux only, and the OAuth sign-in only against a simulated service, not yet with real Google and Microsoft accounts. Try it beside your current setup before you rely on it, and please [report what breaks](https://github.com/Cerothen/CMDsmtp/issues).
 
 ## Highlights
 
@@ -50,7 +50,7 @@ sudo cat /var/lib/cmdsmtp/initial-password.txt
 
 ```sh
 docker run -d --name cmdsmtp --restart unless-stopped -v cmdsmtp:/data \
-  -p 8025:8025 -p 25:25 -p 587:587 -p 465:465 ghcr.io/cerothen/cmdsmtp:beta
+  -p 8025:8025 -p 25:25 -p 587:587 -p 465:465 ghcr.io/cerothen/cmdsmtp:latest
 docker logs cmdsmtp
 ```
 

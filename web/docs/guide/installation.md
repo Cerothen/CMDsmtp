@@ -27,11 +27,11 @@ The Flatpak is for one user of a desktop, and takes mail on port 2525: `flatpak 
 
 ```
 docker run -d --name cmdsmtp --restart unless-stopped -v cmdsmtp:/data \
-  -p 8025:8025 -p 25:25 -p 587:587 -p 465:465 ghcr.io/cerothen/cmdsmtp:beta
+  -p 8025:8025 -p 25:25 -p 587:587 -p 465:465 ghcr.io/cerothen/cmdsmtp:latest
 docker logs cmdsmtp
 ```
 
-The log shows the first password. Everything that has to stay is in the volume `/data`. The tag `beta` is the newest preview; each version has a tag of its own too, such as `2026.12.30.0424`.
+The log shows the first password. Everything that has to stay is in the volume `/data`. The tag `latest` is the newest release and `beta` the newest preview. Each version has a tag of its own too, such as `2026.12.31.1632`.
 
 > **Warning:** Some Docker setups, such as Docker Desktop, show every device under the address of the Docker network. Don't approve that address, or everybody who reaches the port may send mail.
 
