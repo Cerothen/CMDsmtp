@@ -15,7 +15,7 @@ For regular backups there is a command, which you can start with the scheduler o
 cmdsmtp backup --file /backups/cmdsmtp.zip
 ```
 
-`--no-mail` leaves the mail out, and `--with-key` includes the key.
+`--no-mail` leaves the mail out. `--with-key` includes the key, and needs the passphrase in `CMDSMTP_PASSPHRASE` or in a file (`--passphrase-file`).
 
 ## Restore
 
@@ -31,6 +31,6 @@ This works on the same computer or on another one.
    `--key-file` isn't needed if the backup includes the key.
 3. Start CMDsmtp. Everybody has to sign in again.
 
-The whole file is checked before anything changes, and what was there before stays in a folder beside it.
+The whole file is checked before anything changes, and what was there before stays in a folder whose name begins with `before-restore-`.
 
 Mail that waited in the queue is marked as failed instead of being sent, because the old CMDsmtp has probably sent it. With `--send-queue` it is sent.

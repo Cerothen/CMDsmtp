@@ -2,8 +2,13 @@
 
 ## Unreleased
 
+### NEW
+
+- Two more help articles: Installation, for every system, and How CMDsmtp is built, with the choices behind it.
+
 ### IMPROVED
 
+- The articles about certificates, updates and backups say more: reverse proxies, what happens during an update, and the passphrase on the command line.
 - The client certificate and the certificate fingerprint of a provider stand under Server, below the encryption, and no longer under Limits.
 
 ## v2026.12.30.0424

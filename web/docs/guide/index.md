@@ -4,6 +4,7 @@ CMDsmtp takes mail from your devices and programs and passes it on through your 
 
 ## First steps
 
+- [Installation](installation.md)
 - [Getting started](getting-started.md)
 - [Personal settings](personal-settings.md)
 
@@ -36,3 +37,4 @@ CMDsmtp takes mail from your devices and programs and passes it on through your 
 - [Backups](backups.md)
 - [Updates](updates.md)
 - [Audit log](audit-log.md)
+- [How CMDsmtp is built](design.md)

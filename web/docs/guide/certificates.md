@@ -27,9 +27,11 @@ A few servers ask CMDsmtp for a certificate too. Paste it here, and choose it in
 
 CMDsmtp makes a self-signed certificate for its web interface too, and renews it by itself. The browser warns the first time, because it can't know who made it. Accept it once on each device. To be sure that it is the right one, compare its SHA-256 fingerprint with the one in the log.
 
-Old `http://` addresses lead to HTTPS. On the computer itself, `http://localhost:8025` works without a warning. A reverse proxy may go on using HTTP.
+Old `http://` addresses lead to HTTPS. On the computer itself, `http://localhost:8025` works without a warning. Programs that use the API over HTTP keep working too, unencrypted; change them to `https://`.
 
-For another certificate, enter its files in `config.yaml` and restart:
+A reverse proxy may go on using HTTP to port 8025. Add its address to `trusted_proxies` under `ui` in `config.yaml`, so that CMDsmtp knows who is behind it. Do so too if pages lead away from the proxy to port 8025. That happens only with a proxy on another computer that sends no `X-Forwarded` headers.
+
+For a new self-signed certificate, such as after renaming the computer, delete `web-certificate.pem` in the data folder and restart. To use one of your own, enter its files in `config.yaml` and restart. The port then takes HTTPS only.
 
 ```
 ui:

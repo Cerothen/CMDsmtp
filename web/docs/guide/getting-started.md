@@ -1,6 +1,6 @@
 # Getting started
 
-Three steps lead from an empty CMDsmtp to the first delivered mail. The dashboard shows them until they are done.
+Three steps lead from an empty CMDsmtp to the first delivered mail. The dashboard shows them until they are done. If CMDsmtp doesn't run yet, begin with the [installation](installation.md).
 
 ## Add a provider
 
