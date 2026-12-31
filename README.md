@@ -173,3 +173,7 @@ CGO_ENABLED=0 go build -o cmdsmtp ./cmd/cmdsmtp
 ## License
 
 Apache 2.0, see [LICENSE](LICENSE).
+
+## Contributors
+
+[@claude](https://github.com/claude)
